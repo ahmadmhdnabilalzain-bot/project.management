@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2027-01-02, 00:25 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again with about 29 running workers; seven more wait for a place. Merged on 1 January: #520 (corrected tests, CI, documents), #559 (ten approved pull requests); package 2 (#592: pins, progress curves, the bases of chat, search, assistant and handover), merged at 22:41, `main` is `2b20d87c`. Package 3 (#655) holds 23 more approved pull requests and is in its checks. Proven in the sense of L-107 by the list of the tester (#528): **20 of the 174 slices of release 1** (22 passed rows, two of them are no slices). New since 23:10: submittals (M02-4a), the points of a comment and the gate for sending again (M02-5a), blockers (M05-1a). These are the first features proven with their screens. The demo on Render is deleted (L-102).
+**Last updated:** 2027-01-02, 00:45 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again with about 29 running workers; seven more wait for a place. Merged on 1 January: #520 (corrected tests, CI, documents), #559 (ten approved pull requests); package 2 (#592: pins, progress curves, the bases of chat, search, assistant and handover), merged at 22:41, `main` is `2b20d87c`. Package 3 (#655) holds 23 more approved pull requests and is in its checks. Proven in the sense of L-107 by the list of the tester (#528): **20 of the 174 slices of release 1** (22 passed rows, two of them are no slices). New since 23:10: submittals (M02-4a), the points of a comment and the gate for sending again (M02-5a), blockers (M05-1a). These are the first features proven with their screens. The demo on Render is deleted (L-102).
 
 Everything you need is in the repository: this page, [the full list of pending builds](product/pending-builds.md), `docs/LEDGER.md` (L-001 to L-107), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §35), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9. What each merged pull request brought is in `docs/archive/handover-2026-12-23.md`.
 
@@ -385,13 +385,17 @@ The exact points of each FIX were sent to the worker's session. Look at the top 
 - Blockers (F-10 of the tester): in every company that holds a blocker, the client side included, the person who leads the project for that company acknowledges and clears it; for the developer that is the representative. Design note BR-2 is to be amended with the correction (W37).
 - The bill of quantities goes to W9 (#521 and `claude/p5-boq-structure`), because the dashboards wait for package 3.
 
-**Changes of 2 January, 00:00 to 00:25 (they replace older lines of the table above):**
+**State on 2 January, 00:45 (it replaces older lines of the table above).** 168 pull requests are open, 23 of them held by package 3.
 
-- Approved for package 4 as well: #671, #568, #562.
-- Need corrections, points sent to their workers: #567, #570, #576, #581, #582, #623, #639, #641, #645, #666, #672, #348 (four guards without a test).
-- In review: #532 and #544, #500 and #506, #595 and #587, #622 and #505 (local reviewers); #586 and #656 (W10), #591 (W2), #547 and #674 (W5), #678 and #542 (W1), #673 and #677 (W23), #494, #575 and #632 (W20), #599, #602 and #608 (W6), #503, #556, #537, #601 and #589 (W8, #588 is approved), #607, #596, #598, #612, #615 and #611 (W19).
-- New lanes: W1 M23-7a and M23-7b (on #500); W5 the PRO cases of staff documents; W6 the contract revisions of drawings (F-11); W7 M15-5a; W9 the bill of quantities; W10 M08-5a; W23 the labour counts of L61-WIDGET; W27 first a lighter CI run for drafts.
-- CodeRabbit reads at most 500 files: keep a package below that.
+- **Package 3, #655,** is at `6e2a59a9`; its checks run. The first full run on `29ebb675` found three things, all corrected: the licence check refused `jszip` (offered under MIT or GPL, we take it under MIT); four browser tests whose fake server gave older answers; and on `main` a test of the planned curves that passed five seconds on a busy machine, so the `test` check of `main` is red until #655 is merged.
+- **Approved for package 4:** #683 first (a draft runs one cheap job instead of sixteen), #671, #568, #562, #588, #591 (after #566), and #536 at `c56dad99`, not at the head reviewed before. Also two small commits that came after package 3 took their branch: `7f39ff214` of `claude/p4-chat-messages` (#573) and `50ad03a17` of `claude/p4-rfi-suspended-answer` (#600). #532 joins once three small points are in (files of a draft hidden in row security, a test, a rollback note).
+- **Need corrections, points sent to their workers:** #544 (only 500 places are offered; starting a form hangs without a signal), #567, #570, #582, #639, #645, #348 (four guards without a test).
+- **Corrected, wait for a second look:** #540, #553, #579, #581, #590, #606, #616, #623, #630, #641, #666, #672, #521, #523.
+- **In review by local agents:** #500 and #506, #595 and #587, #622 and #505, #597 and #624.
+- **In review by workers:** #586 and #656 (W10); #681 and #618 (W2, after its own #501); #547 and #674 (W5); #678 and #542 (W1); #673 and #677 (W23); #494, #575 and #632 (W20); #599, #602 and #608 (W6); #503, #556, #537, #601 and #589 (W8); #607, #596, #598, #612, #615 and #611 (W19); #574 and #684 (W7); #685 and #682 (W21); #557 and #680 (W17). The verdict is the last text of that session.
+- **Wait for a reviewer:** #580, #628, #629, #658 to #665, #667 to #670, #675, #676, #679, #687, #688, #689.
+- **Lanes:** W1 M23-7a and M23-7b (on #500); W4 has no place, its next work is the rest of the daily report (visitors, notes, blocker links, gap alerts, export), then M06-7a and M06-8b; W5 the PRO cases of staff documents; W6 the contract revisions of drawings (F-11); W7 M15-5a (#686); W9 the bill of quantities; W10 M08-5a; W23 the labour counts of L61-WIDGET; W26 M03-7a (#685).
+- CodeRabbit reads at most 500 files and skipped #655: keep a package below that.
 
 **Decided on 2 January between 00:00 and 00:25:**
 
@@ -400,6 +404,7 @@ The exact points of each FIX were sent to the worker's session. Look at the top 
 - Mail and the bell are separate channels: muting one never mutes the other (#581).
 - Who is on site: no limit in days. A person without a recorded exit stays on the emergency list, in a group of its own, until an exit is recorded (#680).
 - Hand-over of a leaving company: claims, and every other record tied to a contract, move only to a party of that contract; the host sees how many stay (#348).
+- Filled-in forms: a file added to a draft is hidden from other companies in row security, and shared when the form is submitted (#532).
 - Correspondence: an instruction is not closed before the contractor stated its effect on cost and time (#567).
 
 **What W37 has shown on `main` so far** (#528, `docs/testing/proof-of-main.md`, on an installation set up as a client's): a submittal from creation to approval with signatures, a request for information, a blocker to its end, a series of meetings, an infected file refused, the money walls of contracts, and the screens as nine people in both languages. Every row still counts as **not proven** until its refusals and both languages are walked as well.
