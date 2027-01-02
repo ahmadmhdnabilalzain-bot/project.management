@@ -44,7 +44,7 @@ describe('the material submittal a sample names', () => {
   it('is refused when the caller may not view it', async () => {
     const body = {
       submittal: {},
-      sample: { usageLocationNodeIds: [], relatedMasSubmittalId: 'mas' },
+      sample: { usageLocationNodeIds: [], replacesSubmittalId: null, relatedMasSubmittalId: 'mas' },
     };
     const blind = { mayView: () => false } as unknown as SubmittalAccess;
 
