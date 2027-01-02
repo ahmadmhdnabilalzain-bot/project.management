@@ -16,8 +16,8 @@ describe('the real notification sources', () => {
 
   it('stop start-up when an engine record type has no describer', () => {
     expect(() =>
-      notificationSources(switchesWithOff(), database, logger, ['submittal', 'ncr']),
-    ).toThrow('Record types with no describer: ncr');
+      notificationSources(switchesWithOff(), database, logger, ['submittal', 'capa']),
+    ).toThrow('Record types with no describer: capa');
   });
 
   it('ask no describer of a type whose module is switched off', () => {

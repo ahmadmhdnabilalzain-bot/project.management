@@ -2,6 +2,7 @@ import type { Project } from '@pm/contracts';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { isRefusal } from '../../api/errors';
 import {
   Button,
   DataTable,
@@ -11,18 +12,19 @@ import {
   type DataTableColumn,
 } from '../../components/ui';
 import { useCompanyCan } from '../../shell/company-permissions';
-import { useDocumentTitle } from '../../shell/use-document-title';
+import { useRefusableTitle } from '../../shell/use-refusable-title';
 import { useSignedInUser } from '../auth/session-context';
 import { ProjectDialog } from './project-dialog';
 import { useCompanies, useRegisteredProjects } from './queries';
 import { SetupTabs } from './setup-tabs';
+import { NotFoundPage } from '../../routes/not-found-page';
 
 export function ProjectsPage() {
   const { t } = useTranslation('setup');
-  useDocumentTitle(t('projects.title'));
   const can = useCompanyCan();
   const user = useSignedInUser();
   const projects = useRegisteredProjects(user);
+  useRefusableTitle(t('projects.title'), projects.error);
   const companies = useCompanies(user);
   const [isAdding, setAdding] = useState(false);
   const host = companies.data?.find((company) => company.isHost);
@@ -43,6 +45,8 @@ export function ProjectsPage() {
       cell: (project) => <bdi dir="ltr">{project.code}</bdi>,
     },
   ];
+
+  if (isRefusal(projects.error)) return <NotFoundPage />;
 
   return (
     <>

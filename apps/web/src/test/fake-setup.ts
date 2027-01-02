@@ -127,6 +127,8 @@ export interface FakeSetup {
   readonly failing?: (operationId: string) => Error | undefined;
   /** What a change fails with. */
   readonly refusal?: Error;
+  /** What every read of the set-up fails with. */
+  readonly readRefusal?: Error;
 }
 
 const page = <T>(data: readonly T[]) => ({ data, page: { limit: 100, nextCursor: null } });
@@ -137,6 +139,7 @@ export function fakeSetup(server: FakeSetup = {}) {
     if (route.operationId === server.holds) return new Promise(() => undefined);
     const failure = server.failing?.(route.operationId);
     if (failure) return Promise.reject(failure);
+    if (server.readRefusal && route.method === 'get') return Promise.reject(server.readRefusal);
     switch (route.operationId) {
       case 'listCompanies':
         return ok(page(server.companies ?? [company(), GUEST]));
