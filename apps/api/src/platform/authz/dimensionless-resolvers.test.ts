@@ -29,6 +29,8 @@ const MAY_DECLARE: Readonly<Record<string, string>> = {
     'The matrix covers every trade and area of the project.',
   'modules/progress/plan.resource.ts':
     'the weights and the baseline programme are of the whole project, across every trade',
+  'modules/progress/reports/report.resource.ts':
+    'a progress report seals the whole project: it belongs to no trade and no area',
   'modules/regulations/regulations.resource.ts':
     'the reference of rules is published text: it belongs to no trade and no area',
   'modules/site/site.resource.ts':
