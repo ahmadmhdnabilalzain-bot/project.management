@@ -1,4 +1,5 @@
 import {
+  type AttachmentResponse,
   createPlantAssetRoute,
   createPlantCertificateRoute,
   demobilisePlantAssetRoute,
@@ -74,6 +75,8 @@ export interface FakePlant {
   /** Makes every change fail; reading still works. */
   refuseChanges?: Error;
   failOnce?: Record<string, Error[]>;
+  /** What is attached to every certificate. */
+  files?: readonly Partial<AttachmentResponse>[];
 }
 
 const summary = ({ certificates: _c, moves: _m, ...asset }: PlantAssetDetail) => asset;
@@ -103,7 +106,7 @@ export function fakePlant(server: FakePlant = {}) {
       case getPlantAssetRoute.operationId:
         return record ? ok(record) : Promise.reject(refusal(404, 'NOT_FOUND', operationId));
       case listAttachmentsRoute.operationId:
-        return ok({ items: [] });
+        return ok({ items: server.files ?? [] });
       case createPlantAssetRoute.operationId:
       case updatePlantAssetRoute.operationId:
       case movePlantAssetRoute.operationId:

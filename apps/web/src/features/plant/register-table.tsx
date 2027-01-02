@@ -38,7 +38,10 @@ export function RegisterTable({ projectId, rows, isLoading, empty }: TableProps)
   );
   const machine = (asset: PlantAsset) => (
     <span className="flex flex-col">
-      <bdi>{asset.makeModel}</bdi>
+      {/* Wrapped, so a Latin name isolates its direction without moving to the other side. */}
+      <span>
+        <bdi>{asset.makeModel}</bdi>
+      </span>
       <span className="text-sm text-text-muted">
         {t(`category.${asset.category}`)}
         {asset.serialNo !== null && (

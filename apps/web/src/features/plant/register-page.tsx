@@ -2,7 +2,9 @@ import { PLANT_CATEGORIES, type PlantAsset } from '@pm/contracts';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ApiError } from '../../api/errors';
 import { Button, EmptyState, ErrorState, PageHeader, Select } from '../../components/ui';
+import { NotFoundPage } from '../../routes/not-found-page';
 import { useDocumentTitle } from '../../shell/use-document-title';
 import { useProjectId } from '../../shell/use-project-id';
 import { useSignedInUser } from '../auth/session-context';
@@ -31,6 +33,12 @@ export function RegisterPage() {
   const [isRegistering, setRegistering] = useState(false);
   const register = usePlantRegister(user, projectId);
   const assets = register.data?.items ?? [];
+
+  // Refused and missing look the same: there is nothing to try again.
+  const { error } = register;
+  if (error instanceof ApiError && (error.status === 403 || error.status === 404)) {
+    return <NotFoundPage />;
+  }
 
   const apply = (next: RegisterView) => {
     void navigate({ to: '.', search: readView(next), replace: true });

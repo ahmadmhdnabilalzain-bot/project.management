@@ -122,6 +122,15 @@ describe('the plant register', () => {
     expect(await screen.findByText('2 machines')).toBeInTheDocument();
   });
 
+  it('is_not_found_for_somebody_who_may_not_open_the_register', async () => {
+    await open(REGISTER, {
+      failOnce: { listPlantAssets: [refusal(403, 'FORBIDDEN', 'listPlantAssets')] },
+    });
+
+    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+  });
+
   it('reads_in_arabic_without_serious_faults', async () => {
     await open(REGISTER, {}, 'ar');
 
@@ -167,11 +176,20 @@ describe('a machine', () => {
     const certificate = { ...plantCertificate, mayDecide: true };
     const { sent } = await open(record, {
       assets: [plantAsset({ certification: 'unverified', certificates: [certificate] })],
+      files: [
+        { id: 'seen', filename: 'certificate.pdf', status: 'clean' },
+        { id: 'coming', filename: 'later.pdf', status: 'quarantined' },
+      ],
     });
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Confirm GIB-77' }));
+    await screen.findByText('certificate.pdf');
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm GIB-77' }));
+    // The confirmation names the files on the screen, and no file still being checked.
     await waitFor(() => {
-      expect(sent(verifyPlantCertificateRoute)[0]).toMatchObject({ ifMatch: 1 });
+      expect(sent(verifyPlantCertificateRoute)[0]).toMatchObject({
+        body: { attachmentIds: ['seen'] },
+        ifMatch: 1,
+      });
     });
     await userEvent.click(screen.getByRole('button', { name: 'Refuse GIB-77' }));
     const form = await dialog('Refuse the certificate');
