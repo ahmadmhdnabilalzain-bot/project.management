@@ -207,13 +207,25 @@ async function store(
       })),
     );
   }
+  await end(deps, tx, runId, result);
+}
+
+/** The run's last state and its audit record. */
+async function end(
+  deps: HintConsumerDependencies,
+  tx: TenantTransaction,
+  runId: string,
+  result: Exclude<Result, { kind: 'skip' }>,
+): Promise<void> {
+  const done = result.kind === 'done' ? result : undefined;
+  const hints = done?.validation.hints.length ?? 0;
   const reason = result.kind === 'stop' ? result.reason : null;
   await tx
     .update(aiHintRuns)
     .set({
       status: done === undefined ? 'unavailable' : 'completed',
       unavailableReason: reason,
-      hintCount: hints.length,
+      hintCount: hints,
       droppedCount: done?.validation.dropped ?? 0,
       inputTokens: done?.usage.inputTokens ?? null,
       outputTokens: done?.usage.outputTokens ?? null,
@@ -225,8 +237,21 @@ async function store(
     action: done === undefined ? 'ai_review_hints.unavailable' : 'ai_review_hints.completed',
     recordType: HINT_RUN_RECORD_TYPE,
     recordId: runId,
-    after: { reason, hints: hints.length, dropped: done?.validation.dropped ?? 0 },
+    after: { reason, hints, dropped: done?.validation.dropped ?? 0 },
   });
+}
+
+/** No delivery is left: the run says so, its money goes back and it can be asked for again. */
+async function abandon(
+  deps: HintConsumerDependencies,
+  tx: TenantTransaction,
+  event: ConsumedEvent,
+): Promise<void> {
+  const { run_id: runId } = payloadOf(event);
+  const [run] = await tx.select().from(aiHintRuns).where(eq(aiHintRuns.id, runId)).for('update');
+  if (run === undefined || (run.status !== 'queued' && run.status !== 'running')) return;
+  await deps.budget.release({ tenantId: run.tenantId, turnId: runId, userId: null });
+  await end(deps, tx, runId, { kind: 'stop', reason: 'provider_error' });
 }
 
 export function hintRunConsumer(deps: HintConsumerDependencies): ConsumerDefinition {
@@ -253,5 +278,6 @@ export function hintRunConsumer(deps: HintConsumerDependencies): ConsumerDefinit
       await store(deps, tx, event, result);
       await markHandled(tx, RUN_HINTS_CONSUMER, event.envelope);
     },
+    abandon: ({ tx, event }) => abandon(deps, tx, event),
   });
 }

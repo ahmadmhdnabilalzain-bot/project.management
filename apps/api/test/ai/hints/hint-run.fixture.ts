@@ -34,7 +34,7 @@ export let fixture: MigratedPostgres;
 export let database: Database;
 let app: StartedAuthApp;
 const people = new Map<string, Person>();
-const storage = new InMemoryObjectStorage();
+export const storage = new InMemoryObjectStorage();
 const keys = new InMemoryEventKeys();
 keys.rotateTo('k1');
 
@@ -164,7 +164,7 @@ export async function draft(reviewer: string): Promise<string> {
 }
 
 /** Runs one queued job as the worker would. */
-export async function deliver(runId: string): Promise<void> {
+export async function deliver(runId: string, attempt = 1): Promise<void> {
   const documents = deferredDocumentJobs();
   documents.bind(storage, 1024 * 1024);
   const workerDatabase = deferredDatabase();
@@ -195,7 +195,9 @@ export async function deliver(runId: string): Promise<void> {
     },
     keys,
   );
-  await runConsumerDelivery({ database, keys, clock: systemClock, logger }, consumer, envelope);
+  await runConsumerDelivery({ database, keys, clock: systemClock, logger }, consumer, envelope, {
+    attempt,
+  });
 }
 
 export async function switchOn(): Promise<void> {

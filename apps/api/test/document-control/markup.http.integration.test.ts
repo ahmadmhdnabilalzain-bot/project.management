@@ -333,6 +333,24 @@ describe('markup of a review, in real sessions', () => {
     expect((await comment('resident', s.comments)).statusCode).toBe(403);
   });
 
+  it('tells only the company that adopted a hint that a hint started its comment', async () => {
+    const s = await submitted();
+    await decide('checker', s.id, { outcome: 'approved' });
+    await ok(comment('resident', s.comments), 201);
+    // Adoption has its own tests: here the draft only has to be one that came from a hint.
+    await fixture.postgres.adminPool.query(
+      `update review_comment_drafts set source = 'ai_hint_copied', ai_hint_ref = gen_random_uuid()
+        where submittal_revision_id = $1`,
+      [s.revisionId],
+    );
+    await decide('resident', s.id, { outcome: 'revise_and_resubmit', comment: 'Resubmit.' });
+
+    const aiAssisted = async (who: Person) =>
+      (await commentsOf(who, s.comments)).data.map((row) => row.aiAssisted);
+    expect(await aiAssisted('resident')).toEqual([true]);
+    expect(await aiAssisted('engineer')).toEqual([false]);
+  });
+
   it("keeps the contractor's internal check inside the contractor's company", async () => {
     const s = await submitted();
     expect((await save('checker', s.layers)).statusCode).toBe(200);

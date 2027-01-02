@@ -10,18 +10,21 @@ import type { HintCheck } from '../review/hint-review.port.js';
 
 export const HINT_LIMIT = 25;
 
-const candidateSchema = z.strictObject({
-  checkId: z.string(),
-  category: z.enum(HINT_CATEGORIES),
-  message: z
+/** One line of plain text: no control characters, markup or links. */
+const plainLine = (max: number) =>
+  z
     .string()
     .trim()
     .min(1)
-    .max(280)
-    // One line of plain text: no control characters, markup or links.
+    .max(max)
     .regex(/^[^\p{Cc}\p{Cf}<>]*$/u)
-    .refine((text) => !/https?:|www\./iu.test(text)),
-  sheetRef: z.string().trim().min(1).max(40).nullable(),
+    .refine((text) => !/https?:|www\./iu.test(text));
+
+const candidateSchema = z.strictObject({
+  checkId: z.string(),
+  category: z.enum(HINT_CATEGORIES),
+  message: plainLine(280),
+  sheetRef: plainLine(40).nullable(),
   confidence: z.enum(HINT_CONFIDENCES),
   clauseIds: z.array(z.string()).min(1),
 });

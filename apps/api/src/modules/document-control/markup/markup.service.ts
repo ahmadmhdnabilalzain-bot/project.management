@@ -99,6 +99,8 @@ const toComment = (
     ...shown,
     rowVersion: openStepIds?.has(shown.stepId) === false ? null : shown.rowVersion,
     lang: lang as ReviewComment['lang'],
+    // That a hint started the words is the adopting company's own affair (design ai-review-hints 4.3).
+    aiAssisted: shown.aiAssisted && shown.organisationId === caller.orgId,
     mine: authorUserId === caller.userId,
     createdAt: createdAt.toISOString(),
   };

@@ -66,6 +66,12 @@ export interface OutsideEffect<TInput, TResult> {
    * job succeeded, and is not called when the lease is no longer this delivery's.
    */
   record(context: RecordContext<TResult>): Promise<void>;
+  /**
+   * Called when the job gets no further delivery: a permanent failure, the last attempt, or a
+   * lease that ran out too often. It shares the transaction that records the failure, so that
+   * nothing is left saying the work is still coming. It may run again if the job is requeued.
+   */
+  abandon?(context: JobContext): Promise<void>;
 }
 
 export interface OutsideEffectSpec<TInput, TResult>
