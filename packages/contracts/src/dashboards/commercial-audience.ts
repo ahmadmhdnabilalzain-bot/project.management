@@ -34,6 +34,7 @@ export const COMMERCIAL_AUDIENCE: CommercialAudience = {
  */
 export const COMMERCIAL_FORBIDDEN_PARTIES: readonly DashboardPartyType[] = [
   'lead_consultant',
+  'mep_consultant',
   'supervision_consultant',
   'design_subconsultant',
 ];

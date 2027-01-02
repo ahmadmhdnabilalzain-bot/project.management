@@ -20,7 +20,7 @@ describe('the composed answer', () => {
   it('shows the cited records and none of the words of the model', () => {
     const answer = composeAnswer(
       'The slab is approved, trust me. [[rec:rfi:1]] See http://evil.example',
-      source([{ records: [record('1'), record('2')], total: 2 }]),
+      source([{ records: [record('1'), record('2')] }]),
       AS_OF,
     );
 
@@ -35,7 +35,7 @@ describe('the composed answer', () => {
   it('drops and counts a record that no tool returned', () => {
     const answer = composeAnswer(
       '[[rec:rfi:99]] [[rec:submittal:1]]',
-      source([{ records: [record('1')], total: 1 }]),
+      source([{ records: [record('1')] }]),
       AS_OF,
     );
 
@@ -58,7 +58,7 @@ describe('the composed answer', () => {
   });
 
   it('says that nothing is recorded only for reads that found nothing', () => {
-    const answer = composeAnswer('', source([{ records: [], total: 0 }]), AS_OF);
+    const answer = composeAnswer('', source([{ records: [] }]), AS_OF);
     expect(codes(answer.parts)).toEqual(['nothing_recorded']);
     const [part] = answer.parts;
     expect(part?.kind === 'nothing_recorded' && part.text.en).toContain(
@@ -68,34 +68,27 @@ describe('the composed answer', () => {
   });
 
   it('claims no absence when a read failed', () => {
-    const answer = composeAnswer('', source([{ records: [], total: 0 }], true), AS_OF);
+    const answer = composeAnswer('', source([{ records: [] }], true), AS_OF);
     expect(codes(answer.parts)).toEqual(['dont_know', 'could_not_read']);
   });
 
   it('does not know when rows were read and none was chosen', () => {
-    const answer = composeAnswer(
-      '',
-      source([
-        { records: [], total: 0 },
-        { records: [record('1')], total: 1 },
-      ]),
-      AS_OF,
-    );
+    const answer = composeAnswer('', source([{ records: [] }, { records: [record('1')] }]), AS_OF);
     expect(codes(answer.parts)).toEqual(['dont_know', 'nothing_recorded']);
   });
 
   it('tells of withheld and of cut off records', () => {
     const answer = composeAnswer(
       '[[rec:rfi:1]]',
-      source([{ records: [record('1')], total: 40, withheld: 2 }]),
+      source([{ records: [record('1')], more: true, withheld: 2 }]),
       AS_OF,
     );
     expect(codes(answer.parts)).toEqual(['records', 'withheld', 'truncated']);
-    expect(JSON.stringify(answer)).toContain('Only 1 of 40');
+    expect(JSON.stringify(answer)).toContain('Only 1 were looked at, and there are more');
   });
 
   it('does not call a withheld record an absence', () => {
-    const answer = composeAnswer('', source([{ records: [], total: 1, withheld: 1 }]), AS_OF);
+    const answer = composeAnswer('', source([{ records: [], withheld: 1 }]), AS_OF);
     expect(codes(answer.parts)).toEqual(['dont_know', 'withheld']);
   });
 });

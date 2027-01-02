@@ -246,6 +246,18 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     reason:
       'Leader ruling R10: the NOLOGIN owner of the two work-item SECURITY DEFINER functions reaches only the transaction tenant and project; it cannot connect and holds no other privilege. Mutation-tested in workflow-work-item.integration.test.ts.',
   },
+  'public.assistant_conversations.purge_read': {
+    roles: ['pm_assistant_purge'],
+    command: 'SELECT',
+    reason:
+      'Project assistant design 2.4: the NOLOGIN owner of the purge function reaches the transaction tenant only. Mutation-tested in assistant.retention.integration.test.ts.',
+  },
+  'public.assistant_conversations.purge_delete': {
+    roles: ['pm_assistant_purge'],
+    command: 'DELETE',
+    reason:
+      'Project assistant design 2.4: the NOLOGIN owner of the purge function deletes within the transaction tenant only. Mutation-tested in assistant.retention.integration.test.ts.',
+  },
   'public.tender_party.definer_scope': {
     roles: ['pm_tender_party'],
     command: 'ALL',
@@ -503,6 +515,24 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     command: 'SELECT',
     reason:
       'ADR-0005 Amendment 10, ruling R10: the same functions read the members as pm_chat; SELECT only, tenant and project of the transaction. Mutation-tested in chat-membership.integration.test.ts.',
+  },
+  'public.chat_message.chat_message_pm_chat_read': {
+    roles: ['pm_chat'],
+    command: 'SELECT',
+    reason:
+      'ADR-0005 Amendment 10, ruling R10: the trigger on who may still write in a channel reads as pm_chat; SELECT only, tenant and project of the transaction, never the text. Mutation-tested in chat-channel-writing.integration.test.ts.',
+  },
+  'public.chat_message_revision.chat_message_revision_pm_chat_read': {
+    roles: ['pm_chat'],
+    command: 'SELECT',
+    reason:
+      'ADR-0005 Amendment 10, ruling R10: the trigger on who may still write in a channel reads as pm_chat; SELECT only, tenant and project of the transaction, never the text. Mutation-tested in chat-channel-writing.integration.test.ts.',
+  },
+  'public.chat_conversation.chat_conversation_pm_chat_close': {
+    roles: ['pm_chat'],
+    command: 'UPDATE',
+    reason:
+      'ADR-0005 Amendment 10: the trigger that closes a channel its last person left writes its state as pm_chat; those two columns, tenant and project of the transaction. Mutation-tested in chat-channel-admins.integration.test.ts.',
   },
   'public.participants.participants_pm_chat_read': {
     roles: ['pm_chat'],
