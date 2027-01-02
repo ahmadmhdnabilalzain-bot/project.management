@@ -7,7 +7,7 @@
  */
 import type { AssistantModelPort, ModelMessage, ModelReply, ModelRequest } from './model.port.js';
 import { type NameIndex, nameIndex } from './name-index.js';
-import { SHAPES, UUID } from './text-shapes.js';
+import { SHAPE_PASSES, UUID } from './text-shapes.js';
 
 /** What is already out, and record ids: no name is looked for inside them. */
 const KEPT = new RegExp(`(⟨[a-z-]+-\\d+⟩|${UUID})`, 'iu');
@@ -15,24 +15,31 @@ const KEPT = new RegExp(`(⟨[a-z-]+-\\d+⟩|${UUID})`, 'iu');
 class Vault {
   private readonly placeholders = new Map<string, string>();
   private readonly originals = new Map<string, string>();
-  private readonly pattern: RegExp;
+  private readonly passes: readonly { readonly kinds: string[]; readonly pattern: RegExp }[];
   private readonly names: NameIndex;
 
   constructor(personNames: readonly string[]) {
-    const alternatives = SHAPES.map(([, pattern]) => `(${pattern})`).join('|');
-    this.pattern = new RegExp(`(${UUID})|${alternatives}`, 'giu');
+    this.passes = SHAPE_PASSES.map((shapes) => ({
+      kinds: shapes.map(([kind]) => kind),
+      pattern: new RegExp(
+        `(⟨[a-z-]+-\\d+⟩|${UUID})|${shapes.map(([, pattern]) => `(${pattern})`).join('|')}`,
+        'giu',
+      ),
+    }));
     this.names = nameIndex(personNames);
   }
 
   hide(text: string): string {
     // Decomposed to be matched (see the name index), composed again to be sent.
-    const shaped = text
-      .normalize('NFD')
-      .replace(this.pattern, (found: string, ...groups: unknown[]) => {
-        if (groups[0] !== undefined) return found;
-        const at = SHAPES.findIndex((_shape, index) => groups[index + 1] !== undefined);
-        return this.placeholderOf(found, SHAPES[at]?.[0] ?? 'data');
-      });
+    const shaped = this.passes.reduce(
+      (rest, { kinds, pattern }) =>
+        rest.replace(pattern, (found: string, ...groups: unknown[]) => {
+          if (groups[0] !== undefined) return found;
+          const at = kinds.findIndex((_kind, index) => groups[index + 1] !== undefined);
+          return this.placeholderOf(found, kinds[at] ?? 'data');
+        }),
+      text.normalize('NFD'),
+    );
     // The parts at odd places are the kept ones.
     return shaped
       .split(new RegExp(KEPT, 'giu'))

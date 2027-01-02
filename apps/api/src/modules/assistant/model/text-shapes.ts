@@ -8,7 +8,7 @@ const DIGIT = '\\p{Nd}';
 export const UUID = '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
 
 /** Any short run of what people put between the digits: spaces, dashes, brackets, dots, slashes. */
-const GAP = '[\\p{Zs}\\p{Pd}\\p{Pc}\\t.()/]{0,7}';
+const GAP = '[\\p{Zs}\\p{Pd}\\p{Pc}\\p{Cf}\\t.()/]{0,7}';
 const NEXT = `(?:${GAP}(?!${UUID})${DIGIT})`;
 const digits = (count: number): string => `${NEXT}{${String(count)}}`;
 /**
@@ -55,14 +55,24 @@ const PASSPORT_LABEL =
   `(?:[ \\p{Pd}]{0,3}(?:no\\.?|num\\.?|number|#|${arabic('رقم')}))?` +
   `(?:\\s{0,3}(?:is|${arabic('هو')}))?[ :#=\\p{Pd}]{0,4}`;
 
-export const SHAPES: readonly (readonly [kind: string, pattern: string])[] = [
+type Shape = readonly [kind: string, pattern: string];
+
+const IDENTIFIERS: readonly Shape[] = [
   ['email', '[\\p{L}\\p{M}\\p{N}._%+\\-]+@[\\p{L}\\p{M}\\p{N}.\\-]+\\.\\p{L}{2,}'],
   ['iban', `AE${GAP}${DIGIT}{2}${digits(19)}`],
-  ['amount', AMOUNTS.join('|')],
   ['phone', `(?:\\+|(?<!${DIGIT})00)${PHONE_REST}`],
   ['emirates-id', `(?:784|٧٨٤|۷۸۴)${digits(12)}`],
   ['phone', `${NUMBER_START}(?:[0٠۰]|971|٩٧١|۹۷۱)${PHONE_REST}`],
-  // A mobile written without its leading zero: nine digits from a mobile prefix.
-  ['phone', `${NUMBER_START}[5٥۵]${GAP}[024568٠٢٤٥٦٨۰۲۴۵۶۸]${digits(7)}(?!${DIGIT})`],
+  // A mobile written without its leading zero: nine digits or more from a mobile prefix.
+  ['phone', `${NUMBER_START}[5٥۵]${GAP}[024568٠٢٤٥٦٨۰۲۴۵۶۸]${PHONE_REST}`],
   ['passport', `(?<=${PASSPORT_LABEL})(?:[A-Z]{1,2} ?)?${DIGIT}{6,9}`],
+];
+
+/**
+ * One pass each, in this order. Identifiers come first: a figure of money read before them could
+ * take the first digits of a number standing after it, and leave the rest in the clear.
+ */
+export const SHAPE_PASSES: readonly (readonly Shape[])[] = [
+  IDENTIFIERS,
+  [['amount', AMOUNTS.join('|')]],
 ];

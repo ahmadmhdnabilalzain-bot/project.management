@@ -5,17 +5,20 @@
  * set, so the time does not grow with the number of people.
  */
 
+/** Marks, the Arabic stretch, and characters that only steer direction or joining. */
+const UNSEEN = /[\p{M}\p{Cf}\u0640]/gu;
+
 /** Text is matched decomposed (NFD): a name is looked up without its marks. */
-const bare = (text: string): string => text.normalize('NFD').replace(/[\p{M}\u0640]/gu, '');
+const bare = (text: string): string => text.normalize('NFD').replace(UNSEEN, '');
 
 /** Letters written for one another. A hamza is a mark once decomposed, so it needs no entry. */
 const folded = (text: string): string =>
   bare(text).toLowerCase().replace(/ٱ/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
 
-const PART_BREAK = /[\s\p{Pd}'’]+/u;
+/** A stored name and a text are split into words the same way. */
+const WORD = /[\p{L}\p{M}\p{Cf}\u0640]+/gu;
 /** What may stand between two parts of one name in a text. */
-const BETWEEN_PARTS = /^[\s\p{Pd}'’]*$/u;
-const WORD = /[\p{L}\p{M}\u0640]+/gu;
+const BETWEEN_PARTS = /^[\s\p{Pd}\p{Cf}'’.,_()/]*$/u;
 const MOST_WORDS = 6;
 
 /** "and", "so", "with", "like", "for" and "the", as Arabic writes them joined to the next word. */
@@ -51,7 +54,7 @@ interface Keys {
 }
 
 function addName(keys: Keys, name: string): void {
-  const parts = bare(name).split(PART_BREAK).filter(Boolean);
+  const parts = (name.normalize('NFD').match(WORD) ?? []).map(bare).filter(Boolean);
   if (parts.length === 0) return;
   keys.longest = Math.min(MOST_WORDS, Math.max(keys.longest, parts.length));
   const add = (word: string): void => {
@@ -75,7 +78,7 @@ function addName(keys: Keys, name: string): void {
 function offsetOf(word: string, letters: number): number {
   let seen = 0;
   for (let at = 0; at < word.length; at += 1) {
-    if (/[\p{M}\u0640]/u.test(word.charAt(at))) continue;
+    if (/[\p{M}\p{Cf}\u0640]/u.test(word.charAt(at))) continue;
     if (seen === letters) return at;
     seen += 1;
   }

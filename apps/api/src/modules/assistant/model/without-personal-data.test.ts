@@ -111,6 +111,33 @@ describe('withoutPersonalData', () => {
     expect(reply.text).toContain('AED 75,000');
   });
 
+  it.each([
+    ['an amount and then a dashed number', 'AED 500 050-123-4567', ['500', '123', '4567']],
+    ['an amount and then an Emirates ID', 'AED 500 784-1990-1234567-1', ['500', '1990', '1234567']],
+    ['an amount and then an IBAN', '5 dirhams AE07 0331 2345 6789 0123 456', ['0331', '0123']],
+    ['a number with direction marks in it', 'call 050\u200e123\u200f4567', ['123', '4567']],
+  ])('leaves nothing of %s', async (_label, text, left) => {
+    const { sent, port } = spy();
+
+    await port.complete(request(text));
+
+    for (const part of left) expect(sentText(sent)).not.toContain(part);
+  });
+
+  it.each([
+    ['Dr.Ahmed Mansoori', 'ask Ahmed', 'Ahmed'],
+    ['Haddad, Sara', 'ask Sara Haddad', 'Haddad'],
+    ['Khalid(HSE) Noor', 'ask Khalid', 'Khalid'],
+    ['\u200fSalem\u200f Bakr', 'ask Salem', 'Salem'],
+    ['Salem Bakr', 'ask Sa\u200flem', 'lem'],
+  ])('finds the person stored as %j', async (stored, text, secretPart) => {
+    const { sent, port } = spy();
+
+    await port.complete(request(text, { personNames: [stored] }));
+
+    expect(sentText(sent)).not.toContain(secretPart);
+  });
+
   it('answers at once with the names of five thousand people', async () => {
     const names = Array.from({ length: 5_000 }, (_, at) => {
       const tag = at.toString(26).replace(/\d/g, (digit) => 'qrstuvwxyz'[Number(digit)] ?? 'q');
