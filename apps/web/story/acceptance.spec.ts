@@ -1,5 +1,21 @@
-import { expect, test, type Browser, type Page } from '@playwright/test';
-import { expand, getPaths, idsOf, Pool, tracesIn, type ApiDocument } from './api-walk';
+import {
+  expect,
+  test,
+  type APIResponse,
+  type Browser,
+  type Page,
+  type Response,
+} from '@playwright/test';
+import english from '../src/locales/en/common.json' with { type: 'json' };
+import {
+  childListsOf,
+  expand,
+  getPaths,
+  idsOf,
+  Pool,
+  tracesIn,
+  type ApiDocument,
+} from './api-walk';
 import { CONTRACTS, NAMES, SEES, type Name } from './contract-money';
 
 // The acceptance run (M01-5, demo design T-24 and T-26): every person signs in and opens every page
@@ -12,6 +28,9 @@ const FIRST = '20000000-0000-4000-8000-000000000001';
 const SECOND = '20000000-0000-4000-8000-000000000002';
 const PROJECTS = [FIRST, SECOND];
 const SERVER_ERROR = 500;
+const TOO_MANY = 429;
+/** The product limits requests per minute (ADR-0011 D11), and this walk is quicker than a person. */
+const ATTEMPTS = 3;
 
 /** What a route needs in its query to answer with records. */
 const QUERIES: Readonly<Record<string, string>> = {
@@ -57,6 +76,38 @@ async function signIn(browser: Browser, { login, project }: Person): Promise<Pag
   return page;
 }
 
+/** How long the product asks to be left alone, or 0 when it answered. */
+const waitAskedBy = (answer: APIResponse | Response) =>
+  answer.status() === TOO_MANY ? Number(answer.headers()['retry-after'] ?? 60) : 0;
+
+/** One read, asked again once the limit allows: a read refused that way would go unchecked. */
+async function read(page: Page, path: string): Promise<APIResponse> {
+  for (let attempt = 1; ; attempt += 1) {
+    const answer = await page.request.get(path);
+    const seconds = waitAskedBy(answer);
+    if (seconds === 0) return answer;
+    expect(attempt, `${path} is refused for too many requests`).toBeLessThan(ATTEMPTS);
+    await page.waitForTimeout(seconds * 1000);
+  }
+}
+
+/** Opens a page from its address, and again if anything on it was refused by the limit. */
+async function open(page: Page, link: string): Promise<void> {
+  for (let attempt = 1; ; attempt += 1) {
+    let seconds = 0;
+    const note = (answer: Response) => {
+      seconds = Math.max(seconds, waitAskedBy(answer));
+    };
+    page.on('response', note);
+    await page.goto(link);
+    await page.waitForLoadState('networkidle');
+    page.off('response', note);
+    if (seconds === 0) return;
+    expect(attempt, `${link} is refused for too many requests`).toBeLessThan(ATTEMPTS);
+    await page.waitForTimeout(seconds * 1000);
+  }
+}
+
 const forbidden = ({ sees }: Person) =>
   Object.fromEntries(
     NAMES.filter((name) => !sees.includes(name)).map((name) => [name, SUMS[name]]),
@@ -73,7 +124,7 @@ interface Walk {
 
 /** One read as one person: what went wrong or out, and which records it names. */
 async function ask(page: Page, person: Person, template: string, address: string, found: Walk) {
-  const answer = await page.request.get(`/api${address}${QUERIES[template] ?? ''}`);
+  const answer = await read(page, `/api${address}${QUERIES[template] ?? ''}`);
   const body = await answer.text();
   if (answer.status() >= SERVER_ERROR) found.failed.push(`${answer.status()} ${address}`);
   for (const name of tracesIn(body, forbidden(person))) found.leaked.push(`${name} ${address}`);
@@ -81,12 +132,14 @@ async function ask(page: Page, person: Person, template: string, address: string
   if (!answer.ok()) return;
   reached.add(template);
   if (answer.headers()['content-type']?.includes('json')) {
-    pool.add(address, idsOf(JSON.parse(body)));
+    const json: unknown = JSON.parse(body);
+    pool.add(address, idsOf(json));
+    for (const [list, ids] of childListsOf(address, json)) pool.add(list, ids);
   }
 }
 
 const readsOf = async (page: Page) =>
-  getPaths((await (await page.request.get('/api/openapi.json')).json()) as ApiDocument);
+  getPaths((await (await read(page, '/api/openapi.json')).json()) as ApiDocument);
 
 /** Every published read, shortest first, so that each list names the records of the next. */
 async function walk(page: Page, person: Person): Promise<Walk> {
@@ -99,12 +152,18 @@ async function walk(page: Page, person: Person): Promise<Walk> {
   return found;
 }
 
-test.describe.configure({ mode: 'serial' });
+// Every person opens every page and asks every read, with the pauses the limit asks for.
+test.describe.configure({ mode: 'serial', timeout: 15 * 60_000 });
 
 // A first pass by everybody fills the pool, so that the second asks each person for records that
 // only somebody else was answered.
 test('every_record_anybody_is_answered_is_known', async ({ browser }) => {
-  for (const person of PEOPLE) await walk(await signIn(browser, person), person);
+  // What goes wrong or out here counts too: the second pass may not meet it again.
+  for (const person of PEOPLE) {
+    const { failed, leaked } = await walk(await signIn(browser, person), person);
+    expect.soft(failed, `${person.login}: answers of 500 or above`).toEqual([]);
+    expect.soft(leaked, `${person.login}: amounts they may not read`).toEqual([]);
+  }
 });
 
 for (const person of PEOPLE) {
@@ -116,16 +175,24 @@ for (const person of PEOPLE) {
       if (answer.status() >= SERVER_ERROR) faults.push(`${answer.status()} ${answer.url()}`);
     });
     const navigation = page.getByRole('navigation', { name: 'Main navigation' });
+    // The menu is whole once the project has said what this person may do, and the entries of the
+    // areas have loaded.
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    // Hidden ones too: a closed group of the menu still holds pages.
     const links = await navigation
-      .getByRole('link')
+      .getByRole('link', { includeHidden: true })
       .evaluateAll((all) => all.map((link) => link.getAttribute('href') ?? ''));
     expect(links.length).toBeGreaterThan(0);
+    process.stdout.write(`${person.login}: ${links.length} pages in the menu\n`);
 
     for (const link of [`/projects/${person.project}`, ...links]) {
-      await page.goto(link);
+      await open(page, link);
       await expect(page.getByRole('heading', { level: 1 }), link).toBeVisible();
-      await page.waitForLoadState('networkidle');
       await expect.soft(page.getByRole('alert'), `${link} shows an error`).toHaveCount(0);
+      await expect
+        .soft(page.getByRole('heading', { name: english.notFound.title }), `${link} leads nowhere`)
+        .toHaveCount(0);
     }
     expect(faults).toEqual([]);
   });

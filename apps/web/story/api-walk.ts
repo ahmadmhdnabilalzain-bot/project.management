@@ -59,11 +59,31 @@ const idOf = (entry: unknown): string[] => {
   return typeof id === 'string' ? [id] : [];
 };
 
-/** The ids of an answer that is a list, or that holds lists. */
-export function idsOf(body: unknown): string[] {
-  if (Array.isArray(body)) return body.flatMap(idOf);
+/** The entries of an answer that is a list, or that holds lists. */
+function entriesOf(body: unknown): unknown[] {
+  if (Array.isArray(body)) return body;
   if (typeof body !== 'object' || body === null) return [];
-  return Object.values(body).flatMap((value) => (Array.isArray(value) ? value.flatMap(idOf) : []));
+  return Object.values(body).flatMap((value): unknown[] => (Array.isArray(value) ? value : []));
+}
+
+export const idsOf = (body: unknown): string[] => entriesOf(body).flatMap(idOf);
+
+const participantOf = (party: unknown): string[] => {
+  const id = (party as { participantId?: unknown } | null)?.participantId;
+  return typeof id === 'string' ? [id] : [];
+};
+
+/**
+ * Lists that no address answers by itself. The authority read of a contract is per company on it,
+ * and those companies are named only inside the contract.
+ */
+export function childListsOf(address: string, body: unknown): [string, string[]][] {
+  return entriesOf(body).flatMap((entry): [string, string[]][] => {
+    const parties = (entry as { parties?: unknown } | null)?.parties;
+    const [id] = idOf(entry);
+    if (!id || !Array.isArray(parties)) return [];
+    return [[`${address}/${id}/authority`, parties.flatMap(participantOf)]];
+  });
 }
 
 /** The names of the amounts an answer holds: as digits (minor units included) or written out. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { expand, getPaths, idsOf, Pool, tracesIn } from './api-walk';
+import { expand, getPaths, idsOf, Pool, tracesIn, childListsOf } from './api-walk';
 
 const PROJECT = 'p1';
 const CONTRACTS = '/v1/projects/{projectId}/contracts';
@@ -75,5 +75,26 @@ describe('an amount in an answer', () => {
 
   it('is not found in an answer without one', () => {
     expect(tracesIn('{"title":"Facade subcontract"}', sums)).toEqual([]);
+  });
+});
+
+describe('the companies on a contract', () => {
+  const list = '/v1/projects/p1/contracts';
+
+  it('are the participants of the authority read of that contract', () => {
+    const pool = new Pool();
+    const body = {
+      items: [{ id: 'c1', parties: [{ participantId: 'x' }, { participantId: 'y' }] }],
+    };
+    for (const [address, ids] of childListsOf(list, body)) pool.add(address, ids);
+
+    expect(
+      expand('/v1/projects/{projectId}/contracts/c1/authority/{participantId}', ['p1'], pool),
+    ).toEqual([`${list}/c1/authority/x`, `${list}/c1/authority/y`]);
+  });
+
+  it('are not looked for where an answer names none', () => {
+    expect(childListsOf(list, { items: [{ id: 'c1' }] })).toEqual([]);
+    expect(childListsOf(list, null)).toEqual([]);
   });
 });
