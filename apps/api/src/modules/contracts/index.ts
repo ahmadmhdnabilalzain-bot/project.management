@@ -43,8 +43,10 @@ export {
   activeContractorOf,
   activeEmployerOf,
   activeReviewerOf,
+  callerIsActive,
   conContractParty,
   conMoneySide,
+  onContract,
   pmApp,
   tenantProjectScope,
 } from './persistence/policies.js';
