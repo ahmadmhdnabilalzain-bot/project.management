@@ -5,6 +5,10 @@ administrator of their company asks for a reset; the worker removes the person's
 recovery codes at the identity provider and ends their sessions there. At their next sign-in that
 needs the second factor, they set it up again.
 
+The first try notes the ids of the factors it found (`removal_factor_ids`) before it removes any,
+and a later try removes those and no other: a factor enrolled in between stays. The sessions are
+ended again all the same, in case the first try never got that far.
+
 | Step | Where |
 | --- | --- |
 | Ask, and read how it ended | `second-factor-reset.controller.ts` |

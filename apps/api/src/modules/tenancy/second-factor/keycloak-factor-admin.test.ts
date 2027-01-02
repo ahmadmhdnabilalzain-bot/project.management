@@ -33,9 +33,9 @@ function reset(fails: (method: string, url: string) => boolean) {
   const run = admin((method, url) => {
     calls.push(method);
     return fails(method, url);
-  }).resetSecondFactor('subject', new AbortController().signal, () => {
+  }).resetSecondFactor('subject', new AbortController().signal, (found) => {
     calls.push('noted');
-    return Promise.resolve();
+    return Promise.resolve(found);
   });
   return { run, calls };
 }
@@ -74,5 +74,17 @@ describe('a reset at the provider', () => {
 
     await expect(run).rejects.toThrow('no database');
     expect(calls).not.toContain('DELETE');
+  });
+
+  it('removes what the caller chose, and nothing else that it found', async () => {
+    const removed: string[] = [];
+    await admin((method, url) => {
+      if (method === 'DELETE') removed.push(url.slice(url.lastIndexOf('/') + 1));
+      return false;
+    }).resetSecondFactor('subject', new AbortController().signal, () =>
+      Promise.resolve(['codes-1']),
+    );
+
+    expect(removed).toEqual(['codes-1']);
   });
 });

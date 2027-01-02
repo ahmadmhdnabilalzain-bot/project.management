@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import type { SignableRecord } from '../src/modules/signatures/ports.js';
+import { ColumnEncryption } from '../src/platform/crypto/column-encryption.js';
 import { INTENTS_FOR } from '../src/modules/signatures/services/step-signature-verifier.js';
 import {
   findDecisionSignature,
@@ -13,6 +14,8 @@ import {
   challengeFor,
   commit,
   harness,
+  logger,
+  personKeys,
   postgres,
   records,
   stored,
@@ -88,6 +91,21 @@ describe('signing a record every party reads', () => {
       Promise.all(tables.map((table) => countIn(table, record.recordId)));
     expect(await counts(WSH_TABLES)).toEqual(WSH_TABLES.map(() => 1));
     expect(await counts(GRT_TABLES)).toEqual(GRT_TABLES.map(() => 0));
+  });
+
+  it('seals the personal values to the table that holds the row', async () => {
+    const { signature } = await signOnce();
+    const opened = await inScope(harness, actor.reviewer, async (tx) => {
+      const found = await loadStoredSignature(tx, signature.id);
+      if (!found?.detail) throw new Error('The signer reads the private half.');
+      const { detail, event } = found;
+      return new ColumnEncryption(personKeys, logger).decryptText(tx, {
+        subjectId: event.signerUserId,
+        envelope: detail.signerSnapshotEncrypted,
+        binding: { table: 'prv_wsh_signature_detail', column: 'signer_snapshot_enc', rowId: detail.id },
+      });
+    });
+    expect(Object.keys(JSON.parse(opened) as object).length).toBeGreaterThan(0);
   });
 
   it('chains the next signature to the one before', async () => {

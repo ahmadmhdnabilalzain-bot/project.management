@@ -289,12 +289,12 @@ describe('a lost factor', () => {
       clientSecret: provider().adminKey,
     });
 
-  const noNote = () => Promise.resolve();
+  const everything = (found: readonly string[]) => Promise.resolve(found);
 
   it('is taken away with its codes and sessions, and set up anew at the next step-up', async () => {
     const { user, secret, browser } = await enrolled('lost');
 
-    await admin().resetSecondFactor(user.id, AbortSignal.timeout(CALL_MS), noNote);
+    await admin().resetSecondFactor(user.id, AbortSignal.timeout(CALL_MS), everything);
 
     expect(await provider().credentialTypes(user.id)).toEqual(['password']);
     // The application is told to end the person's session (ADR-0011 D6).
@@ -314,11 +314,11 @@ describe('a lost factor', () => {
   it('is nothing to take from a person who has none, and unknown people are said to be so', async () => {
     const user = await provider().addUser('none');
 
-    await admin().resetSecondFactor(user.id, AbortSignal.timeout(CALL_MS), noNote);
+    await admin().resetSecondFactor(user.id, AbortSignal.timeout(CALL_MS), everything);
 
     expect(await provider().credentialTypes(user.id)).toEqual(['password']);
     await expect(
-      admin().resetSecondFactor(randomUUID(), AbortSignal.timeout(CALL_MS), noNote),
+      admin().resetSecondFactor(randomUUID(), AbortSignal.timeout(CALL_MS), everything),
     ).rejects.toThrow('RESET_PERSON_UNKNOWN');
   });
 

@@ -4,6 +4,7 @@ import {
   check,
   foreignKey,
   pgTable,
+  text,
   timestamp,
   uniqueIndex,
   uuid,
@@ -25,6 +26,8 @@ export const secondFactorResets = pgTable(
     membershipId: uuid('membership_id').notNull(),
     userId: uuid('user_id').notNull(),
     requestedBy: uuid('requested_by').notNull(),
+    /** The provider's ids of the factors the first try found; a later try removes no other. */
+    removalFactorIds: text('removal_factor_ids').array(),
     /** Set before the first removal is asked for: the factor may be gone, whatever came of it. */
     removalStarted: boolean('removal_started').notNull().default(false),
     requestedAt: timestamp('requested_at', { withTimezone: true }).notNull().defaultNow(),
