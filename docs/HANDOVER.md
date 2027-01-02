@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2027-01-02, 11:49 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again with about 29 workers that have a place; one (W7 at the moment) waits for a place. Merged on 1 January: #520 (corrected tests, CI, documents), #559 (ten approved pull requests); package 2 (#592: pins, progress curves, the bases of chat, search, assistant and handover), merged at 22:41, `main` is `2b20d87c`. Package 3 (#655, 24 approved pull requests) was merged on 2 January at 03:30 with every check green: Package 4 (#746, 21 pull requests) was merged at 09:45 and package 5 (#818, 18 pull requests) at 11:21, each with every check green: `main` is `4e9851a2`. Proven in the sense of L-107 by the list of the tester (#528): **53 of the 174 slices of release 1** (2 January, 11:30 UTC). The demo on Render is deleted (L-102).
+**Last updated:** 2027-01-02, 12:21 UTC. The pause of L-098 is over (L-100): `session_01VEtrwmD8H1mTM4H1yxdRJH` leads again with about 29 workers that have a place; one (W7 at the moment) waits for a place. Merged on 1 January: #520 (corrected tests, CI, documents), #559 (ten approved pull requests); package 2 (#592: pins, progress curves, the bases of chat, search, assistant and handover), merged at 22:41, `main` is `2b20d87c`. Package 3 (#655, 24 approved pull requests) was merged on 2 January at 03:30 with every check green: Package 4 (#746, 21 pull requests) was merged at 09:45 and package 5 (#818, 18 pull requests) at 11:21, each with every check green: `main` is `4e9851a2`. Proven in the sense of L-107 by the list of the tester (#528): **53 of the 174 slices of release 1** (2 January, 11:30 UTC). The demo on Render is deleted (L-102).
 
 Everything you need is in the repository: this page, [the full list of pending builds](product/pending-builds.md), `docs/LEDGER.md` (L-001 to L-109), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §35), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9. What each merged pull request brought is in `docs/archive/handover-2026-12-23.md`.
 
@@ -375,6 +375,27 @@ The exact points of each FIX were sent to the worker's session. Look at the top 
 - Submittals: a routing rule moves only the consultant's review, never the safety review.
 - Blockers (F-10 of the tester): in every company that holds a blocker, the client side included, the person who leads the project for that company acknowledges and clears it; for the developer that is the representative. Design note BR-2 is to be amended with the correction (W37).
 - The bill of quantities goes to W9 (#521 and `claude/p5-boq-structure`), because the dashboards wait for package 3.
+
+**State on 2 January, 12:21 (it goes before the block of 11:49 and all below).**
+
+- **Proven: 53 of 174,** unchanged. `main` `4e9851a25`.
+- **Package 6, #860, has a new head: `3b04367de`.** The checks of `d998cd078` found three faults, all in tests, none in the product. All are corrected, and every check runs again:
+  - The invented drawings of the browser tests lacked the field `contractRevisionPending` of #694, so no drawing screen opened. They are typed as the API's answers now, so the type check finds the next missing field.
+  - A test of the programme files measured time and failed on a slow machine. It counts now: ten repeats of a period fit, the eleventh is refused. Without the guard it fails.
+  - A test database was stopped while the server still held a connection that had just been ended, which ended a run with all 2,225 tests passed in an error. The shared helper waits for it now (`test/support/infrastructure.ts`).
+  - Passed on the old head on GitHub: the other API parts that ran, lint, type check, images. Passed on the leader's machine: the first browser part and every drawing test. The other browser parts and all database tests run there.
+- **Trap:** run the browser suite before the first push of a package. This package was pushed while it was still running.
+- **Package 7** is started on the leader's machine on top of package 6 (`claude-local/p7-bundle`, not on GitHub): #851 (`c8a44ac00`), #805 (`ef3e3d266`), #822 (`147bd2adc`).
+  - Its authors merge package 6 into the larger ones now: #500, #506 (W3), #692, #696 (W24), #348, #679 (W20), #551 and its stack (W17), #804, #833, #857 (W16), #755, #802, #815 (W21), #581, #523, #644 (W8), #505 (W1, stored).
+- **Approved since 11:49:** #544 at `ead34b98e` (moved since by tests, `eb128b0e4`), #799, #779, #809, #523 (W19), #605 and #842 (W20), #715 and #706 after #641 (W7). #805 and #822 were read by the leader.
+- **Sent back:** #547 (its merge; W10 pushed `0154352c2`), #819 (W21).
+- **The assistant was walked** for the first time, with a stand-in for the model (#859, W19): in both languages names, the phone number and the amount never reached the model. Not shown: a real model, a person without the permission, an e-mail address. It has no settings screen yet; W19 builds it.
+- **New:** #861 (alert for a missing daily report), #862 (placing a stamp by hand), #865 (client decisions: question back, due date), #870 (action of a checker who lost the role), #871, #873 (small corrections), #872 (issuing a design drawing for tender), #874 (comments on minutes). 288 are open.
+- **No place:** W1.
+
+**Decided on 2 January between 11:49 and 12:21:**
+
+- Voice notes: a file declared as `application/ogg` or `video/ogg` is accepted too when its bytes are one Opus stream; it is stored as `audio/ogg`. A real Ogg video stays refused.
 
 **State on 2 January, 11:49 (it goes before the block of 11:35 and all below).**
 
