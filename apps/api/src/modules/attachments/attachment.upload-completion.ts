@@ -21,7 +21,8 @@ import {
 } from './attachment.errors.js';
 import { failureFields, objectRef } from './attachment.log-fields.js';
 import type { AttachmentRecord } from './attachment.model.js';
-import { cleanIsoMedia, type CleanedMedia } from './media/iso-media.js';
+import { cleanRecording } from './media/clean-recording.js';
+import type { CleanedMedia } from './media/iso-media.js';
 import { looksLikeRecording, SNIFF_BYTES } from './media/iso-sniff.js';
 import type { AttachmentRuntime } from './attachment.ports.js';
 import type { AttachmentRepository } from './attachment.repository.js';
@@ -190,7 +191,7 @@ export class UploadCompletion {
       const bytes = await callStorage(() =>
         this.storage.readBytes(storedKey, attachment.sizeBytes),
       );
-      cleaned = await cleanIsoMedia(bytes, kind);
+      cleaned = await cleanRecording(bytes, attachment.declaredContentType, kind);
       if (cleaned.ok && cleaned.changed) {
         const body = cleaned.bytes;
         await callStorage(() =>

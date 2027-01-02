@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { box, fixture } from './iso-media.fixture.js';
 import { looksLikeRecording } from './iso-sniff.js';
+import { voiceNote } from './ogg-opus.fixture.js';
 
 const looks = (bytes: Buffer) => looksLikeRecording(bytes, bytes.length);
 
@@ -20,5 +21,11 @@ describe('looksLikeRecording', () => {
     ['a file of a few bytes', Buffer.from('ftyp')],
   ])('leaves %s alone', (_name, bytes) => {
     expect(looks(bytes)).toBe(false);
+  });
+});
+
+describe('an Ogg file', () => {
+  it('is a recording, whatever it is called', () => {
+    expect(looksLikeRecording(voiceNote(), 4096)).toBe(true);
   });
 });
