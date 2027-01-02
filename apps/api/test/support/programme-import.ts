@@ -93,19 +93,22 @@ export async function apply(
   importId: string,
   attachmentId: string,
   ifMatch?: number,
+  discardUnmatched?: boolean,
 ) {
   const version = ifMatch ?? (await read(browser)).rowVersion;
   return send(
     browser,
     `${IMPORTS}/${importId}/apply`,
-    { attachmentId, defaultWbsNodeId: NODE },
+    { attachmentId, defaultWbsNodeId: NODE, discardUnmatched },
     { ifMatch: version },
   );
 }
 
+/** Applies and accepts whatever the file would replace: how a test gets the programme it needs. */
 export async function applied(browser: Browser, format: 'xer' | 'xml', bytes = fileOf(format)) {
   const opened = await open(browser, format);
-  const response = await apply(browser, opened.id, await attach(opened.id, bytes));
+  const fileId = await attach(opened.id, bytes);
+  const response = await apply(browser, opened.id, fileId, undefined, true);
   expect(response.statusCode, response.body).toBe(200);
   return response.json<ProgrammeImport>();
 }

@@ -32,9 +32,10 @@ export const applyProgrammeImportSchema = z.strictObject({
   /** For an XER whose code page cannot be told (`FILE_ENCODING_UNKNOWN` in the report). */
   codePage: z.enum(PROGRAMME_CODE_PAGES).optional(),
   /**
-   * Applies although activities that hold an Arabic name or a responsible company have no match in
-   * the file: by code, and in Project XML by code and name. Without it the report lists them all
-   * and nothing changes.
+   * Applies although it takes something away: activities of the programme that have no match in the
+   * file (by code, in Project XML by code and name), with their Arabic names and responsible
+   * companies, or links of the file that cannot be held. Without it the report lists them all and
+   * nothing changes.
    */
   discardUnmatched: z.boolean().optional(),
 });
@@ -46,7 +47,9 @@ export const programmeImportReportSchema = z.object({
   /** Why the programme as a whole was refused, as a problem code. */
   refusal: z.string().nullable(),
   faults: z.array(z.object({ table: z.string(), ref: z.string(), field: z.string() })),
+  /** Skipped links and activities and every loss are whole; only other notes are cut. */
   warnings: z.array(z.object({ code: z.string(), ref: z.string() })),
+  warningsLeftOut: z.int().min(0),
 });
 
 export const programmeImportSchema = z.object({
@@ -58,7 +61,9 @@ export const programmeImportSchema = z.object({
   report: programmeImportReportSchema.nullable(),
 });
 
-export const programmeImportListSchema = z.object({ imports: z.array(programmeImportSchema) });
+export const programmeImportListSchema = z.object({
+  imports: z.array(programmeImportSchema).max(1),
+});
 export type ProgrammeImportList = z.infer<typeof programmeImportListSchema>;
 
 export type CreateProgrammeImport = z.infer<typeof createProgrammeImportSchema>;
@@ -93,10 +98,10 @@ export const listProgrammeImportsRoute = defineRoute({
   operationId: 'listProgrammeImports',
   method: 'get',
   path: BASE,
-  summary: 'The latest applied imports, newest first; their files can be written back',
+  summary: 'The import the programme came from; only its file can be written back',
   tags: ['programme'],
   responses: {
-    200: { description: 'At most 5 imports.', schema: programmeImportListSchema },
+    200: { description: 'That import, or none.', schema: programmeImportListSchema },
     ...problems,
   },
 });
