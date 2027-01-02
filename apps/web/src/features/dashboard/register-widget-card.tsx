@@ -14,7 +14,7 @@ import { cx } from '../../components/ui/class-names';
 import { WidgetFrame } from '../../components/widgets/widget-frame';
 import { useFormatters } from '../../i18n/use-formatters';
 import { useOpensScreen } from '../notifications/opens-screen';
-import { unreadFrame, useCardData } from './widget-state';
+import { emptyFrame, unreadFrame, useCardData } from './widget-state';
 
 type Words = ParseKeys<'dashboard'>;
 
@@ -86,7 +86,7 @@ export function RegisterWidgetCard({ widget, projectId }: RegisterWidgetCardProp
 
   if (!data) return <WidgetFrame {...unreadFrame(card, t)} />;
   if (data.value === 0 && data.figures.every((figure) => figure.value === 0)) {
-    return <WidgetFrame title={title} status="empty" emptyTitle={t(empty)} />;
+    return <WidgetFrame {...emptyFrame(card, t(empty))} />;
   }
 
   const link = `/projects/${projectId}/${register}`;

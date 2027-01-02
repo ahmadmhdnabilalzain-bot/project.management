@@ -12,7 +12,7 @@ import { useNow } from '../../i18n/use-now';
 import { useOpensScreen } from '../notifications/opens-screen';
 import { CourtRow } from './court-row';
 import { groupOf } from './work-groups';
-import { unreadFrame, useCardData } from './widget-state';
+import { emptyFrame, unreadFrame, useCardData } from './widget-state';
 import { WorkRow } from './work-row';
 
 /** What differs between the lists of work. */
@@ -63,7 +63,7 @@ export function WorkListWidgetCard({ widget, projectId }: WorkListWidgetCardProp
 
   if (!list) return <WidgetFrame {...unreadFrame(card, t)} />;
   if (list.items.length === 0) {
-    return <WidgetFrame title={title} status="empty" emptyTitle={t(empty)} />;
+    return <WidgetFrame {...emptyFrame(card, t(empty))} />;
   }
 
   return (
