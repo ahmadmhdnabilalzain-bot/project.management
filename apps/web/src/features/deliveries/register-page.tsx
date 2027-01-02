@@ -1,15 +1,7 @@
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Badge,
-  Button,
-  EmptyState,
-  ErrorState,
-  PageHeader,
-  Select,
-  Skeleton,
-} from '../../components/ui';
+import { Badge, Button, EmptyState, ErrorState, PageHeader, Skeleton } from '../../components/ui';
 import { useFormatters } from '../../i18n/use-formatters';
 import { useDocumentTitle } from '../../shell/use-document-title';
 import { useProjectId } from '../../shell/use-project-id';
@@ -17,14 +9,8 @@ import { useSignedInUser } from '../auth/session-context';
 import { DeliveryForm } from './delivery-form';
 import { STANDING_TONE, standingOf } from './names';
 import { isRefused, NoAccess } from './no-access';
-import {
-  type RegisterFilter,
-  useCreateDelivery,
-  useDeliveryChoices,
-  useDeliveryList,
-} from './queries';
-
-const FILTERS = ['expected', 'late', 'received', 'cancelled'] as const;
+import { useCreateDelivery, useDeliveryChoices, useDeliveryList } from './queries';
+import { isNarrowed, NO_FILTER, type RegisterFilter, RegisterFilters } from './register-filters';
 
 /** The deliveries the caller's company may see, newest first. */
 export function RegisterPage() {
@@ -34,7 +20,7 @@ export function RegisterPage() {
   const user = useSignedInUser();
   const navigate = useNavigate();
   const format = useFormatters();
-  const [filter, setFilter] = useState<RegisterFilter>('all');
+  const [filter, setFilter] = useState<RegisterFilter>(NO_FILTER);
   const [isCreating, setCreating] = useState(false);
   const list = useDeliveryList(user, projectId, filter);
   const choices = useDeliveryChoices(user, projectId);
@@ -70,16 +56,7 @@ export function RegisterPage() {
           headingLevel={2}
         />
       )}
-      <Select
-        className="mb-4 max-w-72"
-        label={t('filter')}
-        value={filter === 'all' ? '' : filter}
-        placeholder={t('all')}
-        options={FILTERS.map((value) => ({ value, label: t(`standing.${value}`) }))}
-        onChange={(event) => {
-          setFilter(FILTERS.find((value) => value === event.target.value) ?? 'all');
-        }}
-      />
+      <RegisterFilters filter={filter} register={choices.data?.register} onChange={setFilter} />
       {list.isPending && <Skeleton />}
       {list.error && !list.data && (
         <ErrorState
@@ -92,8 +69,8 @@ export function RegisterPage() {
       {list.data && rows.length === 0 && (
         <EmptyState
           headingLevel={2}
-          title={t(filter === 'all' ? 'empty' : 'noMatch')}
-          {...(filter === 'all' ? { description: t('emptyBody') } : {})}
+          title={t(isNarrowed(filter) ? 'noMatch' : 'empty')}
+          {...(isNarrowed(filter) ? {} : { description: t('emptyBody') })}
         />
       )}
       {rows.length > 0 && (

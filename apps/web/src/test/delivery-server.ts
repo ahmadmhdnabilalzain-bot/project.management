@@ -19,6 +19,13 @@ export const LINE_ID = '018f3c10-0000-7000-8000-0000000000e1';
 
 export const DELIVERY_CHOICES: DeliveryChoices = {
   mayCreate: true,
+  register: {
+    holders: [
+      { orgId: '00000000-0000-4000-8000-0000000000a1', nameEn: 'Gulf MEP', nameAr: null },
+      { orgId: '00000000-0000-4000-8000-0000000000a2', nameEn: 'Marina Steel', nameAr: null },
+    ],
+    workPackages: [],
+  },
   workPackages: [{ id: PACKAGE_ID, code: 'W1', nameEn: 'Frame', nameAr: null, parents: [] }],
   holders: [],
   materialSubmittals: [{ id: SUBMITTAL_ID, ref: 'SUB-0001', titleEn: 'Rebar', titleAr: null }],

@@ -1,11 +1,27 @@
 import { type DeliveryStatus, type PartyClass, partyClassOf, type PartyType } from '@pm/contracts';
-import { and, asc, count, desc, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNull,
+  lt,
+  lte,
+  not,
+  or,
+  sql,
+} from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import {
   attachments,
   deliveries,
   deliveryLines,
   participants,
   projects,
+  wbsNodes,
 } from '../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { exactInstant, type InstantPosition } from '../../platform/http/cursor/instant-position.js';
@@ -26,6 +42,12 @@ export interface DeliveryFilter {
   /** Still expected and dated before this day. */
   readonly lateBefore?: string | undefined;
   readonly notLateFrom?: string | undefined;
+  readonly holderOrgId?: string | undefined;
+  readonly packageId?: string | undefined;
+  /** The expected day, both ends included. */
+  readonly from?: string | undefined;
+  readonly to?: string | undefined;
+  readonly approvalState?: 'linked' | 'unlinked' | undefined;
   readonly after?: InstantPosition | undefined;
 }
 
@@ -36,6 +58,33 @@ const inScope = (scope: DeliveryScope) =>
         eq(deliveries.ownerOrgId, scope.organisationId),
         eq(deliveries.holderOrgId, scope.organisationId),
       );
+
+const wbsAbove = alias(wbsNodes, 'wbs_above');
+
+/** What stands on the node of the work tree or anywhere under it. */
+const underNode = (nodeId: string) => sql`exists (
+  select 1 from wbs_nodes root
+    join wbs_nodes node on node.project_id = root.project_id
+     and (node.id = root.id or starts_with(node.path, root.path || '/'))
+   where root.id = ${nodeId} and root.project_id = ${deliveries.projectId}
+     and node.id = ${deliveries.wbsNodeId})`;
+
+const someLineUnlinked = sql`exists (
+  select 1 from delivery_lines line
+   where line.delivery_id = ${deliveries.id} and line.material_submittal_id is null)`;
+
+/** What the caller asked to narrow its own list to. */
+function narrowedBy(filter: DeliveryFilter) {
+  const { holderOrgId, packageId, from, to, approvalState } = filter;
+  return and(
+    holderOrgId === undefined ? undefined : eq(deliveries.holderOrgId, holderOrgId),
+    packageId === undefined ? undefined : underNode(packageId),
+    from === undefined ? undefined : gte(deliveries.expectedOn, from),
+    to === undefined ? undefined : lte(deliveries.expectedOn, to),
+    approvalState === 'unlinked' ? someLineUnlinked : undefined,
+    approvalState === 'linked' ? not(someLineUnlinked) : undefined,
+  );
+}
 
 export class DeliveryRepository {
   /** The delivery when it is in the caller's scope; `null` reads as "not found". */
@@ -69,6 +118,7 @@ export class DeliveryRepository {
         and(
           eq(deliveries.projectId, projectId),
           inScope(scope),
+          narrowedBy(filter),
           status === undefined ? undefined : eq(deliveries.status, status),
           lateBefore === undefined
             ? undefined
@@ -83,6 +133,29 @@ export class DeliveryRepository {
       )
       .orderBy(desc(deliveries.createdAt), desc(deliveries.id))
       .limit(limit);
+  }
+
+  /**
+   * The companies the deliveries in the caller's scope are held by, and the work they stand on
+   * with everything above it: choosing a package shows what is under it.
+   */
+  async registerValues(tx: TenantTransaction, projectId: string, scope: DeliveryScope) {
+    const rows = await tx
+      .selectDistinct({ holderOrgId: deliveries.holderOrgId, nodeId: wbsAbove.id })
+      .from(deliveries)
+      .innerJoin(wbsNodes, eq(wbsNodes.id, deliveries.wbsNodeId))
+      .innerJoin(
+        wbsAbove,
+        and(
+          eq(wbsAbove.projectId, wbsNodes.projectId),
+          sql`(${wbsAbove.id} = ${wbsNodes.id} or starts_with(${wbsNodes.path}, ${wbsAbove.path} || '/'))`,
+        ),
+      )
+      .where(and(eq(deliveries.projectId, projectId), inScope(scope)));
+    return {
+      holderIds: [...new Set(rows.map((row) => row.holderOrgId))],
+      nodeIds: new Set(rows.map((row) => row.nodeId)),
+    };
   }
 
   /** Per delivery: how many lines it has and how many name no material. */

@@ -175,6 +175,14 @@ export type DeliveryList = z.infer<typeof deliveryListSchema>;
 export const listDeliveriesQuerySchema = z.strictObject({
   status: z.enum(DELIVERY_STATUSES).optional(),
   late: z.stringbool().optional(),
+  holderOrgId: z.uuid().optional(),
+  /** A package or any node of the work tree: what stands on it or under it. */
+  packageId: z.uuid().optional(),
+  /** The expected day, both ends included. */
+  from: z.iso.date().optional(),
+  to: z.iso.date().optional(),
+  /** `unlinked`: some line names no approved material. `linked`: every line names one. */
+  approvalState: z.enum(['linked', 'unlinked']).optional(),
   limit: z.coerce.number().int().min(1).max(PAGE_MAX).default(PAGE_DEFAULT),
   cursor: z.string().min(1).max(LIST_CURSOR_MAX).optional(),
 });
@@ -188,6 +196,13 @@ export const deliveryChoicesSchema = z.object({
   holders: z.array(
     z.object({ orgId: z.uuid(), nameEn: z.string(), nameAr: z.string().nullable() }),
   ),
+  /** What the register can be narrowed to: only what the caller's own list holds. */
+  register: z.object({
+    holders: z.array(
+      z.object({ orgId: z.uuid(), nameEn: z.string(), nameAr: z.string().nullable() }),
+    ),
+    workPackages: z.array(inspectionNodeSchema),
+  }),
   materialSubmittals: z.array(
     z.object({
       id: z.uuid(),
