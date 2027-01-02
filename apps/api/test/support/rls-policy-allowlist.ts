@@ -1,11 +1,44 @@
 import type { RlsPolicyAllowlist } from './rls-fitness.js';
 
+const HAND_OVER =
+  'P-HANDOVER: hand_over_records moves owner_org_id as the NOLOGIN role pm_grant_definer, which may update that one column; tenant and project of the transaction only.';
+
 /**
  * Policies that are deliberately not tenant-scoped, each bound to the exact roles and
  * command it was reviewed for (a different role or command is checked normally).
  * Adding an entry is a security decision.
  */
 export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
+  'public.drawings.hand_over_update': {
+    roles: ['pm_grant_definer'],
+    command: 'UPDATE',
+    reason: HAND_OVER,
+  },
+  'public.drawing_revisions.hand_over_update': {
+    roles: ['pm_grant_definer'],
+    command: 'UPDATE',
+    reason: HAND_OVER,
+  },
+  'public.submittals.hand_over_update': {
+    roles: ['pm_grant_definer'],
+    command: 'UPDATE',
+    reason: HAND_OVER,
+  },
+  'public.submittal_revisions.hand_over_update': {
+    roles: ['pm_grant_definer'],
+    command: 'UPDATE',
+    reason: HAND_OVER,
+  },
+  'public.rfis.hand_over_update': {
+    roles: ['pm_grant_definer'],
+    command: 'UPDATE',
+    reason: HAND_OVER,
+  },
+  'public.drawings.hand_over_select': {
+    roles: ['pm_grant_definer'],
+    command: 'SELECT',
+    reason: HAND_OVER,
+  },
   'public.tenants.installation_count': {
     roles: ['pm_installation_definer'],
     command: 'SELECT',

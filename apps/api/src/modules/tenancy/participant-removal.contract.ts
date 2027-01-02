@@ -15,9 +15,7 @@ const heldRecordsSchema = z.object({ recordType: z.string(), records: z.number()
 
 export const REMOVAL_NOTICE_CODES = [
   'EVERYTHING_MOVES',
-  'DRAWINGS_NOT_MANAGED',
-  'SUBMITTALS_READ_ONLY',
-  'RFIS_READ_ONLY',
+  'RFIS_LIMITS',
   'CLAIMS_WITHOUT_AMOUNT',
   'NAMED_AS_LATER_REVIEWER',
   'OPEN_BLOCKERS',

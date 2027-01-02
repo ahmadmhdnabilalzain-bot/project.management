@@ -12,18 +12,30 @@ const said = (code: string, recordTypes: readonly string[], left = NOTHING_LEFT)
   noticesFor(recordTypes, left).find((notice) => notice.code === code)?.message ?? '';
 
 describe('what a host is told before it hands records over', () => {
-  it.each([
-    ['DRAWINGS_NOT_MANAGED', 'drawing_revision'],
-    ['SUBMITTALS_READ_ONLY', 'submittal'],
-    ['RFIS_READ_ONLY', 'rfi'],
-    ['CLAIMS_WITHOUT_AMOUNT', 'payment_claim'],
-  ])('%s says that companies which join later are not given them', (code, recordType) => {
-    expect(said(code, [recordType])).toContain('companies that join later will not be given them');
+  it('says that the receiver takes the place of the company, and gets what joiners get', () => {
+    const message = said('EVERYTHING_MOVES', ['submittal']);
+
+    expect(message).toContain('it can revise, send, publish and close them');
+    expect(message).toContain('companies that join later are given them');
   });
 
-  it('says that the files of an answer stay closed to a company outside the question', () => {
-    expect(said('RFIS_READ_ONLY', ['rfi_answer'])).toContain(
-      'was not part of a question cannot open the files of its answer',
+  it.each(['drawing_revision', 'submittal'])('says nothing is read-only of a %s', (recordType) => {
+    expect(noticesFor([recordType], NOTHING_LEFT).map((notice) => notice.code)).toEqual([
+      'EVERYTHING_MOVES',
+    ]);
+  });
+
+  it('says what stays behind on a request for information', () => {
+    const message = said('RFIS_LIMITS', ['rfi_answer']);
+
+    expect(message).toContain('the answers of a company that has left');
+    expect(message).toContain('nobody can close it');
+    expect(message).toContain('was not part of a question cannot open the files of its answer');
+  });
+
+  it('says that companies which join later are not given payment claims', () => {
+    expect(said('CLAIMS_WITHOUT_AMOUNT', ['payment_claim'])).toContain(
+      'companies that join later will not be given them',
     );
   });
 

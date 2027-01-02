@@ -11,6 +11,8 @@ export interface CopiedUpload {
   readonly attachmentId: string;
   readonly revisionId: string;
   readonly userId: string;
+  /** The company whose file it is; the first contractor of the fixtures when not said. */
+  readonly orgId?: string;
   /** The hash of the copy's bytes, for a test that goes on to read them. */
   readonly copySha256?: string;
 }
@@ -25,7 +27,7 @@ export async function askForCopy(tx: TenantTransaction, upload: CopiedUpload): P
     recordType: 'submittal_revision',
     recordId: upload.revisionId,
     attachmentId: upload.attachmentId,
-    orgId: IDS.contractor,
+    orgId: upload.orgId ?? IDS.contractor,
     sourceSha256: rows[0]?.sha256 ?? '',
   });
   return asked.jobId;
@@ -41,7 +43,7 @@ export async function makeCopyIn(tx: TenantTransaction, upload: CopiedUpload): P
       uploaded_org_id, origin, status, original_filename, declared_content_type, size_bytes,
       sha256, storage_key)
     values (${jobId}, ${IDS.tenantA}, ${IDS.projectA1}, 'submittal_revision',
-      ${upload.revisionId}, ${upload.userId}, ${IDS.contractor}, 'generated', 'clean',
+      ${upload.revisionId}, ${upload.userId}, ${upload.orgId ?? IDS.contractor}, 'generated', 'clean',
       'copy.pdf', 'application/pdf', 10, ${sha256},
       ${`t/${IDS.tenantA}/${IDS.projectA1}/stored/protected-${jobId}`})`);
   await tx.execute(sql`update grt_document_jobs set status = 'succeeded',
@@ -51,4 +53,4 @@ export async function makeCopyIn(tx: TenantTransaction, upload: CopiedUpload): P
 }
 
 export const makeCopy = (fixture: GrantsFixture, upload: CopiedUpload): Promise<void> =>
-  fixture.asParty(IDS.contractor, (tx) => makeCopyIn(tx, upload));
+  fixture.asParty(upload.orgId ?? IDS.contractor, (tx) => makeCopyIn(tx, upload));

@@ -14,14 +14,31 @@ blockers it holds or raised.
 Not built:
 
 - The people of a removed main contractor (see below).
-- Drawings and submittals: the receiver reads them, but what their modules reserve for the company
-  that made them (a new revision, publish, issue, change, send) moves to nobody, and companies that
-  join later are not given its published drawings.
-- Requests for information, their answers and payment claims move too. The receiver reads them and
-  cannot change or close them. One it was itself asked stays its to answer. A claim's amount does not move: only the company that wrote it reads it
-  (L-062), and the preview says so.
+- Payment claims keep their claimant in `owner_org_id`. The receiver reads them, cannot act on them,
+  is not shown their amounts (L-062), and companies that join later are not given them.
 - A route to suspend a company at once, and asking for the password again before a removal.
 - A list of what was handed over: the audit log keeps hashes, not the records.
+
+## The owner moves with the records
+
+The receiver is made the originator of each record, and `owner_org_id` of the drawings, submittals
+and requests for information of the leaving company, with their revisions, names the receiver. Every
+rule that asks "is this mine?" then answers for the receiver: it revises, publishes, issues,
+resubmits and closes, and a company that joins later is given what it would have been given before.
+
+- Who wrote what stays in `created_by`, the review steps and the audit log.
+- Only `pm_grants.hand_over_records` may change an owner. Its role may update that one column, and
+  the guard triggers of the five tables are not run for it (`WHEN (current_user <> ...)`). A
+  migration that recreates one of them keeps the clause; `participant-removal-ownership` fails
+  otherwise.
+- The three keys that hold the owner of a parent and its child are checked at the end of the
+  function.
+- A returned submittal is resubmitted by the company that holds it now. The engine takes that
+  company from the submittal's own row, never from the request.
+- A request that was put to the receiver keeps its asker, because no company asks itself. The
+  receiver answers it and nobody can close it.
+- An answer stays in the name of the company that gave it, so the answers of a company that has left
+  are not passed to companies that join later.
 
 ## Problem
 

@@ -40,14 +40,13 @@ async function refusesWhileOpen(org: string, handOverTo?: string): Promise<void>
 }
 
 describe('what the host is told before it removes', () => {
-  it('names what the receiver will not be able to do with submittals', async () => {
+  it('says no more of submittals than that they move', async () => {
     const participantId = await participantOf(IDS.contractor);
 
     const preview = await asHost((tx) => removals.preview(tx, caller, participantId));
 
     expect(preview.notices.map((each) => each.code)).toEqual([
       'EVERYTHING_MOVES',
-      'SUBMITTALS_READ_ONLY',
     ]);
   });
 });

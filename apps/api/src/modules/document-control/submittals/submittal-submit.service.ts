@@ -201,7 +201,11 @@ export class SubmittalSubmitService {
     const previous = await latestInstance(tx, instances, draft.id);
     const round = { actor, factsPublic, extraConstraints: REVIEW_CONSTRAINTS };
     if (previous?.status === 'awaiting_resubmission') {
-      return engine.resubmit(tx, { ...round, instanceId: previous.id });
+      return engine.resubmit(tx, {
+        ...round,
+        instanceId: previous.id,
+        recordOwnerOrganisationId: draft.ownerOrgId,
+      });
     }
     return engine.submit(tx, {
       ...round,

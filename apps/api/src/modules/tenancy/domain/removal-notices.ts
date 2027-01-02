@@ -1,6 +1,6 @@
 /**
- * What a hand-over does that a host would not guess from the counts. The receiver holds the records;
- * actions a module reserves for the company that made a record do not move with them.
+ * What a hand-over does that a host would not guess from the counts. The receiver takes the place of
+ * the company on its drawings, submittals and requests; what stays behind is said here.
  */
 import type { RemovalPreview } from '../participant-removal.contract.js';
 
@@ -9,27 +9,15 @@ type Notice = RemovalPreview['notices'][number];
 const EVERYTHING_MOVES: Notice = {
   code: 'EVERYTHING_MOVES',
   message:
-    'The company you choose receives every record listed, including drafts that were not sent yet, and can read them.',
+    'The company you choose receives every record listed, including drafts that were not sent yet. On drawings, submittals and requests for information it takes the place of this company: it can revise, send, publish and close them, and companies that join later are given them. Who wrote each one stays on record.',
 };
 
 const BY_RECORD_TYPE: readonly (Notice & { readonly types: readonly string[] })[] = [
   {
-    code: 'DRAWINGS_NOT_MANAGED',
-    types: ['drawing_revision'],
-    message:
-      'The receiving company can open these drawings but cannot add revisions, publish or issue them, and companies that join later will not be given them.',
-  },
-  {
-    code: 'SUBMITTALS_READ_ONLY',
-    types: ['submittal', 'submittal_revision'],
-    message:
-      'The receiving company can read these submittals but cannot change, send or resubmit them, and companies that join later will not be given them. A review it already has stays its to decide.',
-  },
-  {
-    code: 'RFIS_READ_ONLY',
+    code: 'RFIS_LIMITS',
     types: ['rfi', 'rfi_answer'],
     message:
-      'The receiving company can read these requests for information and their answers but cannot change or close them, and companies that join later will not be given them. One it was asked stays its to answer. A receiving company that was not part of a question cannot open the files of its answer.',
+      'An answer stays in the name of the company that gave it, and companies that join later will not be given the answers of a company that has left. A question the receiving company was itself asked stays in the name of the company that asked: it can answer it and nobody can close it. A receiving company that was not part of a question cannot open the files of its answer.',
   },
   {
     code: 'CLAIMS_WITHOUT_AMOUNT',
