@@ -177,6 +177,8 @@ const workerShape = {
   ...workerRendererEnvShape,
   /** The API's setting of the same name: what the document jobs may read into memory. */
   DRAWING_CONVERSION_ENABLED: z.enum(['true', 'false']).default('false'),
+  /** IFC models are converted for the viewer (`apps/api/model-converter`). */
+  MODEL_CONVERSION_ENABLED: z.enum(['true', 'false']).default('false'),
   /** The interpreter that has `cad-converter/requirements.txt` installed. */
   DRAWING_CONVERTER_PYTHON: z.string().startsWith('/').default('/opt/pm-cad/bin/python'),
   ATTACHMENT_MAX_SIZE_BYTES: integerVariable(1, CLAMAV_MAX_SCAN_BYTES).default(104_857_600),
@@ -345,6 +347,7 @@ export interface WorkerConfig extends ProcessConfig {
   readonly maxUploadBytes: number;
   /** The interpreter of the drawing converter; `null` while drawings are not converted. */
   readonly drawingConverterPython: string | null;
+  readonly modelConversion: boolean;
   readonly scan: ScanConfig;
   readonly orphanSweep: SweepMode;
   readonly workflowTimers: WorkflowTimerConfig;
@@ -499,6 +502,7 @@ export function loadWorkerConfig(
     maxUploadBytes: env.ATTACHMENT_MAX_SIZE_BYTES,
     drawingConverterPython:
       env.DRAWING_CONVERSION_ENABLED === 'true' ? env.DRAWING_CONVERTER_PYTHON : null,
+    modelConversion: env.MODEL_CONVERSION_ENABLED === 'true',
     workflowTimers: toWorkflowTimers(env),
     contactSealing: toContactSealing(env),
     mail: mailProblem === null ? toMailServer(env) : null,

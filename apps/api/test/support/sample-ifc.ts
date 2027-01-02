@@ -40,7 +40,7 @@ export function sampleIfc({
   const context = add(`IFCGEOMETRICREPRESENTATIONCONTEXT($,'Model',3,1.E-05,${axes},$)`);
   const length = add('IFCSIUNIT(*,.LENGTHUNIT.,.MILLI.,.METRE.)');
   const units = add(`IFCUNITASSIGNMENT((${length}))`);
-  const owner = add(`IFCPERSON($,'${PERSON_NAME}',$,$,$,$,$,$)`);
+  add(`IFCPERSON($,'${PERSON_NAME}',$,$,$,$,$,$)`);
   const project = add(`IFCPROJECT(${guid()},$,'Sample',$,$,$,$,(${context}),${units})`);
   const place = add(`IFCLOCALPLACEMENT($,${axes})`);
   const building = add(`IFCBUILDING(${guid()},$,'Block',$,$,${place},$,$,.ELEMENT.,$,$,$)`);
@@ -80,7 +80,6 @@ export function sampleIfc({
   if (floors.length > 0) {
     add(`IFCRELAGGREGATES(${guid()},$,$,$,${building},(${floors.join(',')}))`);
   }
-  add(`IFCORGANIZATION($,'${owner.slice(1)}',$,$,$)`);
 
   const header = [
     'ISO-10303-21;',

@@ -6,6 +6,7 @@ import { DEFAULT_OVERLAY_LIMITS, type OverlayCompositor } from '../overlay/sandb
 import { canonicalCopyConsumer } from './canonical-copy.consumer.js';
 import type { DeferredDocumentJobs } from './deferred-document-jobs.js';
 import { dxfConversionConsumer } from './dxf-conversion.consumer.js';
+import { modelConversionConsumer } from './model-conversion.consumer.js';
 import { documentRenderConsumer } from './document-render.consumer.js';
 import { renderAgainConsumer } from './render-again.js';
 
@@ -32,6 +33,13 @@ export function documentConsumers(
     }),
     dxfConversionConsumer({
       convert: jobs.convert,
+      storage: jobs.storage,
+      get maxSourceBytes() {
+        return jobs.maxSourceBytes;
+      },
+    }),
+    modelConversionConsumer({
+      convertModel: jobs.convertModel,
       storage: jobs.storage,
       get maxSourceBytes() {
         return jobs.maxSourceBytes;

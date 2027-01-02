@@ -50,6 +50,8 @@ export interface ScanResources {
   readonly maxAttempts: number;
   /** A drawing file that turns clean here is converted to PDF. */
   readonly drawingConversion: boolean;
+  /** An IFC file that turns clean here is converted for the viewer. */
+  readonly modelConversion: boolean;
 }
 
 /** What the worker process offers to a job. */

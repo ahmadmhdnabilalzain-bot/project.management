@@ -59,6 +59,7 @@ export const EVENT_SCOPE_CLASSES: Readonly<Record<string, EventScopeClass>> = {
   'company.invitation_renewed.v1': 'TEN',
   'drawing.revision_shared.v1': 'GRT',
   'document.drawing_conversion_requested.v1': 'GRT',
+  'document.model_conversion_requested.v1': 'GRT',
   'document.generated.v1': 'GRT',
   'document.render_again_requested.v1': 'GRT',
   'document.render_requested.v1': 'GRT',

@@ -107,6 +107,15 @@ describe('the converter of an IFC model', () => {
     await refused(sampleIfc(), 'TOO_LARGE', createIfcConverter({ maxTriangles: 30 }));
   });
 
+  it('refuses output that is larger in all than the worker may hold', async () => {
+    const { parts } = await convert(sampleIfc());
+    const total = parts.reduce((sum, part) => sum + part.length, 0);
+
+    const within = createIfcConverter({ maxTotalBytes: total });
+    await expect(within(sampleIfc())).resolves.toMatchObject({ manifest: { elements: 3 } });
+    await refused(sampleIfc(), 'TOO_LARGE', createIfcConverter({ maxTotalBytes: total - 1 }));
+  });
+
   it('stops at the time limit, and when the worker stops', async () => {
     await refused(sampleIfc(), 'TIME_LIMIT', createIfcConverter({ timeoutMs: 1 }));
     const stopped = AbortSignal.abort(new Error('shutdown'));

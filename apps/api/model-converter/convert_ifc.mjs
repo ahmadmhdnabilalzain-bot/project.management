@@ -14,6 +14,8 @@ import { bounds, intoParts, toGlb } from './write-parts.mjs';
 const UNREADABLE = 2;
 const EMPTY = 3;
 const TOO_LARGE = 4;
+/** `MAX_MODEL_PARTS` of @pm/contracts, which this script does not load. */
+const MAX_PARTS = 500;
 
 async function main() {
   const [source, out, ...limits] = process.argv.slice(2);
@@ -29,7 +31,9 @@ async function main() {
   if (model < 0) return UNREADABLE;
   const { elements, triangles, offset } = readElements(api, model, { maxElements, maxTriangles });
   if (elements.length === 0) return EMPTY;
-  const parts = intoParts(elements, partTriangles).map((part, index) => {
+  const split = intoParts(elements, partTriangles);
+  if (split.length > MAX_PARTS) return TOO_LARGE;
+  const parts = split.map((part, index) => {
     const glb = toGlb(part.elements);
     writeFileSync(join(out, `part-${index}.glb`), glb);
     return {

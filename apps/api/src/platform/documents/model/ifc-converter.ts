@@ -47,6 +47,8 @@ export interface IfcConverterOptions {
   /** Address space: WebAssembly and V8 reserve far more than they use. */
   readonly maxAddressBytes?: number;
   readonly maxFileBytes?: number;
+  /** All parts together: they are held in memory until they are stored. */
+  readonly maxTotalBytes?: number;
   readonly maxElements?: number;
   readonly maxTriangles?: number;
   readonly partTriangles?: number;
@@ -107,13 +109,26 @@ async function taken(folder: string, name: string, maxBytes: number): Promise<Bu
   });
 }
 
-async function readResult(folder: string, maxFileBytes: number): Promise<ConvertedModel> {
+/**
+ * The converter reads an upload, so what it wrote is not trusted: the parts are read against one
+ * budget, and each must be as long as the manifest says.
+ */
+async function readResult(
+  folder: string,
+  { maxFileBytes, maxTotalBytes }: { maxFileBytes: number; maxTotalBytes: number },
+): Promise<ConvertedModel> {
   const text = (await taken(folder, 'manifest.json', MAX_MANIFEST_BYTES)).toString('utf8');
   const parsed = modelManifestSchema.safeParse(JSON.parse(text));
   if (!parsed.success) throw new ModelError('FAILED', { cause: parsed.error });
   const parts: Uint8Array[] = [];
-  for (const index of parsed.data.parts.keys()) {
-    parts.push(await taken(folder, `part-${String(index)}.glb`, maxFileBytes));
+  let remaining = maxTotalBytes;
+  for (const [index, { bytes }] of parsed.data.parts.entries()) {
+    if (bytes > remaining) throw new ModelError('TOO_LARGE');
+    const name = `part-${String(index)}.glb`;
+    const part = await taken(folder, name, Math.min(maxFileBytes, bytes));
+    if (part.length !== bytes) throw new ModelError('FAILED');
+    remaining -= bytes;
+    parts.push(part);
   }
   return { manifest: parsed.data, parts };
 }
@@ -125,6 +140,7 @@ export function createIfcConverter({
   timeoutMs = 10 * 60_000,
   maxAddressBytes = 4 * 1024 * 1024 * 1024,
   maxFileBytes = 256 * 1024 * 1024,
+  maxTotalBytes = 512 * 1024 * 1024,
   maxElements = 300_000,
   maxTriangles = 5_000_000,
   partTriangles = 250_000,
@@ -169,7 +185,7 @@ export function createIfcConverter({
         const ended = `the converter ended with ${String(exit.signal ?? exit.code)}`;
         throw new ModelError(failureOf(exit), { cause: new Error(ended) });
       }
-      return readResult(folder, maxFileBytes);
+      return readResult(folder, { maxFileBytes, maxTotalBytes });
     });
   };
 }

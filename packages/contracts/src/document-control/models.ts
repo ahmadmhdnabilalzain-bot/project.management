@@ -30,13 +30,16 @@ export const modelPartSchema = z.object({
 });
 export type ModelPart = z.infer<typeof modelPartSchema>;
 
+/** A model of more parts than this is too large to show. */
+export const MAX_MODEL_PARTS = 500;
+
 /** What the converter writes. Lengths are metres, y is up, and `offset` was subtracted. */
 export const modelManifestSchema = z.object({
   version: z.literal(1),
   offset: corner,
   elements: z.int().positive(),
   triangles: z.int().positive(),
-  parts: z.array(modelPartSchema).min(1),
+  parts: z.array(modelPartSchema).min(1).max(MAX_MODEL_PARTS),
 });
 export type ModelManifest = z.infer<typeof modelManifestSchema>;
 

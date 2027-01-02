@@ -2,8 +2,10 @@ import type { ObjectStorage } from '../../storage/index.js';
 import { rendererUnavailable } from '../renderer/errors.js';
 import type { DocumentRenderer } from '../renderer/index.js';
 import { CadError } from '../cad/dxf-converter.js';
+import { ModelError } from '../model/ifc-converter.js';
 import type { CanonicalCopyDependencies } from './canonical-copy.consumer.js';
 import type { DxfConversionDependencies } from './dxf-conversion.consumer.js';
+import type { ModelConversionDependencies } from './model-conversion.consumer.js';
 
 /** All the document jobs may do with files: their storage identity allows no more. */
 export type DocumentJobStorage = Pick<ObjectStorage, 'readBytes' | 'put'>;
@@ -19,6 +21,9 @@ export interface DeferredDocumentJobs {
   /** Makes the PDF of a drawing file, once {@link bindConverter} has been called. */
   readonly convert: DxfConversionDependencies['convert'];
   bindConverter(convert: DxfConversionDependencies['convert']): void;
+  /** Makes the parts of a model, once {@link bindModelConverter} has been called. */
+  readonly convertModel: ModelConversionDependencies['convertModel'];
+  bindModelConverter(convert: ModelConversionDependencies['convertModel']): void;
 }
 
 /**
@@ -52,6 +57,16 @@ export function deferredDocumentJobs(): DeferredDocumentJobs {
     }
     return boundConverter(bytes, signal);
   };
+  let boundModelConverter: ModelConversionDependencies['convertModel'] | undefined;
+  const convertModel: ModelConversionDependencies['convertModel'] = async (bytes, signal) => {
+    if (boundModelConverter === undefined) {
+      // Retried like a stopped converter, so the job stays until the setting is there.
+      throw new ModelError('INTERRUPTED', {
+        cause: new Error('No model converter: set MODEL_CONVERSION_ENABLED for the worker.'),
+      });
+    }
+    return boundModelConverter(bytes, signal);
+  };
   const target = () => {
     if (bound === undefined) {
       throw new Error(
@@ -74,6 +89,10 @@ export function deferredDocumentJobs(): DeferredDocumentJobs {
     convert,
     bindConverter: (held) => {
       boundConverter = held;
+    },
+    convertModel,
+    bindModelConverter: (held) => {
+      boundModelConverter = held;
     },
     get maxSourceBytes() {
       return target().maxSourceBytes;

@@ -123,6 +123,7 @@ export type AttachableRecordType = AttachableRecordBase &
         readonly admitFile?: never;
         readonly canonicalCopy?: never;
         readonly drawingConversion?: never;
+        readonly modelConversion?: never;
       }
     | {
         readonly recordClass: 'GRT';
@@ -131,6 +132,8 @@ export type AttachableRecordType = AttachableRecordBase &
         readonly canonicalCopy?: boolean;
         /** A DXF file of this record type is made into a PDF. */
         readonly drawingConversion?: boolean;
+        /** An IFC file of this record type is converted for the 3D viewer. */
+        readonly modelConversion?: boolean;
       }
   );
 
