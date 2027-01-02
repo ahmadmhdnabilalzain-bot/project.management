@@ -10,6 +10,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { isNestingAllowed, type StructureFaultCode, type TreeKind } from '@pm/contracts';
 import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm';
+import { inSets } from '../in-sets.js';
 import { type NodeNames, TreeRepository } from '../tree.repository.js';
 import { type PlannedNode, TreeService } from '../tree.service.js';
 import { type AuditWriter } from '../../../platform/audit/audit-writer.js';
@@ -476,10 +477,10 @@ async function apply(tx: TenantTransaction, project: Project, plan: Plan) {
     }
   }
   // The table takes no write from the runtime role: the function checks and makes each change.
-  if (companies.length > 0) {
+  for (const set of inSets(companies)) {
     await tx.execute(
       sql`select installation_set_work_package_company(c.node, c.organisation, ${project.actorUserId})
-          from jsonb_to_recordset(${JSON.stringify(companies)}::jsonb)
+          from jsonb_to_recordset(${JSON.stringify(set)}::jsonb)
             as c(node uuid, organisation uuid)`,
     );
   }

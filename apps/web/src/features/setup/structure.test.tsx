@@ -188,7 +188,7 @@ describe('what a checked file shows', () => {
   });
 
   it.each([
-    ['NOT_TEXT', {}, /Format the column as text and type the code again/],
+    ['NOT_TEXT', {}, /Format the column as text and type it again/],
     ['UNREADABLE', { reason: 'notUtf8' }, /not saved as UTF-8/],
     ['UNREADABLE', { reason: 'formulaError' }, /formula error/],
   ] as const)('says why: %s %j', async (code, params, words) => {

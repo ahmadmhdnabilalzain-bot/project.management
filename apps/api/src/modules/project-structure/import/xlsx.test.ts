@@ -159,10 +159,25 @@ describe('readXlsx with codes Excel has turned into numbers', () => {
     expect(faultsOf(file)).toEqual([{ line: 2, column: 'parent_code', code: 'NOT_TEXT' }]);
   });
 
-  it('takes a number where a number does no harm: a name', () => {
-    const file = sheetWith(text('P1'), '', numberCell('12'), text('plot'));
+  it.each([
+    ['a number', numberCell('12')],
+    ['a date', '<c s="3"><v>46388</v></c>'],
+  ])('refuses %s as a name, naming the row and the column', (_, cell) => {
+    const file = sheetWith(text('P1'), '', cell, text('plot'));
 
-    expect(readStructureRecords(() => readXlsx(file)).rows[0]?.nameEn).toBe('12');
+    expect(faultsOf(file)).toEqual([{ line: 2, column: 'name_en', code: 'NOT_TEXT' }]);
+  });
+});
+
+describe('readXlsx with a cell far to the right', () => {
+  const at = (reference: string) => `<c r="${reference}" t="inlineStr"><is><t>x</t></is></c>`;
+  const widthWith = (reference: string) =>
+    readXlsx(book({ 'xl/worksheets/sheet1.xml': sheetOf(row([at('A1'), at(reference)])) }))[0]
+      ?.fields.length;
+
+  it('keeps the 64th column and leaves the next one, and anything past it, unread', () => {
+    // BL is the 64th column, BM the 65th; ZZZZZZ would be 321 million empty fields.
+    expect([widthWith('BL1'), widthWith('BM1'), widthWith('ZZZZZZ1')]).toEqual([64, 1, 1]);
   });
 });
 

@@ -28,7 +28,8 @@ const NAMES_SHOWN = 5;
 const NAME_SHOWN_LENGTH = 40;
 /** A row of the template that shows the shape: its English name starts with this. */
 export const EXAMPLE_MARK = '(example)';
-const CODE_COLUMNS = ['code', 'parent_code'] as const;
+/** Where a number or a date cell is not what was typed: Excel keeps 001 as 1, a date as its day. */
+const AS_TYPED_COLUMNS = ['code', 'parent_code', 'name_en', 'name_ar'] as const;
 
 export interface Fault {
   readonly line: number;
@@ -219,8 +220,8 @@ export function readStructureRecords(read: () => readonly CsvRecord[]): Structur
       exampleRows += 1;
       continue;
     }
-    // Before the rules of a code: a number that looks like one is not what was typed.
-    const converted = CODE_COLUMNS.filter((column) => numeric?.has(header.indexOf(column)));
+    // Before the other rules: a number that looks right is not what was typed.
+    const converted = AS_TYPED_COLUMNS.filter((column) => numeric?.has(header.indexOf(column)));
     if (converted.length > 0) {
       const message = 'A number or a date, not text: format the column as text and type it again.';
       faults.push(...converted.map((column) => ({ line, ...fault('NOT_TEXT', column, message) })));
