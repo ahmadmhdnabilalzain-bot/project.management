@@ -27,6 +27,18 @@ type Args = z.infer<typeof argsSchema>;
 const KINDS: Readonly<Record<(typeof SUBMITTAL_KINDS)[number], Bilingual>> = {
   mas: { en: 'material approvals only', ar: 'اعتماد المواد فقط' },
   shop_drawing: { en: 'shop drawings only', ar: 'المخططات التنفيذية فقط' },
+  method_statement: { en: 'method statements only', ar: 'بيانات طريقة العمل فقط' },
+  rams: {
+    en: 'risk assessments and method statements only',
+    ar: 'تقييمات المخاطر وطرق العمل فقط',
+  },
+  drawing: { en: 'design drawings only', ar: 'المخططات التصميمية فقط' },
+  specification: { en: 'specifications only', ar: 'المواصفات فقط' },
+  material_sample: { en: 'material samples only', ar: 'عينات المواد فقط' },
+  party_approval: {
+    en: 'approvals of subcontractors and suppliers only',
+    ar: 'اعتماد مقاولي الباطن والموردين فقط',
+  },
 };
 
 const FILTERS: FilterTexts<Args> = {
