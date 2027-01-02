@@ -171,8 +171,8 @@ export const PRODUCT_MODULES = {
   hse: {
     kind: 'switchable',
     requires: [],
-    resources: ['ptw', 'incident', 'incident_action'],
-    recordTypes: ['ptw', 'incident', 'incident_action'],
+    resources: ['ptw', 'incident', 'incident_action', 'incident_cost'],
+    recordTypes: ['ptw', 'incident', 'incident_action', 'incident_cost'],
   },
   'project-structure': {
     ...core('Locations and work breakdown that records hang on.', ['wbs']),

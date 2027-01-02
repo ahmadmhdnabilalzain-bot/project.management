@@ -7,6 +7,7 @@ export const tableClasses: AreaTableClasses = {
   incident_causes: 'WSH',
   incident_actions: 'WSH',
   incident_cases: 'WSH',
+  incident_costs: 'CON',
   incident_class_history: 'WSH',
   incident_medical: 'PRV',
   incident_persons: 'PRV',

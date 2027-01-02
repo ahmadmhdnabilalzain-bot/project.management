@@ -403,6 +403,8 @@ Partial index `(tenant_id, project_id, status, due_on) WHERE status IN ('open','
 | `incurred_on`, `note`, `language` | The note is CON text and never copied to a WSH field |
 | `claim_status`, `claim_reference` | `none`, `notified`, `submitted`, `settled`, `rejected`, and the insurer's reference. Superseded by spec 05 `InsuranceClaim` when G-18 lands, which then links by `record_link` |
 
+As built (M08-4a). An entry is added with `POST /incidents/{id}/cost-entries` and corrected or withdrawn with `PUT .../cost-entries/{entryId}`; it is never deleted, so `has_cost`, which a database trigger sets, is never taken back. The cost routes need `incident_cost:view` or `edit` and a money side on a contract of the project, not `incident:view`: a project manager or a quantity surveyor holds the costs and not the incident. A company that is on no contract as employer or contractor gets `404`.
+
 Consequences, tested in AC-H12: a consultant reads zero `incident_costs` rows and gets `404` on the cost route even with a forged permission (database-level test). A developer who is `employer` on the contract it holds sees the rows of that contract and no others. A subcontractor sees the rows of its own subcontract. The main contractor does not see a subcontractor's row unless it is a party to that contract. WSH `has_cost` is set by the same transaction that inserts the first row and cleared when the last row is removed. The event E-33 and notifications never carry it as an amount. The **time effect** of an incident (a stopped area, idle crews) is WSH and lives in the blocker (section 5.2), so it flows to the consultant and the client without a price (L-039).
 
 ### 3.10 `incident_stoppages` and `man_hours` (WSH)

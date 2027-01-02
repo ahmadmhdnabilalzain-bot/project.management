@@ -237,6 +237,7 @@ const WITH_SCOPE_CALLERS = [
   // Incidents: the scope of the request, as the guard built it from the seat.
   'modules/hse/incidents/incident.action.controller.ts',
   'modules/hse/incidents/incident.classification.controller.ts',
+  'modules/hse/incidents/costs/incident.cost.controller.ts',
   'modules/hse/incidents/incident.controller.ts',
   'modules/hse/incidents/incident.investigation.controller.ts',
   'modules/hse/incidents/incident.private.controller.ts',

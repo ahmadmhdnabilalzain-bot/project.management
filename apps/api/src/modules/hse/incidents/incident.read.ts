@@ -29,6 +29,7 @@ const summaryOf = (principal: Principal, incident: IncidentRow): IncidentSummary
   ownerOrgId: incident.ownerOrgId,
   workStopped: incident.workStopped,
   personsInjured: reportedIt(principal, incident) ? incident.personsInjured : null,
+  hasCost: incident.hasCost,
   lostDaysTotal: incident.lostDaysTotal,
   workResumedAt: incident.workResumedAt?.toISOString() ?? null,
   closedAt: incident.closedAt?.toISOString() ?? null,

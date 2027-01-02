@@ -25,6 +25,9 @@ export const HSE_PROBLEM_CODES = {
   incidentStageNotAllowed: 'INCIDENT_STAGE_NOT_ALLOWED',
   incidentCausesIncomplete: 'INCIDENT_CAUSES_INCOMPLETE',
   incidentCloseBlocked: 'INCIDENT_CLOSE_BLOCKED',
+  incidentCostNoContract: 'INCIDENT_COST_NO_CONTRACT',
+  incidentCostContractRequired: 'INCIDENT_COST_CONTRACT_REQUIRED',
+  incidentCostWithdrawn: 'INCIDENT_COST_WITHDRAWN',
   personalIdentifierInText: 'PERSONAL_IDENTIFIER_IN_TEXT',
 } as const;
 
