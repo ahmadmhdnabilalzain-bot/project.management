@@ -268,6 +268,23 @@ asks for it:
   corrected DXF. Audit action of the uploader's check: `drawing.conversion_confirmed`.
 - Switching it off again keeps the PDFs already made. A job still queued stays queued.
 
+## The 3D model of an IFC file
+
+The worker makes it (consumer `documents.model-conversion`,
+[design](../design/model-viewer.md)). It is **off** unless the installation asks for it:
+
+- Set `MODEL_CONVERSION_ENABLED=true` on the API **and** the worker. The API then accepts
+  `application/x-step` uploads; the worker converts a drawing revision's model after it passes the
+  virus scan. The image always holds the converter.
+- **Give the worker 2 GiB of memory** (Helm: `worker.resources.limits.memory: 2Gi`).
+- One file at a time per worker, in a confined process of its own: ten minutes, 300,000 elements,
+  5,000,000 triangles. Beyond that the job fails as `TOO_LARGE` or `TIME_LIMIT`.
+- A job's state and failure code are in `grt_model_jobs`. A `failed` file is not tried again: the
+  company exports the model again and uploads it as a new revision.
+- The parts are stored as `t/{tenant}/{project}/stored/model-{job}-...`. No orphan sweep deletes
+  them.
+- Switching it off again keeps the models already made.
+
 ## The canonical copy of an uploaded PDF
 
 The worker makes it (consumer `documents.canonical-copy`) while the `document-control` module is on.

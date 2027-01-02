@@ -4,6 +4,9 @@ import {
   printDrawingRevisionRoute,
   getDrawingConversionRoute,
   confirmDrawingConversionRoute,
+  getDrawingModelPartRoute,
+  getDrawingModelRoute,
+  type DrawingModelState,
   type DrawingConversionState,
   listDrawingsRoute,
   type Drawing,
@@ -104,6 +107,8 @@ export interface FakeDrawings {
   printHeaders?: Record<string, string>;
   /** What the conversion route says; `null`, the default, is a PDF that was uploaded as PDF. */
   conversion?: DrawingConversionState['conversion'];
+  /** What the model route says; `null`, the default, is a file that is no model. */
+  model?: DrawingModelState['model'];
   /** Makes only the file route fail. */
   fileFailure?: Error;
   /** Set it to make every drawing route fail from now on. */
@@ -130,6 +135,13 @@ export function fakeDrawings(server: FakeDrawings = {}) {
           : Promise.reject(refusal(404, 'NOT_FOUND', route.operationId));
       case getDrawingConversionRoute.operationId:
         return ok({ conversion: server.conversion ?? null });
+      case getDrawingModelRoute.operationId:
+        return ok({ model: server.model ?? null });
+      case getDrawingModelPartRoute.operationId:
+        return ok({
+          url: 'https://files.example/part.glb',
+          expiresAt: '2026-12-22T12:00:00.000Z',
+        });
       case confirmDrawingConversionRoute.operationId:
         // As the server: only the file that is there now is confirmed.
         if ((options.body as { fileId?: string }).fileId !== server.conversion?.fileId) {

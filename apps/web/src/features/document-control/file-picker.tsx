@@ -1,17 +1,23 @@
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, buttonStyles } from '../../components/ui';
-import type { Grouped } from './drawing-files';
+import type { Accepts, Grouped, Refusal } from './drawing-files';
+
+const REFUSAL_TEXT = {
+  type: 'add.wrongType',
+  'dxf-off': 'add.dxfOff',
+  'ifc-off': 'add.ifcOff',
+} as const satisfies Record<Refusal, string>;
 
 /** Chooses files, one or many, and names the ones this place does not take. */
 export function FilePicker({
-  acceptsDxf,
+  accepts,
   refused,
   isDisabled,
   onChoose,
   onRemove,
 }: {
-  readonly acceptsDxf: boolean;
+  readonly accepts: Accepts;
   readonly refused: Grouped['refused'];
   readonly isDisabled: boolean;
   readonly onChoose: (files: readonly File[]) => void;
@@ -19,6 +25,8 @@ export function FilePicker({
 }) {
   const { t } = useTranslation('document-control');
   const inputId = useId();
+  const { acceptsDxf, acceptsIfc } = accepts;
+  const endings = ['.pdf', ...(acceptsDxf ? ['.dxf'] : []), ...(acceptsIfc ? ['.ifc'] : [])];
   return (
     <div className="flex flex-col items-start gap-2">
       {/* The browser words its own file control in its own language, so it is drawn here. */}
@@ -26,7 +34,7 @@ export function FilePicker({
         id={inputId}
         type="file"
         multiple
-        accept={acceptsDxf ? '.pdf,.dxf' : '.pdf'}
+        accept={endings.join(',')}
         disabled={isDisabled}
         className="peer sr-only"
         onChange={(event) => {
@@ -42,14 +50,14 @@ export function FilePicker({
         {t('add.chooseFiles')}
       </label>
       <p className="text-sm text-text-muted">{t(acceptsDxf ? 'add.hintDxf' : 'add.hint')}</p>
+      {acceptsIfc && <p className="text-sm text-text-muted">{t('add.hintIfc')}</p>}
       {refused.length > 0 && (
         // The alert is around the list: on the list itself it would stop being one.
         <div role="alert" className="text-sm text-critical">
           <ul>
             {refused.map(({ file, why }) => (
               <li key={file.name}>
-                <bdi dir="ltr">{file.name}</bdi>{' '}
-                {t(why === 'type' ? 'add.wrongType' : 'add.dxfOff')}{' '}
+                <bdi dir="ltr">{file.name}</bdi> {t(REFUSAL_TEXT[why])}{' '}
                 <Remove file={file} isDisabled={isDisabled} onRemove={onRemove} />
               </li>
             ))}

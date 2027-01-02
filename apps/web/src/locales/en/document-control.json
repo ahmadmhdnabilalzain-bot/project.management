@@ -914,7 +914,9 @@
     "send_one": "Upload {{count}} drawing",
     "send_other": "Upload {{count}} drawings",
     "sheetNumber": "Number on the sheet",
-    "sheetRevision": "Revision on the sheet"
+    "sheetRevision": "Revision on the sheet",
+    "hintIfc": "A 3D model (IFC) can be added too. It is a drawing of its own.",
+    "ifcOff": "cannot be shown on this installation."
   },
   "revise": {
     "next": "New revision",
@@ -977,5 +979,35 @@
     "blockersFailed": "The blockers could not be loaded",
     "cut": "There are more pins than this list shows.",
     "selected": "Chosen pin"
+  },
+  "model": {
+    "title": "3D model",
+    "open": "Open 3D model",
+    "back": "Back to the drawing",
+    "none": "This revision has no 3D model.",
+    "preparing": "The model is being prepared. A large file takes some minutes.",
+    "checkAgain": "Check again",
+    "failed": "The model could not be prepared. Export it again as IFC and upload it as a new revision.",
+    "errorTitle": "The model could not be opened",
+    "unsupported": "This browser cannot show 3D. Open the model on another device.",
+    "canvas": "3D model. Drag to turn it, pinch or scroll to zoom, press an element to read it.",
+    "loading": "Loading part {{loaded}} of {{total}}",
+    "partFailed": "Part of the model did not load.",
+    "tryAgain": "Try again",
+    "leftOut": "This model is very large. The upper part of it is not shown.",
+    "storeys": "Storeys",
+    "noStorey": "On no storey",
+    "element": "Element",
+    "press": "Press an element of the model to read it.",
+    "class": "Class",
+    "name": "Name",
+    "tag": "Tag",
+    "id": "Model identifier",
+    "view": {
+      "corner": "Corner view",
+      "top": "From above",
+      "front": "From the front"
+    },
+    "isModel": "This file is a 3D model. Open it with the button above."
   }
 }

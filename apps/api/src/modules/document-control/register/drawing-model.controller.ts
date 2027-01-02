@@ -1,12 +1,6 @@
 import { Controller, Inject, Param, Req } from '@nestjs/common';
-import {
-  getDrawingModelPartRoute,
-  getDrawingModelRoute,
-  MAX_MODEL_PARTS,
-  PROBLEM_CODES,
-} from '@pm/contracts';
+import { getDrawingModelPartRoute, getDrawingModelRoute, PROBLEM_CODES } from '@pm/contracts';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
-import { z } from 'zod';
 import {
   getRequestPrincipal,
   type PrincipalRequest,
@@ -15,21 +9,13 @@ import {
 import { DomainError } from '../../../platform/errors/domain-error.js';
 import { Route } from '../../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../../platform/http/zod-validation.pipe.js';
-import { idParamSchema, projectIdParamSchema } from './drawing.contract.js';
+import { idParamSchema, partParamSchema, projectIdParamSchema } from './drawing.contract.js';
 import { DrawingModelService } from './drawing-model.service.js';
 import { registerResource } from './drawing.resource.js';
 import type { DrawingCaller } from './drawing.service.js';
 
 const projectPipe = new ZodValidationPipe(projectIdParamSchema);
 const idPipe = new ZodValidationPipe(idParamSchema);
-const partPipe = new ZodValidationPipe(
-  z.coerce
-    .number()
-    .int()
-    .min(0)
-    .max(MAX_MODEL_PARTS - 1),
-);
-
 function callerOf(request: PrincipalRequest, projectId: string): DrawingCaller {
   const principal = getRequestPrincipal(request);
   if (principal === undefined) {
@@ -66,7 +52,7 @@ export class DrawingModelController {
     @Param('projectId', projectPipe) projectId: string,
     @Param('drawingId', idPipe) drawingId: string,
     @Param('revisionId', idPipe) revisionId: string,
-    @Param('part', partPipe) part: number,
+    @Param('part', new ZodValidationPipe(partParamSchema)) part: number,
   ) {
     const caller = callerOf(request, projectId);
     const link = await this.service.partLink(caller, drawingId, revisionId, part);

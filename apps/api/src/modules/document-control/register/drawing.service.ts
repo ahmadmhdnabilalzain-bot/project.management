@@ -113,7 +113,10 @@ export class DrawingService {
   ) {}
 
   /** What the form that adds or sends a drawing offers this caller. */
-  async options(caller: DrawingCaller, acceptsDxf: boolean): Promise<DrawingOptions> {
+  async options(
+    caller: DrawingCaller,
+    accepts: Pick<DrawingOptions, 'acceptsDxf' | 'acceptsIfc'>,
+  ): Promise<DrawingOptions> {
     return this.inProject(caller, undefined, async (tx) => {
       const designs = await this.isConsultant(tx, caller);
       const others = (await repository.companiesWithLogin(tx, caller.projectId)).filter(
@@ -123,7 +126,7 @@ export class DrawingService {
         drawingTypes: DRAWING_TYPES.filter((type) => designs || needsApproval(type)),
         locations: await repository.listLocations(tx, caller.projectId),
         recipients: await repository.companyNames(tx, others),
-        acceptsDxf,
+        ...accepts,
       };
     });
   }

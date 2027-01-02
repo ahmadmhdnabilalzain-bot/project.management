@@ -118,8 +118,11 @@ export class DrawingController {
     @Req() request: PrincipalRequest,
     @Param('projectId', projectPipe) projectId: string,
   ) {
-    const { drawingConversion } = this.config.attachments;
-    return this.service.options(callerOf(request, projectId), drawingConversion);
+    const { drawingConversion, modelConversion } = this.config.attachments;
+    return this.service.options(callerOf(request, projectId), {
+      acceptsDxf: drawingConversion,
+      acceptsIfc: modelConversion,
+    });
   }
 
   @Route(createDrawingRoute)

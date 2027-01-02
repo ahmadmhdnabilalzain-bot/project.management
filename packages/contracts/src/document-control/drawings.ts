@@ -439,6 +439,8 @@ export const drawingOptionsSchema = z.object({
   recipients: z.array(z.object({ organisationId: z.uuid(), name: z.string() })),
   /** A DXF drawing may be uploaded, and is converted to PDF. */
   acceptsDxf: z.boolean(),
+  /** An IFC model may be uploaded, and is shown in 3D. */
+  acceptsIfc: z.boolean(),
 });
 export type DrawingOptions = z.infer<typeof drawingOptionsSchema>;
 

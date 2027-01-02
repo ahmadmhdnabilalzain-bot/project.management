@@ -95,7 +95,7 @@ export function DrawingActions({
           projectId={projectId}
           drawing={drawing}
           {...(open === 'files' && revision ? { revision } : {})}
-          acceptsDxf={options.data.acceptsDxf}
+          accepts={options.data}
           onDone={close}
         />
       )}

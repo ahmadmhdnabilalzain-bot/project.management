@@ -12,6 +12,7 @@ import {
   requestModelConversion,
 } from '../../src/platform/documents/jobs/request-model-conversion.js';
 import { ModelError, type ModelFailure } from '../../src/platform/documents/model/ifc-converter.js';
+import { SystemAttachmentRuntime } from '../../src/modules/attachments/attachment.runtime.js';
 import { sweepProtectedOrphans } from '../../src/modules/attachments/attachment.orphan-sweep.js';
 import { systemClock } from '../../src/platform/events/clock.js';
 import { runConsumerDelivery } from '../../src/platform/events/consumers/run-consumer.js';
@@ -175,7 +176,7 @@ describe('the conversion of an uploaded model', () => {
     await sweepProtectedOrphans(
       {
         storage,
-        runtime: { now: tomorrow, newId },
+        runtime: Object.assign(new SystemAttachmentRuntime(), { now: tomorrow }),
         logger: { info: log, warn: log },
         tenants: {
           tenantExists: () => Promise.resolve(true),

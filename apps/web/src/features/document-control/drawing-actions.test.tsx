@@ -61,6 +61,7 @@ function fakeServer(shown: ReturnType<typeof detail>, shareFailure?: string) {
           locations: [],
           recipients: [{ organisationId: RECIPIENT, name: 'Cobalt Grove' }],
           acceptsDxf: false,
+          acceptsIfc: false,
         });
       case shareRevisionRoute.operationId:
         return shareFailure

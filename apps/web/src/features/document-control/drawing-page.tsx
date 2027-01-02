@@ -13,6 +13,8 @@ import { useDrawing, useDrawingFile } from './drawing-queries';
 import { Details, Revisions } from './drawing-side';
 import { PrintAction } from './print-action';
 import { ConversionPanel } from './conversion-panel';
+import { ModelLink } from './model/model-link';
+import { useModel } from './model/use-model';
 import { DrawingActions } from './drawing-actions';
 import { useConversion } from './use-conversion';
 import { useDrawingText } from './drawing-text';
@@ -71,11 +73,15 @@ function Drawing({
   const { conversion, confirm, refetch } = useConversion(user, projectId, drawing.id, revision?.id);
   // Until the PDF exists there is no sheet to show: the file is still the drawing itself.
   const isUnmade = conversion !== null && conversion.status !== 'ready';
+  const modelOf = { projectId, drawingId: drawing.id, revisionId: revision?.id ?? '' };
+  const { model, isPending: isModelUnknown } = useModel(user, modelOf);
+  // A model is not a sheet: it is not drawn, printed or pinned on here.
+  const isModel = model !== undefined && model !== null;
   const pins = usePins({
     scope: user,
     projectId,
     drawing,
-    revision: isUnmade ? undefined : revision,
+    revision: isUnmade || isModel ? undefined : revision,
   });
   // The register is open to the whole project; a revision is open only to those it was granted to.
   const current = drawing.currentRevision;
@@ -128,8 +134,9 @@ function Drawing({
               actions: (
                 // What one revision's download said is not said of another.
                 <Fragment key={revision.id}>
+                  {isModel && <ModelLink of={modelOf} />}
                   <Download projectId={projectId} drawingId={drawing.id} revision={revision} />
-                  {can(DOWNLOAD_PERMISSION) && (
+                  {can(DOWNLOAD_PERMISSION) && !isModel && (
                     <PrintAction projectId={projectId} drawingId={drawing.id} revision={revision} />
                   )}
                 </Fragment>
@@ -173,7 +180,12 @@ function Drawing({
         <div
           className={`min-w-0 ${conversion ? 'lg:col-start-1 lg:row-span-2 lg:row-start-1' : ''}`}
         >
-          {revision && !isUnmade ? (
+          {revision && isModel ? (
+            <Statement>{t('model.isModel')}</Statement>
+          ) : revision && isModelUnknown ? (
+            // Until it is known, a model must not be asked for as a sheet.
+            <Skeleton />
+          ) : revision && !isUnmade ? (
             <SheetPanel
               // A revision superseded while open starts afresh: its unmarked sheet must go.
               key={`${revision.id}:${revision.container}`}

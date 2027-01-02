@@ -80,10 +80,7 @@ function AddForm({
   const [isTried, setTried] = useState(false);
   const [sheets, setSheets] = useState<Readonly<Record<string, typeof NO_SHEET_FIELDS>>>({});
   const headingId = useId();
-  const grouped: Grouped = useMemo(
-    () => groupFiles(files, options.acceptsDxf),
-    [files, options.acceptsDxf],
-  );
+  const grouped: Grouped = useMemo(() => groupFiles(files, options), [files, options]);
   const blocks = useTitleBlocks(grouped.groups);
   const jobs: UploadJob[] = grouped.groups.map((group) => ({
     id: group.stem.toLowerCase(),
@@ -178,7 +175,7 @@ function AddForm({
         </div>
       </Card>
       <FilePicker
-        acceptsDxf={options.acceptsDxf}
+        accepts={options}
         refused={grouped.refused}
         isDisabled={isRunning}
         onChoose={(chosen) => {

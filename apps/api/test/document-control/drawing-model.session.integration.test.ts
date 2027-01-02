@@ -248,6 +248,9 @@ describe('a drawing uploaded as an IFC model', () => {
     expect((await original(author, 'attachment')).statusCode).toBe(200);
     expect((await original(reviewer, 'attachment')).statusCode).toBe(403);
     expect((await original(reviewer, 'inline')).statusCode).toBe(403);
+    // Nor by the general attachment route, which a drawing's files never use.
+    const general = `/api/v1/projects/${PROJECT}/attachments/${file.uploadId}/download`;
+    expect((await reviewer.browser.request('GET', general)).statusCode).toBe(404);
     expect((await model(reviewer, file.at)).statusCode).toBe(200);
   });
 
