@@ -58,6 +58,18 @@ const handOver = (caller: string, from: string, to: string) =>
     }),
   );
 
+/** Writes rows that no trigger asks about: a state the application cannot make today. */
+async function pastTheTriggers(work: (client: pg.PoolClient) => Promise<unknown>): Promise<void> {
+  const client = await fixture.postgres.adminPool.connect();
+  try {
+    await client.query(`set session_replication_role = replica`);
+    await work(client);
+  } finally {
+    await client.query(`set session_replication_role = default`);
+    client.release();
+  }
+}
+
 /** Each test starts with no grants and everybody active. */
 async function fresh(): Promise<void> {
   await admin(`delete from record_party_grant`);
@@ -112,6 +124,52 @@ describe('the guards of the database itself', () => {
     await expect(grantHelpers(fixture).grantRows(note)).resolves.toEqual([
       `${IDS.contractor}:originator`,
     ]);
+  });
+
+  it.each(['removed', 'record-only'])(
+    'moves a record whose other originator is a %s company',
+    async (kind) => {
+      await fresh();
+      const other = kind === 'removed' ? IDS.contractor : IDS.subcontractor;
+      const note = await noteOf(IDS.consultant);
+      // A removal revokes the grants of a company, and a record-only one is given none: a row of
+      // either is one left from before those rules.
+      if (kind === 'removed') await setStatus(other, 'removed');
+      await pastTheTriggers((client) =>
+        client.query(
+          `insert into record_party_grant (tenant_id, project_id, record_type, record_id, org_id,
+             grant_role, granted_by_org_id)
+           values ($1, $2, $3, $4, $5, 'originator', $6)`,
+          [IDS.tenantA, IDS.projectA1, SAMPLE_RECORD_TYPE, note, other, IDS.consultant],
+        ),
+      );
+      await setStatus(IDS.consultant, 'suspended');
+
+      await expect(handOver(IDS.client, IDS.consultant, IDS.client)).resolves.toEqual([
+        { recordType: SAMPLE_RECORD_TYPE, records: 1 },
+      ]);
+
+      await expect(grantHelpers(fixture).grantRows(note)).resolves.toEqual(
+        [`${IDS.client}:originator`, `${other}:originator`].sort(),
+      );
+    },
+  );
+
+  // The service refuses these first, so the function is called as the application's role itself.
+  it.each([
+    ['a record-only company', IDS.subcontractor],
+    ['a removed company', IDS.consultant],
+  ])('refuses to take the records of %s, which is not suspended', async (_name, from) => {
+    await fresh();
+    if (from === IDS.consultant) await setStatus(from, 'removed');
+
+    await expect(
+      fixture.asParty(IDS.client, (tx) =>
+        tx.execute(
+          sql`select * from pm_grants.hand_over_records(${from}::uuid, ${IDS.contractor}::uuid)`,
+        ),
+      ),
+    ).rejects.toMatchObject(sqlState('GR021'));
   });
 
   it('refuses a company that is still active under another appointment', async () => {
@@ -341,11 +399,9 @@ describe('a payment claim that is handed over', () => {
   /** A claim of the consultant on a contract whose parties are the consultant and `parties`. */
   async function claimOn(...parties: string[]): Promise<string> {
     const [claim, contract] = [newId(), newId()];
-    const client = await fixture.postgres.adminPool.connect();
-    try {
-      // Rows as the tracker leaves them, without the contract itself: the triggers that would ask
-      // for it are off on this connection only.
-      await client.query(`set session_replication_role = replica`);
+    // Rows as the tracker leaves them, without the contract itself: the triggers that would ask
+    // for it are off.
+    await pastTheTriggers(async (client) => {
       await client.query(
         `insert into payment_claim (id, tenant_id, project_id, contract_id, owner_org_id, claim_no,
            period_from, period_to, created_by)
@@ -371,10 +427,7 @@ describe('a payment claim that is handed over', () => {
          values ($1, $2, 'payment_claim', $3, $4, 'originator', $4)`,
         [IDS.tenantA, IDS.projectA1, claim, IDS.consultant],
       );
-    } finally {
-      await client.query(`set session_replication_role = default`);
-      client.release();
-    }
+    });
     return claim;
   }
 
@@ -424,6 +477,47 @@ describe('a payment claim that is handed over', () => {
     // Nothing is held alone any more, so the appointment can end.
     await setStatus(IDS.consultant, 'removed');
   });
+
+  it.each([
+    ['removed', `status = 'removed'`],
+    ['deleted', `deleted_at = now()`],
+  ])(
+    'stays when the receiver was a party of its contract in a %s record',
+    async (_name, ending) => {
+      await fresh();
+      const claim = await claimOn(IDS.contractor);
+      const { rows } = await admin(
+        `update participants set ${ending} where project_id = $1 and organisation_id = $2
+       returning id`,
+        [IDS.projectA1, IDS.contractor],
+      );
+      const old = (rows as { id: string }[])[0]?.id;
+      // The same company is back under a new appointment, which the contract does not name.
+      const again = newId();
+      await admin(
+        `insert into participants (id, tenant_id, project_id, organisation_id, party_type, status,
+         access_mode)
+       values ($1, $2, $3, $4, 'main_contractor', 'active', 'user')`,
+        [again, IDS.tenantA, IDS.projectA1, IDS.contractor],
+      );
+      try {
+        await setStatus(IDS.consultant, 'suspended');
+        await expect(staying(IDS.contractor)).resolves.toBe(1);
+
+        await expect(handOver(IDS.client, IDS.consultant, IDS.contractor)).resolves.toEqual([]);
+
+        await expect(grantHelpers(fixture).grantRows(claim)).resolves.toEqual([]);
+      } finally {
+        await pastTheTriggers((client) =>
+          client.query(`delete from contract_party where participant_id = $1`, [old]),
+        );
+        await admin(`delete from participants where id = $1`, [again]);
+        await admin(`update participants set status = 'active', deleted_at = null where id = $1`, [
+          old,
+        ]);
+      }
+    },
+  );
 
   it('tells the host only', async () => {
     await expect(
