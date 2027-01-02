@@ -69,12 +69,12 @@ export function renderWorker(query: Query) {
     );
   }
 
-  /** Runs every queued job of one template. */
-  async function run(database: Database, template: string): Promise<void> {
+  /** Runs every queued job of one template, or those of one record. */
+  async function run(database: Database, template: string, recordId?: string): Promise<void> {
     const { rows } = await query(
       `select id, tenant_id, project_id, requested_org_id from grt_document_render_jobs
-        where status = 'queued' and template = $1`,
-      [template],
+        where status = 'queued' and template = $1 and ($2::uuid is null or record_id = $2)`,
+      [template, recordId ?? null],
     );
     for (const job of rows as Queued[]) await deliver(database, job);
   }

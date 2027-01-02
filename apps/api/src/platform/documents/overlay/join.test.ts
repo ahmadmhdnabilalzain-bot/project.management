@@ -55,7 +55,8 @@ describe('joinPdfs', () => {
 
     const joined = await joinPdfs(parts, LIMITS);
 
-    expect(await widthsOf(joined)).toEqual([101, 202, 203, 304]);
+    expect(await widthsOf(joined.pdf)).toEqual([101, 202, 203, 304]);
+    expect(joined.pageCount).toBe(4);
   });
 
   it('gives the same bytes for the same parts', async () => {
@@ -63,7 +64,7 @@ describe('joinPdfs', () => {
 
     const [first, second] = [await joinPdfs(parts, LIMITS), await joinPdfs(parts, LIMITS)];
 
-    expect(Buffer.from(first).equals(Buffer.from(second))).toBe(true);
+    expect(Buffer.from(first.pdf).equals(Buffer.from(second.pdf))).toBe(true);
   });
 
   it.each([

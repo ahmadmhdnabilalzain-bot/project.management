@@ -120,8 +120,11 @@ ADR-0015 (text in the accepted design, 4.5), which the leader adds to the ADR; a
 
 ## 10. The one-file print pack
 
-Design for [specified against submitted](specified-against-submitted.md) §4.4. Built so far: the
-join of step 3.
+Design for [specified against submitted](specified-against-submitted.md) §4.4. The pack is a render
+job of the template id `send-pack`, asked for by the print route; it has no template of its own,
+needs no table of its own, and is tried again until the transmittal sheet exists. Not built: a list of
+earlier hand-overs with their files (the screen offers the file of the one just recorded), and a
+message to the person when a pack fails (the reason stays in the job's `failure_code`).
 
 | Step | What                                                                                                                                                                                                         |
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

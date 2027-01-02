@@ -1,6 +1,6 @@
 /**
- * The one file of a transmittal: its sheet, made by the worker. Nobody adds a file, and it is read
- * by whoever may read the transmittal.
+ * The files of a transmittal: its sheet and, for a hand-over on paper, the print pack, both made by
+ * the worker. Nobody adds a file, and they are read by whoever may read the transmittal.
  */
 import { and, eq } from 'drizzle-orm';
 import type { Database } from '../../../platform/database/database.js';

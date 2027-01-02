@@ -70,6 +70,8 @@ export const transmittalDetailSchema = transmittalSchema.extend({
   canAcknowledge: z.boolean(),
   /** The PDF of the transmittal; null until it is made, and for one the system issued alone. */
   sheetAttachmentId: z.uuid().nullable(),
+  /** The one file of a hand-over on paper; null for any other, and until it is made. */
+  packAttachmentId: z.uuid().nullable(),
 });
 export type TransmittalDetail = z.infer<typeof transmittalDetailSchema>;
 

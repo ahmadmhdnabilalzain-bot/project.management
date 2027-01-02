@@ -4,7 +4,8 @@
  * The mail server and the file store are fakes; no address is real.
  */
 import { createHash, randomUUID } from 'node:crypto';
-import type { Contact, Print, Send, SubmittalDetail } from '@pm/contracts';
+import { PDFDocument } from '@cantoo/pdf-lib';
+import type { Contact, Print, Send, SubmittalDetail, TransmittalDetail } from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { ContactSealingConfig } from '../../src/config/mail-config.js';
 import { eraseRetiredContacts } from '../../src/modules/document-control/sends/contact-erasure.js';
@@ -15,12 +16,15 @@ import {
 } from '../../src/modules/document-control/sends/send.consumer.js';
 import { seatReader } from '../../src/modules/platform/notifications/seat-reader.js';
 import { AuditWriter } from '../../src/platform/audit/audit-writer.js';
+import { Database } from '../../src/platform/database/database.js';
 import type { EmailMessage, EmailOutcome } from '../../src/platform/email/email-transport.js';
 import { runConsumerDelivery } from '../../src/platform/events/consumers/run-consumer.js';
 import { InMemoryEventKeys } from '../../src/platform/events/testing/in-memory-key-port.js';
 import { recordingLogger, signedEnvelopeFor } from '../events/support.js';
 import { IDS } from '../grants/grants-fixture.js';
+import { renderWorker } from '../support/render-worker.js';
 import {
+  application,
   BASE,
   call,
   COMMENT,
@@ -44,6 +48,7 @@ const SUBCONTRACTOR = randomUUID();
 const CONTACTS = `${BASE}/subcontractor-contacts`;
 
 const stored = new Map<string, Uint8Array>();
+const worker = renderWorker((text, values) => fixture.postgres.adminPool.query(text, values));
 const outbox: EmailMessage[] = [];
 let serverAnswer: EmailOutcome = 'accepted';
 const keys = new InMemoryEventKeys();
@@ -174,6 +179,42 @@ async function makeDocument(submittalId: string, template: 'review-sheet' | 'rev
   }
   return { attachmentId, key };
 }
+
+const keyOf = async (attachmentId: string): Promise<string> => {
+  const { rows } = await run<{ storage_key: string }>(
+    `select storage_key from grt_attachments where id = $1`,
+    [attachmentId],
+  );
+  return rows[0]?.storage_key ?? '';
+};
+
+/** Puts a real one-page PDF, known again by its width, behind a file the platform made. */
+async function realPage(attachmentId: string, width: number): Promise<void> {
+  const document = await PDFDocument.create();
+  document.addPage([width, 200]);
+  const body = await document.save();
+  await worker.storage.put({
+    key: await keyOf(attachmentId),
+    contentType: 'application/pdf',
+    body,
+  });
+  const client = await fixture.postgres.adminPool.connect();
+  try {
+    await client.query('begin');
+    await client.query('set local session_replication_role = replica');
+    await client.query(`update grt_attachments set sha256 = $2, size_bytes = $3 where id = $1`, [
+      attachmentId,
+      createHash('sha256').update(body).digest('hex'),
+      body.length,
+    ]);
+    await client.query('commit');
+  } finally {
+    client.release();
+  }
+}
+
+const transmittal = async (id: string) =>
+  (await call('checker', 'GET', `${BASE}/transmittals/${id}`)).json<TransmittalDetail>();
 
 async function answered() {
   const id = await submittalForSubcontractor();
@@ -761,7 +802,7 @@ async function registered(ref: string) {
        (select array_agg(g.org_id::text || ' ' || g.grant_role) from record_party_grant g
          where g.record_type = 'transmittal' and g.record_id = t.id) as grants,
        (select s.content -> 'data' ->> 'method' from grt_document_render_snapshots s
-         where s.record_id = t.id) as method
+         where s.record_id = t.id and s.content -> 'data' ? 'method') as method
      from transmittals t where t.ref = $1`,
     [ref],
   );
@@ -813,6 +854,37 @@ describe('the transmittal of what leaves', () => {
     expect(await sendsOf(id)).toEqual([]);
     expect(offered).toBe(before);
     expect(await everythingWritten()).toContain('submittal.printed_for_subcontractor');
+  });
+
+  it('asks for one file of what is handed over, made after the sheet', async () => {
+    const { id, sheet, stamp } = await answered();
+    await realPage(sheet.attachmentId, 202);
+    await realPage(stamp.attachmentId, 303);
+    const printed = await print(id, [stamp.attachmentId, sheet.attachmentId]);
+    expect(printed.statusCode, printed.body).toBe(201);
+    const { transmittalId } = printed.json<Print>();
+
+    const database = application().get(Database);
+    const make = (template: string) => worker.run(database, template, transmittalId);
+
+    // Before the sheet exists the pack waits: nothing is filed, and it is asked again later.
+    await expect(make('send-pack')).rejects.toThrow();
+    expect((await transmittal(transmittalId)).packAttachmentId).toBeNull();
+
+    await make('transmittal');
+    const { sheetAttachmentId } = await transmittal(transmittalId);
+    await realPage(sheetAttachmentId ?? '', 101);
+    await make('send-pack');
+
+    const { packAttachmentId } = await transmittal(transmittalId);
+    const pack = worker.storage.read(await keyOf(packAttachmentId ?? '')) ?? new Uint8Array();
+    const pages = (await PDFDocument.load(pack)).getPages().map((page) => page.getWidth());
+    // The transmittal sheet, then the review sheet, then the stamped document.
+    expect(pages).toEqual([101, 202, 303]);
+    for (const who of ['developer', 'engineer'] as const) {
+      const read = await call(who, 'GET', `/attachments/${packAttachmentId ?? ''}/download`);
+      expect([403, 404], who).toContain(read.statusCode);
+    }
   });
 
   it('is not written where the rules of a send do not hold', async () => {

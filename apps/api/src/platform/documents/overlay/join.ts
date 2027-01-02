@@ -62,11 +62,16 @@ async function pagesOfPart(folder: string, file: string, options: QpdfOptions): 
   return pages;
 }
 
+export interface Joined {
+  readonly pdf: Uint8Array;
+  readonly pageCount: number;
+}
+
 async function readParts(
   folder: string,
   parts: readonly PdfPart[],
   options: JoinOptions,
-): Promise<string[]> {
+): Promise<{ readonly files: string[]; readonly pageCount: number }> {
   const files: string[] = [];
   let pages = 0;
   for (const [index, part] of parts.entries()) {
@@ -81,27 +86,24 @@ async function readParts(
     if (pages > options.maxPages) throw new JoinRefusal('TOO_MANY_PAGES', null);
     files.push(file);
   }
-  return files;
+  return { files, pageCount: pages };
 }
 
 /**
  * One PDF with the pages of `parts`, in their order: pages only, so bookmarks and other things of a
  * whole document are left behind. One part that is refused refuses the whole join.
  */
-export async function joinPdfs(
-  parts: readonly PdfPart[],
-  options: JoinOptions,
-): Promise<Uint8Array> {
+export async function joinPdfs(parts: readonly PdfPart[], options: JoinOptions): Promise<Joined> {
   if (parts.length === 0) throw new Error('A PDF is joined from at least one part.');
   options.signal?.throwIfAborted();
   const bytes = parts.reduce((total, part) => total + part.content.byteLength, 0);
   if (bytes > options.maxTotalBytes) throw new JoinRefusal('TOO_LARGE', null);
   return withFolder(async (folder) => {
-    const files = await readParts(folder, parts, options);
+    const { files, pageCount } = await readParts(folder, parts, options);
     const args = ['--suppress-recovery', '--deterministic-id', '--empty', '--pages', ...files];
     await qpdf(folder, [...args, '--', 'joined.pdf'], options);
     const joined = join(folder, 'joined.pdf');
     await assertPlainFile(joined);
-    return readFile(joined);
+    return { pdf: await readFile(joined), pageCount };
   });
 }
