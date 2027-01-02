@@ -88,8 +88,7 @@ shell has to prove on a device build; where one cannot be used, that is said her
 assumed.
 
 **A lost phone.** The data is encrypted and behind the screen lock. An administrator signs the person
-out in the sign-in server's console; that ends the phone's offline sign-in too, as does a reset of the
-second factor. A password reset alone does not. The phone is refused at its next renewal, so a `401`
+out in the sign-in server's console; that ends the phone's offline sign-in too. A password reset alone does not. The phone is refused at its next renewal, so a `401`
 can come up to **5 minutes** late, when its access token ends. A test against the pinned Keycloak
 must show that ending the sessions really ends offline tokens. A phone that never connects again is
 not wiped: we do not promise remote wipe.
