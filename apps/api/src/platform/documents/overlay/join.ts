@@ -18,16 +18,26 @@ export interface JoinOptions extends QpdfOptions {
   readonly maxPages: number;
   /** The parts are held in memory together. */
   readonly maxTotalBytes: number;
+  readonly maxParts: number;
+  /** For the whole join; `timeoutMs` bounds only each run of qpdf. */
+  readonly totalTimeoutMs: number;
 }
 
-export type JoinRefusalCode = OverlayErrorCode | 'TOO_MANY_PAGES' | 'TOO_LARGE';
+export type JoinRefusalCode = OverlayErrorCode | 'TOO_MANY_FILES' | 'TOO_MANY_PAGES' | 'TOO_LARGE';
+
+/** What says nothing about a file: the same join may pass another time. */
+export const PASSING_CODES: ReadonlySet<JoinRefusalCode> = new Set([
+  'FAILED',
+  'INTERRUPTED',
+  'TIME_LIMIT',
+]);
 
 export class JoinRefusal extends Error {
   override readonly name = 'JoinRefusal';
 
   constructor(
     readonly code: JoinRefusalCode,
-    /** The file that was refused; null when the pack as a whole is. */
+    /** The file that was refused; null when no one file is at fault. */
     readonly part: string | null,
     options?: ErrorOptions,
   ) {
@@ -81,7 +91,8 @@ async function readParts(
       pages += await pagesOfPart(folder, file, options);
     } catch (error) {
       if (!(error instanceof OverlayError)) throw error;
-      throw new JoinRefusal(error.code, part.name, { cause: error });
+      const name = PASSING_CODES.has(error.code) ? null : part.name;
+      throw new JoinRefusal(error.code, name, { cause: error });
     }
     if (pages > options.maxPages) throw new JoinRefusal('TOO_MANY_PAGES', null);
     files.push(file);
@@ -96,8 +107,21 @@ async function readParts(
 export async function joinPdfs(parts: readonly PdfPart[], options: JoinOptions): Promise<Joined> {
   if (parts.length === 0) throw new Error('A PDF is joined from at least one part.');
   options.signal?.throwIfAborted();
+  if (parts.length > options.maxParts) throw new JoinRefusal('TOO_MANY_FILES', null);
   const bytes = parts.reduce((total, part) => total + part.content.byteLength, 0);
   if (bytes > options.maxTotalBytes) throw new JoinRefusal('TOO_LARGE', null);
+  const deadline = AbortSignal.timeout(options.totalTimeoutMs);
+  const signal = options.signal ? AbortSignal.any([options.signal, deadline]) : deadline;
+  try {
+    return await joinWithin(parts, { ...options, signal });
+  } catch (error) {
+    // The caller's own stop is passed on as it came.
+    if (!deadline.aborted || options.signal?.aborted) throw error;
+    throw new JoinRefusal('TIME_LIMIT', null, { cause: error });
+  }
+}
+
+function joinWithin(parts: readonly PdfPart[], options: JoinOptions): Promise<Joined> {
   return withFolder(async (folder) => {
     const { files, pageCount } = await readParts(folder, parts, options);
     const args = ['--suppress-recovery', '--deterministic-id', '--empty', '--pages', ...files];

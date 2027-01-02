@@ -4,6 +4,7 @@
  * template: the job waits for the sheet, reads every file again and checks it against its hash.
  */
 import { createHash } from 'node:crypto';
+import { SEND_FILES_MAX } from '@pm/contracts';
 import { and, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { grtAttachments } from '../../database/schema/attachments.js';
@@ -11,7 +12,7 @@ import type { TenantTransaction } from '../../database/tenant-transaction.js';
 import { EffectFailure } from '../../events/consumers/effect-failure.js';
 import type { ObjectStorage } from '../../storage/index.js';
 import { OverlayError } from '../overlay/errors.js';
-import { JoinRefusal, joinPdfs, type PdfPart } from '../overlay/join.js';
+import { JoinRefusal, PASSING_CODES, joinPdfs, type PdfPart } from '../overlay/join.js';
 import { DEFAULT_OVERLAY_LIMITS } from '../overlay/sandbox.js';
 import { grtDocumentRenderJobs } from './document-render.schema.js';
 
@@ -25,6 +26,10 @@ const LIMITS = {
   maxPages: 500,
   /** The parts are held in memory together. */
   maxTotalBytes: 100 * 1024 * 1024,
+  /** The sheet and the most files one hand-over takes. */
+  maxParts: SEND_FILES_MAX + 1,
+  /** Inside the time a render job has, which also covers reading and storing. */
+  totalTimeoutMs: 90_000,
 };
 
 export const sendPackSchema = z.strictObject({
@@ -33,7 +38,8 @@ export const sendPackSchema = z.strictObject({
   /** The documents handed over, in the order they are printed. */
   files: z
     .array(z.strictObject({ attachmentId: z.uuid(), sha256: z.string().regex(/^[0-9a-f]{64}$/) }))
-    .min(1),
+    .min(1)
+    .max(SEND_FILES_MAX),
 });
 
 export type SendPackData = z.infer<typeof sendPackSchema>;
@@ -124,8 +130,10 @@ export async function joinPack(
   try {
     return await joinPdfs(parts, { ...LIMITS, signal });
   } catch (error) {
-    if (error instanceof JoinRefusal) throw refuse(error.code, false, error);
-    // What is not about a file, such as a run that was cut off, may pass another time.
+    // A run that was cut off or ran out of time may pass another time; a refused file will not.
+    if (error instanceof JoinRefusal) {
+      throw refuse(error.code, PASSING_CODES.has(error.code), error);
+    }
     if (error instanceof OverlayError) throw refuse(error.code, true, error);
     throw error;
   }

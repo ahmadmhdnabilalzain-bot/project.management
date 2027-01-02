@@ -12,6 +12,8 @@ const LIMITS = {
   timeoutMs: 20_000,
   maxPages: 10,
   maxTotalBytes: 2 ** 20,
+  maxParts: 5,
+  totalTimeoutMs: 20_000,
 };
 
 /** A PDF of blank pages of the given widths, by which each page is known again. */
@@ -101,12 +103,34 @@ describe('joinPdfs', () => {
     });
   });
 
-  it('refuses when qpdf runs out of memory', async () => {
+  it('refuses when qpdf runs out of memory, without blaming the file', async () => {
     const parts = [part('a.pdf', await pagesOf(101))];
 
     await expect(joinPdfs(parts, { ...LIMITS, maxMemoryBytes: 8 * 2 ** 20 })).rejects.toMatchObject(
-      { name: 'JoinRefusal', part: 'a.pdf' },
+      { name: 'JoinRefusal', code: 'FAILED', part: null },
     );
+  });
+
+  it('refuses more files than the limit, before reading any', async () => {
+    const parts = [part('a', Buffer.from('x')), part('b', Buffer.from('y'))];
+
+    await expect(joinPdfs(parts, { ...LIMITS, maxParts: 1 })).rejects.toMatchObject({
+      code: 'TOO_MANY_FILES',
+      part: null,
+    });
+  });
+
+  it.each([
+    ['one run', { timeoutMs: 1 }],
+    ['the whole join', { totalTimeoutMs: 1 }],
+  ])('names no file when %s takes too long', async (_, limit) => {
+    const parts = [part('a.pdf', await pagesOf(101))];
+
+    await expect(joinPdfs(parts, { ...LIMITS, ...limit })).rejects.toMatchObject({
+      name: 'JoinRefusal',
+      code: 'TIME_LIMIT',
+      part: null,
+    });
   });
 
   it('refuses to join nothing', async () => {
