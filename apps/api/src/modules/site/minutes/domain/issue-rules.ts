@@ -1,6 +1,6 @@
 import type { MinuteItemInput } from '@pm/contracts';
 import { ActionOwnerError, MinutesIncompleteError } from '../../site.errors.js';
-import type { Company } from './standing.js';
+import { type Company, expectsCopy } from './standing.js';
 
 /** What the draft is checked against when it is issued. */
 export interface IssueFacts {
@@ -102,7 +102,12 @@ export function checkForIssue(
     if (item.kind === 'decision' && item.decidedByPartyClass === null) {
       throw new MinutesIncompleteError(`Item ${at + 1}: say which side decided.`);
     }
-    if (item.taggedOrganisationIds.some((id) => !facts.companies.get(id)?.hasLogin)) {
+    if (
+      item.taggedOrganisationIds.some((id) => {
+        const tagged = facts.companies.get(id);
+        return !tagged || !expectsCopy(tagged);
+      })
+    ) {
       throw new MinutesIncompleteError(
         `Item ${at + 1}: a tagged company has no login on the project.`,
       );
