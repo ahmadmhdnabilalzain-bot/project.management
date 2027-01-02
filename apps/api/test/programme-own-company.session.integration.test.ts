@@ -368,8 +368,9 @@ describe('row security of the programme, written past the application', () => {
       `delete from programme_commitment where false;
        insert into programme (tenant_id, project_id, owner_org_id, project_start, created_by)
        values ('${TENANT}', '${PROJECT}', '${orgId}', '2027-01-04', '${people.main.userId}')`;
-    const refused = async (company: string, owner_: string) =>
+    const refused = async (company: string, owner_: string) => {
       expect(await attempt(orgOf(company as 'main'), start(owner_))).toBe(REFUSED);
+    };
 
     await refused('secondMain', orgOf('main'));
     await refused('consultant', orgOf('consultant'));
