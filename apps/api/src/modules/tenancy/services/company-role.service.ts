@@ -1,13 +1,17 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { PARTY_TYPES, partyClassOf } from '@pm/contracts';
-import { COMPANY_ROLE_IDS, companyRoleFitsParty } from '@pm/policy';
+import { COMPANY_ROLE_IDS, COMPANY_STAFF_ROLE_IDS, companyRoleFitsParty } from '@pm/policy';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import { assertRowVersionMatches } from '../../../platform/concurrency/index.js';
 import { Database } from '../../../platform/database/database.js';
 import { RECORD_ONLY_TYPES } from '../../../platform/database/schema/tenancy-enums.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
-import type { CompanyMember, StaffRole } from '../company-role.contract.js';
+import type {
+  CompanyMember,
+  GivableCompanyRoles,
+  CompanyStaffRole,
+} from '../company-role.contract.js';
 import {
   ownRoleRefused,
   TENANCY_RULES,
@@ -42,7 +46,7 @@ export class CompanyRoleService {
     actor: CompanyActor,
     membershipId: string,
     expectedRowVersion: number,
-    role: StaffRole,
+    role: CompanyStaffRole,
   ): Promise<CompanyMember> {
     const member = await this.lockAt(tx, actor, membershipId, expectedRowVersion);
     if (member.userId === actor.userId) throw ownRoleRefused();
@@ -52,7 +56,13 @@ export class CompanyRoleService {
         'A role is given to an active member only.',
       );
     }
-    await this.assertFits(tx, actor, role);
+    const fits = await this.fitting(tx, actor);
+    if (!fits(role)) {
+      throw new TenancyRuleError(
+        TENANCY_RULES.partyTypeNotAllowed,
+        "This role does not work in a company of your company's type.",
+      );
+    }
     const added = await this.repository.insertRole(tx, {
       tenantId: actor.tenantId,
       membershipId,
@@ -69,7 +79,7 @@ export class CompanyRoleService {
     actor: CompanyActor,
     membershipId: string,
     expectedRowVersion: number,
-    role: StaffRole,
+    role: CompanyStaffRole,
   ): Promise<CompanyMember> {
     return this.database.withTenant(actor.tenantId, async (tx) => {
       const member = await this.lockAt(tx, actor, membershipId, expectedRowVersion);
@@ -77,6 +87,14 @@ export class CompanyRoleService {
         throw new TenancyNotFoundError('Role');
       }
       return this.record(tx, actor, member, 'company_role.removed', role);
+    });
+  }
+
+  /** The staff roles this company may give: by the rule the write applies. */
+  async givable(actor: CompanyActor): Promise<GivableCompanyRoles> {
+    return this.database.withTenant(actor.tenantId, async (tx) => {
+      const fits = await this.fitting(tx, actor);
+      return { data: COMPANY_STAFF_ROLE_IDS.filter(fits) };
     });
   }
 
@@ -94,18 +112,13 @@ export class CompanyRoleService {
   }
 
   /** A role the company's party type refuses would be held and grant nothing. */
-  private async assertFits(tx: TenantTransaction, actor: CompanyActor, role: StaffRole) {
+  private async fitting(tx: TenantTransaction, actor: CompanyActor) {
     const stored = await this.repository.partyTypes(tx, actor.orgId);
     const recordOnly: readonly string[] = RECORD_ONLY_TYPES;
     const signingIn = PARTY_TYPES.filter(
       (type) => stored.includes(type) && !recordOnly.includes(type),
     ).map((id) => ({ id, class: partyClassOf(id) }));
-    if (!companyRoleFitsParty(role, signingIn)) {
-      throw new TenancyRuleError(
-        TENANCY_RULES.partyTypeNotAllowed,
-        "This role does not work in a company of your company's type.",
-      );
-    }
+    return (role: CompanyStaffRole) => companyRoleFitsParty(role, signingIn);
   }
 
   private async record(
@@ -113,7 +126,7 @@ export class CompanyRoleService {
     actor: CompanyActor,
     member: MemberRow,
     action: 'company_role.appointed' | 'company_role.removed',
-    role: StaffRole,
+    role: CompanyStaffRole,
   ): Promise<CompanyMember> {
     await this.repository.bumpVersion(tx, member.membershipId, actor.userId);
     const [changed] = await this.withRoles(tx, [{ ...member, rowVersion: member.rowVersion + 1 }]);

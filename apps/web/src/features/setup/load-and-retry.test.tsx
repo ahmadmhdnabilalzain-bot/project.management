@@ -57,17 +57,22 @@ describe('a list that a button waits for fails to load', () => {
 });
 
 describe('giving two roles when the second fails', () => {
-  it('sends_each_role_again_under_the_key_it_had', async () => {
+  it('asks_again_only_for_the_role_still_missing_under_a_new_key', async () => {
     let assignments = 0;
+    const assignable = [
+      { roleKey: 'site_engineer', needsDisciplines: false, needsLocations: false },
+      { roleKey: 'project_manager', needsDisciplines: false, needsLocations: false },
+    ];
     const server = await open(PEOPLE, {
       members: [member()],
       seats: [seat({ roles: [] })],
-      assignable: [
-        { roleKey: 'site_engineer', needsDisciplines: false, needsLocations: false },
-        { roleKey: 'project_manager', needsDisciplines: false, needsLocations: false },
-      ],
-      failing: (called) =>
-        called === 'assignProjectRole' && ++assignments === 2 ? new Error('Lost.') : undefined,
+      assignable,
+      failing: (called) => {
+        if (called !== 'assignProjectRole' || ++assignments !== 2) return undefined;
+        // As the server: the role the person now holds is no longer offered.
+        assignable.shift();
+        return new Error('Lost.');
+      },
     });
     await userEvent.click(await screen.findByRole('button', { name: 'Give a role' }));
     const dialog = screen.getByRole('dialog');
@@ -75,12 +80,16 @@ describe('giving two roles when the second fails', () => {
     const save = within(dialog).getByRole('button', { name: 'Save' });
     await userEvent.click(save);
     await within(dialog).findByRole('alert');
+    await expect.poll(() => within(dialog).getAllByRole('checkbox')).toHaveLength(1);
     await userEvent.click(save);
     await expect.poll(() => screen.queryByRole('dialog')).not.toBeInTheDocument();
 
-    const keys = server.sent('assignProjectRole').map((options) => options.idempotencyKey);
-    expect(keys).toHaveLength(4);
-    expect(keys.slice(2)).toEqual(keys.slice(0, 2));
-    expect(keys[0]).not.toBe(keys[1]);
+    const sent = server.sent('assignProjectRole');
+    expect(sent.map((options) => options.body)).toMatchObject([
+      { roleKey: 'site_engineer' },
+      { roleKey: 'project_manager' },
+      { roleKey: 'project_manager' },
+    ]);
+    expect(new Set(sent.map((options) => options.idempotencyKey)).size).toBe(3);
   });
 });

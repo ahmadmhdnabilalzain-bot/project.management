@@ -38,12 +38,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { unexpectedAnswer, unlessRefused } from '../../api/answers';
 import { useApiClient } from '../../api/api-client-context';
 import type { ProjectScope } from '../../api/query-keys';
-import { useOperationKey, useOperationKeys } from '../../api/use-operation-key';
+import { useOperationKey } from '../../api/use-operation-key';
 
 const PAGE = '100';
 
 /** Under the person and their company, like every cached answer of theirs. */
-const setupKey = ({ identityId, organisationId }: ProjectScope) =>
+export const setupKey = ({ identityId, organisationId }: ProjectScope) =>
   ['set-up', identityId, organisationId] as const;
 
 interface Page<T> {
@@ -332,7 +332,7 @@ export type SeatChange =
 
 export function useSeatChange(scope: ProjectScope, projectId: string, participantId: string) {
   const client = useApiClient();
-  const { keyFor, forget } = useOperationKeys();
+  const keyFor = useOperationKey();
   const refresh = useRefresh(scope);
   return useMutation({
     mutationFn: async (change: SeatChange): Promise<void> => {
@@ -343,12 +343,13 @@ export function useSeatChange(scope: ProjectScope, projectId: string, participan
           idempotencyKey: keyFor(['seat', participantId, change]),
         });
       } else if ('give' in change) {
-        // One request a role; a repeat of the same choice sends the same keys.
+        // One request a role, each press under new keys: an old key would replay the old answer
+        // for a role taken away since. A role given before a failure is no longer offered.
         for (const role of change.roles) {
           await client.call(assignProjectRoleRoute, {
             params: { projectId, projectMemberId: change.give },
             body: role,
-            idempotencyKey: keyFor(['role', change.give, role]),
+            idempotencyKey: crypto.randomUUID(),
           });
         }
       } else if ('takeRole' in change) {
@@ -361,7 +362,6 @@ export function useSeatChange(scope: ProjectScope, projectId: string, participan
         });
       }
     },
-    onSuccess: forget,
     onSettled: refresh,
   });
 }

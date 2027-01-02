@@ -21,6 +21,7 @@ import { useSignedInUser } from '../auth/session-context';
 import { useCompanyName } from './company-name';
 import { ConfirmDialog } from './confirm-dialog';
 import { InvitationDialog, type InvitationAsk, type InviteAs } from './invitation-dialog';
+import { CompanyRolesDialog } from './company-roles-dialog';
 import { useCompanies, useInvitations, useMembers, useTakeAway } from './queries';
 import { NotFoundPage } from '../../routes/not-found-page';
 
@@ -93,6 +94,13 @@ function CompanyPeople({ company }: { readonly company: Company }) {
     { readonly member: Member } | { readonly invitation: OpenInvitation }
   >();
 
+  // Staff roles are given by a company's administrator, to colleagues and never to themselves.
+  const [rolesOf, setRolesOf] = useState<string>();
+  const givesRoles = company.id === user.organisationId && can('role:assign');
+  const mayHaveRoles = (member: Member) =>
+    givesRoles && member.status === 'active' && member.userId !== user.userId;
+  const roleMember = members.data?.find((one) => one.membershipId === rolesOf);
+
   const as = members.data ? inviteAs(company, user.organisationId, members.data) : undefined;
   const roleNames = (roles: Member['companyRoles']) =>
     roles.length === 0 ? t('roles.none') : roles.map((role) => t(`roles.${role}`)).join(' · ');
@@ -117,19 +125,34 @@ function CompanyPeople({ company }: { readonly company: Company }) {
       key: 'actions',
       header: '',
       align: 'end',
-      cell: (member) =>
-        can('user:suspend') &&
-        member.userId !== user.userId && (
-          <Button
-            variant="quiet"
-            size="sm"
-            onClick={() => {
-              setConfirming({ member });
-            }}
-          >
-            {t('actions.remove')}
-          </Button>
-        ),
+      cell: (member) => (
+        <span className="flex flex-wrap justify-end gap-2">
+          {mayHaveRoles(member) && (
+            <Button
+              variant="quiet"
+              size="sm"
+              className="whitespace-nowrap"
+              aria-label={t('companyRoles.buttonFor', { name: member.displayName })}
+              onClick={() => {
+                setRolesOf(member.membershipId);
+              }}
+            >
+              {t('companyRoles.button')}
+            </Button>
+          )}
+          {can('user:suspend') && member.userId !== user.userId && (
+            <Button
+              variant="quiet"
+              size="sm"
+              onClick={() => {
+                setConfirming({ member });
+              }}
+            >
+              {t('actions.remove')}
+            </Button>
+          )}
+        </span>
+      ),
     },
   ];
 
@@ -227,6 +250,7 @@ function CompanyPeople({ company }: { readonly company: Company }) {
       )}
       {can('user:view') && (
         <Card title={t('company.people')}>
+          {givesRoles && <p className="mb-3 text-sm text-text-muted">{t('companyRoles.note')}</p>}
           {members.error && members.data === undefined ? (
             <ErrorState error={members.error} onRetry={() => void members.refetch()} />
           ) : (
@@ -248,6 +272,16 @@ function CompanyPeople({ company }: { readonly company: Company }) {
           ask={asked}
           onClose={() => {
             setAsked(undefined);
+          }}
+        />
+      )}
+      {roleMember && (
+        <CompanyRolesDialog
+          key={roleMember.membershipId}
+          companyId={company.id}
+          member={roleMember}
+          onClose={() => {
+            setRolesOf(undefined);
           }}
         />
       )}

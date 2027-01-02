@@ -252,6 +252,32 @@ test("the contractor's administrator invites and seats an engineer", async ({ br
   await looksRight(contractor, 'seats');
 });
 
+test('the administrator gives a colleague a company role, and it opens the records', async () => {
+  const contractor = pageOf(CONTRACTOR);
+  const engineer = pageOf(ENGINEER);
+  const opensStaffRecords = () =>
+    engineer.evaluate(async () => {
+      const session = (await (await fetch('/api/auth/session')).json()) as {
+        user: { companyPermissions: string[] };
+      };
+      return session.user.companyPermissions.includes('person_document:view');
+    });
+  expect(await opensStaffRecords()).toBe(false);
+  await contractor.setViewportSize(PHONE);
+  await contractor.goto('/set-up/companies');
+  await contractor.getByRole('link', { name: BUILDER }).click();
+  const row = contractor.getByRole('row').filter({ hasText: 'Omar Haddad' });
+  await row.getByRole('button', { name: 'Company roles of Omar Haddad' }).click();
+  const dialog = dialogOf(contractor);
+  await dialog.getByRole('checkbox', { name: 'HR officer' }).check();
+  await picture(contractor, 'company-roles-dialog-390');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(row).toContainText('HR officer');
+  await looksRight(contractor, 'company-roles');
+  expect(await opensStaffRecords()).toBe(true);
+});
+
 test('the project reads in Arabic with the company names in Arabic', async () => {
   const host = pageOf(HOST);
   await host.setViewportSize(DESK);

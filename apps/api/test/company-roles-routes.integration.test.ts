@@ -292,21 +292,28 @@ describe('the company roles of a guest', () => {
     expect(await rolesOf(officer.membershipId)).toEqual(['hr_officer']);
   });
 
-  it('can still be taken away while it is suspended, by the administrator alone', async () => {
+  it('are not taken away while it is suspended', async () => {
     const { admin, officer } = await officeWithAnOfficer();
     await appoint(admin, 'suspended');
-    const theirs = await signedIn(officer);
-    const refused = await take(theirs, admin.organisationId, officer.membershipId, 'hr_officer', 1);
-    expect(refused.statusCode, refused.body).toBe(403);
     const browser = await signedIn(admin);
 
     const taken = await take(browser, admin.organisationId, officer.membershipId, 'hr_officer', 1);
 
-    expect(taken.statusCode, taken.body).toBe(200);
-    expect(await companyPermissions(theirs)).not.toContain('person_document:view');
-    expect(await audited(officer.membershipId)).toEqual([
-      { action: 'company_role.removed', actor_id: admin.userId },
-    ]);
+    expect(taken.statusCode, taken.body).toBe(403);
+    expect(await rolesOf(officer.membershipId)).toEqual(['hr_officer']);
+    expect(await audited(officer.membershipId)).toEqual([]);
+  });
+
+  it('are not given to a member whose membership has ended', async () => {
+    const admin = await administrator();
+    const gone = await colleague(admin.organisationId);
+    await run(`update memberships set deleted_at = now() where id = $1`, [gone.membershipId]);
+    const browser = await signedIn(admin);
+
+    const added = await add(browser, admin.organisationId, gone.membershipId, 'timekeeper_hr');
+
+    expect(added.statusCode, added.body).toBe(404);
+    expect(await rolesOf(gone.membershipId)).toEqual([]);
   });
 
   it('are read only while it is suspended', async () => {
@@ -321,6 +328,54 @@ describe('the company roles of a guest', () => {
     const held = await companyPermissions(await signedIn(officer));
     expect(held).toContain('person_document:view');
     expect(held).not.toContain('person_document:create');
+  });
+});
+
+const offered = (browser: Browser, organisationId: string) =>
+  browser.request('GET', `/api/v1/organisations/${organisationId}/company-roles`);
+
+describe('which staff roles a company may give', () => {
+  it.each([
+    ['main_contractor', ['hr_officer', 'timekeeper_hr']],
+    ['developer', []],
+  ])('in a company that is a %s', async (type, roleKeys) => {
+    const admin = await administrator(type);
+    const browser = await signedIn(admin);
+
+    const answer = await offered(browser, admin.organisationId);
+
+    expect(answer.statusCode, answer.body).toBe(200);
+    expect(answer.json()).toEqual({ data: roleKeys });
+    // The list and the write go by one rule.
+    for (const role of ['hr_officer', 'timekeeper_hr']) {
+      const other = await colleague(admin.organisationId);
+      const given = await add(browser, admin.organisationId, other.membershipId, role);
+      expect(given.statusCode, role).toBe(roleKeys.includes(role) ? 201 : 422);
+    }
+  });
+
+  it('is not read by somebody who may only see the people of a company', async () => {
+    const admin = await administrator();
+    const access = await colleague(host.organisationId);
+    await grant(access.userId, 'tenant_admin');
+    const browser = await signedIn(access);
+
+    // The administrator of the host sees who may sign in, in every company, and gives no role there.
+    expect((await offered(browser, admin.organisationId)).statusCode).toBe(404);
+  });
+
+  it('says nothing to an officer, and nothing of another company', async () => {
+    const admin = await administrator();
+    const officer = await colleague(admin.organisationId);
+    await grant(officer.userId, 'hr_officer');
+    const stranger = await administrator();
+
+    const answers = [
+      await offered(await signedIn(officer), admin.organisationId),
+      await offered(await signedIn(admin), stranger.organisationId),
+    ];
+
+    expect(answers.map((answer) => answer.statusCode)).toEqual([404, 404]);
   });
 });
 

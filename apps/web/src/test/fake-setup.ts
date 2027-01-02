@@ -120,6 +120,7 @@ export interface FakeSetup {
   readonly companies?: readonly Company[];
   readonly members?: readonly Member[];
   readonly invitations?: readonly OpenInvitation[];
+  readonly givable?: readonly string[];
   /** An operation that is never answered. */
   readonly holds?: string;
   /** What one call, a read or a change, fails with; nothing to let it through. */
@@ -146,6 +147,8 @@ export function fakeSetup(server: FakeSetup = {}) {
         return ok(page(server.members ?? []));
       case 'listCompanyInvitations':
         return ok(page(server.invitations ?? []));
+      case 'listGivableCompanyRoles':
+        return ok({ data: server.givable ?? ['hr_officer', 'timekeeper_hr'] });
       case 'listRegisteredProjects':
         return ok(page([PROJECT_RECORD]));
       case 'listProjectSeats':
@@ -190,6 +193,9 @@ export function fakeSetup(server: FakeSetup = {}) {
       case 'removeProjectRole':
       case 'removeProjectSeat':
         return ok(seat());
+      case 'appointCompanyRole':
+      case 'removeCompanyRole':
+        return ok(member({ rowVersion: (options.ifMatch ?? 0) + 1 }));
       case 'withdrawCompanyInvitation':
       case 'removeCompanyMember':
         return ok({});

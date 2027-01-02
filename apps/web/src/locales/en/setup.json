@@ -248,5 +248,13 @@
     "civil": "Civil",
     "landscape": "Landscape",
     "interiors": "Interiors"
+  },
+  "companyRoles": {
+    "button": "Company roles",
+    "buttonFor": "Company roles of {{name}}",
+    "title": "Company roles of {{name}}",
+    "legend": "Roles held in the company",
+    "note": "These roles are held in the company. A seat on a project with the same name does not open the staff records. Nobody gives a role to themselves.",
+    "noneFits": "No staff role works in a company of your type."
   }
 }

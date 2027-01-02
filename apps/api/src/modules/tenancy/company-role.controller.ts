@@ -1,7 +1,6 @@
 import { Body, Controller, Headers, Inject, Param, Req, Res } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import {
-  AllowedWhileSuspended,
   CompanyRoute,
   getRequestPrincipal,
   RequirePermission,
@@ -20,11 +19,13 @@ import {
   appointCompanyRoleSchema,
   appointRoleRoute,
   type CompanyMember,
+  type GivableCompanyRoles,
+  listGivableCompanyRolesRoute,
   membershipIdParamSchema,
   organisationIdParamSchema,
   removeRoleRoute,
-  type StaffRole,
-  staffRoleSchema,
+  type CompanyStaffRole,
+  companyStaffRoleSchema,
 } from './company-role.contract.js';
 import { companyMembersResource } from './company-role.resource.js';
 import { type CompanyActor, CompanyRoleService } from './services/company-role.service.js';
@@ -46,6 +47,16 @@ export class CompanyRoleController {
     @Inject(CompanyRoleService) private readonly service: CompanyRoleService,
     @Inject(IdempotencyService) private readonly idempotency: IdempotencyService,
   ) {}
+
+  @Route(listGivableCompanyRolesRoute)
+  @CompanyRoute()
+  @RequirePermission('role:assign', companyMembersResource)
+  async givable(
+    @Req() request: FastifyRequest,
+    @Param('organisationId', organisationPipe) _organisationId: string,
+  ): Promise<GivableCompanyRoles> {
+    return this.service.givable(actorOf(request));
+  }
 
   @Route(appointRoleRoute)
   @CompanyRoute()
@@ -103,14 +114,13 @@ export class CompanyRoleController {
 
   @Route(removeRoleRoute)
   @CompanyRoute()
-  @AllowedWhileSuspended()
   @RequirePermission('role:assign', companyMembersResource)
   async remove(
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
     @Param('organisationId', organisationPipe) _organisationId: string,
     @Param('membershipId', membershipPipe) membershipId: string,
-    @Param('roleKey', new ZodValidationPipe(staffRoleSchema)) roleKey: StaffRole,
+    @Param('roleKey', new ZodValidationPipe(companyStaffRoleSchema)) roleKey: CompanyStaffRole,
     @Headers('if-match') ifMatch: string | undefined,
   ): Promise<CompanyMember> {
     const member = await this.service.remove(
