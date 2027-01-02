@@ -18,6 +18,7 @@ export function LocationPicker({
   current,
   onChange,
   error,
+  className,
 }: {
   readonly projectId: string;
   readonly label: string;
@@ -31,6 +32,8 @@ export function LocationPicker({
   readonly current?: SubmittalDetail['location'];
   readonly onChange: (locationNodeId: string) => void;
   readonly error?: string | undefined;
+  /** Of the box around the control: where there is no picker, there is no box either. */
+  readonly className?: string;
 }) {
   const { t } = useTranslation('document-control');
   const user = useSignedInUser();
@@ -41,7 +44,7 @@ export function LocationPicker({
 
   if (locations.data?.length === 0 && value === '') return null;
   return (
-    <>
+    <div className={className}>
       <Select
         label={label}
         isLabelHidden={isLabelHidden}
@@ -72,6 +75,6 @@ export function LocationPicker({
           headingLevel={3}
         />
       )}
-    </>
+    </div>
   );
 }
