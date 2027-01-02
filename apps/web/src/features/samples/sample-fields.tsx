@@ -1,4 +1,9 @@
-import { SAMPLE_KINDS, SAMPLE_SYSTEM_CODES, type MaterialSampleChoices } from '@pm/contracts';
+import {
+  SAMPLE_KINDS,
+  SAMPLE_SYSTEM_CODES,
+  type MaterialSample,
+  type MaterialSampleChoices,
+} from '@pm/contracts';
 import { useTranslation } from 'react-i18next';
 import { Select, TextField } from '../../components/ui';
 import { CheckBox } from './check-box';
@@ -18,11 +23,14 @@ export function SampleFields({
   values,
   errors,
   choices,
+  savedPlaces,
   onChange,
 }: {
   readonly values: SampleValues;
   readonly errors: SampleErrors;
   readonly choices: MaterialSampleChoices;
+  /** The places the saved sample names, for those the choices no longer hold. */
+  readonly savedPlaces: MaterialSample['names']['usageLocations'];
   readonly onChange: (change: Partial<SampleValues>) => void;
 }) {
   const { t } = useTranslation('document-control');
@@ -93,6 +101,7 @@ export function SampleFields({
       <LocationField
         locations={choices.locations}
         truncated={choices.truncated}
+        saved={savedPlaces}
         isWhole={values.appliesProjectWide}
         chosen={values.usageLocationNodeIds}
         onChange={onChange}

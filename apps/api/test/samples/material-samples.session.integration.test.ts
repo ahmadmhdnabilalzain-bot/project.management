@@ -151,6 +151,20 @@ describe('what every reader is told', () => {
   });
 
   it('offers a sender its own company and the record-only ones, and the places', async () => {
+    // Neither can be saved, so neither may be offered: an authority does no work on the project,
+    // and a deleted place is gone from its tree.
+    await run(
+      `insert into participants (id, tenant_id, project_id, organisation_id, party_type, status, access_mode)
+       values ($1, $2, $3, $4, 'authority', 'active', 'record_only')`,
+      [randomUUID(), IDS.tenantA, IDS.projectA1, IDS.client],
+    );
+    await run(
+      `insert into location_nodes
+         (id, tenant_id, project_id, node_type, code, name_en, path, depth, created_by, updated_by,
+          deleted_at)
+       values ($1, $2, $3, 'plot', 'TB', 'Tower B', '/TB', 0, $4, $4, now())`,
+      [randomUUID(), IDS.tenantA, IDS.projectA1, userOf('engineer')],
+    );
     const offered = await call('engineer', 'GET', '/material-sample-choices');
 
     expect(offered.statusCode, offered.body).toBe(200);
@@ -246,6 +260,8 @@ describe('a sample that was sent', () => {
     expect((await get('stranger', submittalId)).statusCode).toBe(404);
 
     await decided('resident', submittalId, { outcome: 'approved' });
+    // Once the review is over its company is offered nothing more, the log included.
+    expect((await sampleOf('engineer', submittalId)).actions).toEqual([]);
     expect((await sampleOf('developer', submittalId)).sample.manufacturer).toBe('Gulf Ceramics');
     const late = await log('engineer', submittalId);
     expect(codeOf(late), late.body).toBe('RECORD_STATE_INVALID');

@@ -1,4 +1,4 @@
-import type { MaterialSampleChoices } from '@pm/contracts';
+import type { MaterialSample, MaterialSampleChoices } from '@pm/contracts';
 import { useTranslation } from 'react-i18next';
 import { CheckBox } from './check-box';
 import { useLocalName } from './names';
@@ -7,12 +7,14 @@ import { useLocalName } from './names';
 export function LocationField({
   locations,
   truncated,
+  saved,
   isWhole,
   chosen,
   onChange,
 }: {
   readonly locations: MaterialSampleChoices['locations'];
   readonly truncated: boolean;
+  readonly saved: MaterialSample['names']['usageLocations'];
   readonly isWhole: boolean;
   readonly chosen: readonly string[];
   readonly onChange: (change: {
@@ -23,6 +25,16 @@ export function LocationField({
   const { t } = useTranslation('document-control');
   const name = useLocalName();
   const top = Math.min(...locations.map((place) => place.depth));
+  // Ticked places that are not among the choices stay in sight, so that they can be unticked.
+  // A list that was cut short says nothing about whether such a place still exists.
+  const unlisted = saved.filter(
+    (place) => chosen.includes(place.id) && !locations.some(({ id }) => id === place.id),
+  );
+  const toggle = (id: string, checked: boolean) => {
+    onChange({
+      usageLocationNodeIds: checked ? [...chosen, id] : chosen.filter((other) => other !== id),
+    });
+  };
   return (
     <fieldset className="flex flex-col gap-1">
       <legend className="mb-1 text-sm font-medium">{t('sample.field.usage')}</legend>
@@ -42,11 +54,18 @@ export function LocationField({
                 label={name(place)}
                 checked={chosen.includes(place.id)}
                 onChange={(checked) => {
-                  onChange({
-                    usageLocationNodeIds: checked
-                      ? [...chosen, place.id]
-                      : chosen.filter((id) => id !== place.id),
-                  });
+                  toggle(place.id, checked);
+                }}
+              />
+            </li>
+          ))}
+          {unlisted.map((place) => (
+            <li key={place.id}>
+              <CheckBox
+                label={truncated ? name(place) : t('sample.placeGone', { place: name(place) })}
+                checked
+                onChange={(checked) => {
+                  toggle(place.id, checked);
                 }}
               />
             </li>
