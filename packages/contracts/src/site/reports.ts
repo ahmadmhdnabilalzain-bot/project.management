@@ -87,6 +87,8 @@ export const dsrSectionSchema = z.object({
   isCompilerSection: z.boolean(),
   status: z.enum(DSR_SECTION_STATUSES),
   noActivity: z.boolean(),
+  /** Set while the compiling company reports without this section. */
+  notReporting: z.object({ reason: z.string(), markedBy: z.uuid() }).nullable(),
   summaryText: z.string().nullable(),
   lang,
   submittedAt: stamp.nullable(),
@@ -215,6 +217,12 @@ export const putDsrWeatherRequestSchema = z.strictObject({
 });
 
 export const openDsrSectionRequestSchema = z.strictObject({ organisationId: z.uuid() });
+
+export const markDsrNotReportingRequestSchema = z.strictObject({
+  organisationId: z.uuid(),
+  reason: words,
+});
+export type MarkDsrNotReportingRequest = z.infer<typeof markDsrNotReportingRequestSchema>;
 
 export const updateDsrSectionRequestSchema = z
   .strictObject({ noActivity: z.boolean(), summaryText: words.nullable(), lang })
@@ -372,6 +380,15 @@ export const openDsrSectionRoute = defineRoute({
   summary: "Open a company's section on an open report; once per company",
   tags,
   responses: { 200: report('The section was there.'), 201: report('The section is open.') },
+});
+
+export const markDsrNotReportingRoute = defineRoute({
+  operationId: 'markDailyReportSectionNotReporting',
+  method: 'post',
+  path: `${REPORTS}/{reportId}/sections/not-reporting`,
+  summary: 'The compiling company reports without a company that has not handed in',
+  tags,
+  responses: { 200: report('The report.'), 404: problem('No such report for this caller.') },
 });
 
 export const updateDsrSectionRoute = defineRoute({
@@ -543,6 +560,7 @@ export const DSR_ROUTES = [
   updateDsrRoute,
   putDsrWeatherRoute,
   openDsrSectionRoute,
+  markDsrNotReportingRoute,
   updateDsrSectionRoute,
   submitDsrSectionRoute,
   returnDsrSectionRoute,

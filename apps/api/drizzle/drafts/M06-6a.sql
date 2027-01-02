@@ -105,6 +105,8 @@ CREATE TABLE "dsr_sections" (
 	"lang" text DEFAULT 'en' NOT NULL,
 	"submitted_at" timestamp with time zone,
 	"submitted_by" uuid,
+	"not_reporting_reason" text,
+	"not_reporting_by" uuid,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"row_version" integer DEFAULT 1 NOT NULL,
@@ -114,7 +116,9 @@ CREATE TABLE "dsr_sections" (
 	CONSTRAINT "dsr_sections_line_key_uq" UNIQUE("tenant_id","project_id","id","owner_org_id"),
 	CONSTRAINT "dsr_sections_status_valid" CHECK ("dsr_sections"."status" in ('draft', 'submitted', 'returned', 'not_reporting')),
 	CONSTRAINT "dsr_sections_summary_text" CHECK ("dsr_sections"."summary_text" is null or (length("dsr_sections"."summary_text") between 1 and 4000 and "dsr_sections"."summary_text" ~ '[^[:space:]]')),
-	CONSTRAINT "dsr_sections_lang_valid" CHECK ("dsr_sections"."lang" in ('en', 'ar'))
+	CONSTRAINT "dsr_sections_lang_valid" CHECK ("dsr_sections"."lang" in ('en', 'ar')),
+	CONSTRAINT "dsr_sections_not_reporting_reason_text" CHECK ("dsr_sections"."not_reporting_reason" is null or (length("dsr_sections"."not_reporting_reason") between 1 and 4000 and "dsr_sections"."not_reporting_reason" ~ '[^[:space:]]')),
+	CONSTRAINT "dsr_sections_not_reporting" CHECK (("dsr_sections"."status" = 'not_reporting') = ("dsr_sections"."not_reporting_reason" is not null) and ("dsr_sections"."status" = 'not_reporting') = ("dsr_sections"."not_reporting_by" is not null))
 );
 --> statement-breakpoint
 ALTER TABLE "dsr_sections" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
@@ -185,6 +189,7 @@ ALTER TABLE "dsr_evidence" ADD CONSTRAINT "dsr_evidence_section_fk" FOREIGN KEY 
 ALTER TABLE "dsr_manpower_lines" ADD CONSTRAINT "dsr_manpower_lines_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "dsr_manpower_lines" ADD CONSTRAINT "dsr_manpower_lines_report_fk" FOREIGN KEY ("tenant_id","project_id","report_id") REFERENCES "public"."daily_site_reports"("tenant_id","project_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "dsr_sections" ADD CONSTRAINT "dsr_sections_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "dsr_sections" ADD CONSTRAINT "dsr_sections_not_reporting_by_fk" FOREIGN KEY ("tenant_id","not_reporting_by") REFERENCES "public"."users"("tenant_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "dsr_sections" ADD CONSTRAINT "dsr_sections_report_fk" FOREIGN KEY ("tenant_id","project_id","report_id") REFERENCES "public"."daily_site_reports"("tenant_id","project_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "dsr_sections" ADD CONSTRAINT "dsr_sections_owner_fk" FOREIGN KEY ("tenant_id","owner_org_id") REFERENCES "public"."organisations"("tenant_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "dsr_sections" ADD CONSTRAINT "dsr_sections_created_by_fk" FOREIGN KEY ("tenant_id","created_by") REFERENCES "public"."users"("tenant_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
@@ -318,6 +323,25 @@ BEGIN
     IF party IS DISTINCT FROM NEW.owner_org_id AND party IS DISTINCT FROM compiler THEN
       PERFORM public.dsr_refuse('a company opens its own section, or the compiler does');
     END IF;
+    IF NEW.status = 'not_reporting'
+       AND (party IS DISTINCT FROM compiler OR NEW.owner_org_id = compiler) THEN
+      PERFORM public.dsr_refuse('only the compiler reports without a company');
+    END IF;
+  ELSIF party = OLD.owner_org_id THEN
+    -- Nobody reports without themselves, and the reason given is not theirs to reword.
+    IF NEW.status = 'not_reporting' AND (OLD.status <> 'not_reporting'
+       OR NEW.not_reporting_reason IS DISTINCT FROM OLD.not_reporting_reason
+       OR NEW.not_reporting_by IS DISTINCT FROM OLD.not_reporting_by) THEN
+      PERFORM public.dsr_refuse('only the compiler reports without a company');
+    END IF;
+  ELSIF party = compiler AND NEW.status = 'not_reporting' THEN
+    IF OLD.status = 'submitted' OR OLD.is_compiler_section
+       OR to_jsonb(NEW) - ARRAY['status', 'not_reporting_reason', 'not_reporting_by',
+                                'updated_at', 'updated_by', 'row_version']
+          <> to_jsonb(OLD) - ARRAY['status', 'not_reporting_reason', 'not_reporting_by',
+                                   'updated_at', 'updated_by', 'row_version'] THEN
+      PERFORM public.dsr_refuse('the compiler only marks a section not handed in');
+    END IF;
   ELSIF party IS DISTINCT FROM OLD.owner_org_id THEN
     IF (party IS DISTINCT FROM compiler AND NOT (
          -- A consultant who sends the report back opens the compiler's own section with it.
@@ -349,7 +373,8 @@ BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM public.dsr_sections s JOIN public.daily_site_reports r ON r.id = s.report_id
      WHERE s.id = NEW.section_id
-       AND s.status IN ('draft', 'returned') AND r.status IN ('draft', 'returned')
+       AND s.status IN ('draft', 'returned', 'not_reporting')
+       AND r.status IN ('draft', 'returned')
      FOR SHARE
   ) THEN
     PERFORM public.dsr_refuse('the section is not open for writing');
@@ -390,7 +415,7 @@ GRANT SELECT, INSERT ON "daily_site_reports", "dsr_sections", "dsr_work_lines", 
 --> statement-breakpoint
 GRANT UPDATE ("status", "site_status", "stop_reason", "working_hours_start", "working_hours_end", "summary_text", "lang", "weather_basis", "late_reason", "submission_no", "submitted_at", "submitted_by", "lock_due_at", "countersigned_at", "locked_at", "locked_hash", "workflow_instance_id", "typed_manpower", "manpower_source", "manpower_counted_at", "manpower_incomplete", "updated_at", "updated_by") ON "daily_site_reports" TO "pm_app";
 --> statement-breakpoint
-GRANT UPDATE ("status", "no_activity", "summary_text", "lang", "submitted_at", "submitted_by", "updated_at", "updated_by") ON "dsr_sections" TO "pm_app";
+GRANT UPDATE ("status", "no_activity", "summary_text", "lang", "submitted_at", "submitted_by", "not_reporting_reason", "not_reporting_by", "updated_at", "updated_by") ON "dsr_sections" TO "pm_app";
 --> statement-breakpoint
 GRANT UPDATE ("wbs_node_id", "work_type_text", "location_id", "discipline_code", "description", "lang", "quantity_done", "uom", "deleted_at", "updated_at", "updated_by") ON "dsr_work_lines" TO "pm_app";
 --> statement-breakpoint

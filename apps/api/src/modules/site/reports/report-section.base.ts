@@ -27,6 +27,10 @@ export interface Found {
 
 export const isOpen = (status: string): boolean => status === 'draft' || status === 'returned';
 
+/** A company reported without may still hand in while the report is open. */
+export const isOpenSection = (status: string): boolean =>
+  isOpen(status) || status === 'not_reporting';
+
 /** A report is read and hashed as a whole, so what it takes has an end. */
 export function assertRoom(path: string, held: number, most: number, what: string): void {
   if (held >= most) {
@@ -78,7 +82,7 @@ export class SectionCommandBase extends ReportCommandBase {
       ) {
         throw new ReportForbiddenError();
       }
-      if (!isOpen(section.status) || !isOpen(open.report.status)) {
+      if (!isOpenSection(section.status) || !isOpen(open.report.status)) {
         throw new ReportNotEditableError();
       }
       const action = await work(tx, found);
