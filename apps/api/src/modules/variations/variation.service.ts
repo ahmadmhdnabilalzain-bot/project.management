@@ -42,7 +42,7 @@ export interface VariationServiceDependencies {
   readonly decisions: VariationDecisions;
   readonly records: VariationRecords;
   readonly prices: VariationPriceStore;
-  readonly numbering: Pick<NumberingService, 'allocateNumber'>;
+  readonly numbering: Pick<NumberingService, 'allocateContractNumber'>;
   readonly moneyGuard: Pick<MoneyGuard, 'checkAll'>;
   readonly rounds: Pick<
     VariationRounds,
@@ -188,8 +188,9 @@ export class VariationService {
     const ref =
       row.ref ??
       (
-        await this.deps.numbering.allocateNumber(tx, {
+        await this.deps.numbering.allocateContractNumber(tx, {
           projectId: caller.projectId,
+          contractId: row.contractId,
           series: SERIES,
         })
       ).formatted;

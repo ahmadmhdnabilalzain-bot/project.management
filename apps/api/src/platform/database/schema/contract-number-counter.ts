@@ -12,7 +12,7 @@ import {
 import { contract } from '../../../modules/contracts/persistence/schema.js';
 import {
   conContractParty,
-  conMoneySide,
+  conMoneySideSave,
   tenantProjectScope,
 } from '../../../modules/contracts/persistence/policies.js';
 import { SERIES_CODE_REGEX } from './record-number-counter.js';
@@ -21,10 +21,18 @@ import { tenants } from './tenants.js';
 const at = (name: string) => timestamp(name, { withTimezone: true }).notNull().defaultNow();
 
 /**
- * One gap-free counter per contract and record series, for records only the contract's money side
- * reads. The project-wide counter is read by everyone on the project, so a number taken from it
- * would say that such a record exists. Written only by `NumberingService.allocateContractNumber`.
- * Class CON: to anyone who is not a contracting party there is no row.
+ * The series every party of the contract takes numbers of: variations, claims for extra time and
+ * deviations, which the consultants raise and read too. Every other series is the money side's
+ * alone, so one that is added and not listed here stays closed.
+ */
+export const PARTY_CONTRACT_SERIES = ['VAR', 'EOT', 'DEV'] as const;
+
+/**
+ * One gap-free counter per contract and record series. The project-wide counter shows its gaps to
+ * everyone on the project, so a number taken from it would tell one contractor about the records of
+ * another. Written only by `NumberingService.allocateContractNumber`. Class CON: to anyone who is
+ * not a party of the contract there is no row, and of a money series only the contracting two have
+ * one.
  */
 export const contractNumberCounter = pgTable(
   'contract_number_counter',
@@ -58,6 +66,9 @@ export const contractNumberCounter = pgTable(
     check('contract_number_counter_next_value_positive', sql`${table.nextValue} >= 2`),
     tenantProjectScope(table),
     conContractParty(table),
-    conMoneySide(table),
+    conMoneySideSave(
+      table,
+      sql`${table.series} in (${sql.raw(PARTY_CONTRACT_SERIES.map((code) => `'${code}'`).join(', '))})`,
+    ),
   ],
 ).enableRLS();

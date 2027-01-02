@@ -75,7 +75,7 @@ export const eotClaim = pgTable(
     unique('eot_claims_tenant_id_uq').on(table.tenantId, table.id),
     unique('eot_claims_tenant_contract_id_uq').on(table.tenantId, table.contractId, table.id),
     uniqueIndex('eot_claims_ref_uq')
-      .on(table.tenantId, table.projectId, table.ref)
+      .on(table.tenantId, table.contractId, table.ref)
       .where(sql`${table.ref} is not null`),
     index('eot_claims_list_idx').on(table.tenantId, table.projectId, table.createdAt, table.id),
     check('eot_claims_contract_kind_main', sql`${table.contractKind} = 'main'`),

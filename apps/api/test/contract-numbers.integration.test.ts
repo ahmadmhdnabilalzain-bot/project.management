@@ -125,6 +125,20 @@ describe('who a contract’s numbers exist for', () => {
     expect((await allocate('mainContractor', ids.main)).value).toBe(2);
   });
 
+  it.each(['VAR', 'EOT', 'DEV'])('counts %s for every party of the contract', async (series) => {
+    const byContractor = await allocate('mainContractor', ids.main, series);
+    const byConsultant = await allocate('supervision', ids.main, series);
+
+    expect([byContractor.value, byConsultant.value]).toEqual([1, 2]);
+    // Apart from every other contract, and closed to whoever is no party of this one.
+    expect((await allocate('mainContractor', ids.nominated, series)).value).toBe(1);
+    expect(await refusal('mepContractor', ids.main, series)).toMatch(/^CONTRACT_NOT_FOUND/);
+    const count = sql`select 1 from contract_number_counter
+                       where contract_id = ${ids.main} and series = ${series}`;
+    const seenBy = (who: PartyKey) => as(who, async (tx) => (await tx.execute(count)).rows.length);
+    expect([await seenBy('supervision'), await seenBy('mepContractor')]).toEqual([1, 0]);
+  });
+
   it('refuses a contract id that is not one before it asks the database', async () => {
     expect(await refusal('mainContractor', 'ORD-1')).toMatch(/^INVALID_INPUT: /);
   });

@@ -96,7 +96,7 @@ export const deviation = pgTable(
   (table) => [
     unique('deviations_tenant_contract_id_uq').on(table.tenantId, table.contractId, table.id),
     uniqueIndex('deviations_ref_uq')
-      .on(table.tenantId, table.projectId, table.ref)
+      .on(table.tenantId, table.contractId, table.ref)
       .where(sql`${table.ref} is not null`),
     index('deviations_list_idx').on(table.tenantId, table.projectId, table.createdAt, table.id),
     index('deviations_location_idx').on(table.tenantId, table.projectId, table.locationNodeId),

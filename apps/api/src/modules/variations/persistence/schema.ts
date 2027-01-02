@@ -96,7 +96,7 @@ export const variation = pgTable(
     unique('variations_tenant_id_uq').on(table.tenantId, table.id),
     unique('variations_tenant_contract_id_uq').on(table.tenantId, table.contractId, table.id),
     uniqueIndex('variations_ref_uq')
-      .on(table.tenantId, table.projectId, table.ref)
+      .on(table.tenantId, table.contractId, table.ref)
       .where(sql`${table.ref} is not null`),
     index('variations_list_idx').on(table.tenantId, table.projectId, table.createdAt, table.id),
     check('variations_contract_kind_main', sql`${table.contractKind} = 'main'`),

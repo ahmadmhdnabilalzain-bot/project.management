@@ -87,6 +87,21 @@ const liveMember = (table: ContractRow): SQL =>
 export const activeReviewerOf = (row: ContractRow): SQL =>
   sql`${onContract(row, [MONEY_WRITER_ROLE, 'engineer', 'pmc'])} and ${callerIsActive(row)}`;
 
+/**
+ * `conMoneySide` for a table that also holds rows with no money in them: those `open` picks are left
+ * to `conContractParty`. Same policy name, because it is the same wall.
+ */
+export const conMoneySideSave = (table: ContractRow, open: SQL) => {
+  const walled = sql`case when ${open} then true else ${readsMoney(table)} end`;
+  return pgPolicy('con_money_side', {
+    as: 'restrictive',
+    for: 'all',
+    to: pmApp,
+    using: walled,
+    withCheck: walled,
+  });
+};
+
 /** CON class policy: a live member of the contract, in any role. */
 export const conContractParty = (table: ContractRow) =>
   pgPolicy('con_contract_party', {
