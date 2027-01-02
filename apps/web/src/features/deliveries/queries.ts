@@ -171,7 +171,15 @@ export function useInspectionChoices(
 ) {
   const client = useApiClient();
   return useQuery({
-    queryKey: [...deliveriesKey(scope, projectId), 'inspections', deliveryId, lineId],
+    // Outside the deliveries' key: saving a link must not ask again for a line that now has one.
+    queryKey: [
+      ...projectQueryKeys.detail(scope, projectId),
+      'line-inspections',
+      deliveryId,
+      lineId,
+    ],
+    // Each opening of the dialog asks anew.
+    gcTime: 0,
     queryFn: async ({ signal }): Promise<InspectionChoiceList> => {
       const answer = await client.call(getInspectionChoicesForLineRoute, {
         signal,

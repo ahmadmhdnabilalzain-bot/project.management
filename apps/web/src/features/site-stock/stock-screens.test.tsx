@@ -130,6 +130,11 @@ describe('a received delivery line', () => {
         body: { inspectionId: INSPECTION_ID },
       });
     });
+    // The line is no longer one to link: asking again for its choices would only be refused.
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(sent(call, 'getDeliveryLineInspectionChoices')).toHaveLength(1);
   });
 
   it('is_returned_only_with_a_reason_once_quarantined', async () => {
