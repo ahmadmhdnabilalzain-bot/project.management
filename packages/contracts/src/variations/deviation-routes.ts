@@ -93,6 +93,15 @@ export const supersedeDeviationRoute = defineRoute({
   responses: { 200: detail, ...writeProblems },
 });
 
+export const startDeviationAssessmentRoute = defineRoute({
+  operationId: 'startDeviationAssessment',
+  method: 'post',
+  path: `${ONE}/start-assessment`,
+  summary: 'A consultant of the contract starts the assessment and with it the approval chain',
+  tags,
+  responses: { 200: detail, ...writeProblems },
+});
+
 export const getDeviationCostRoute = defineRoute({
   operationId: 'getDeviationCost',
   method: 'get',
@@ -122,6 +131,7 @@ export const DEVIATION_ROUTES = [
   editDeviationRoute,
   withdrawDeviationRoute,
   supersedeDeviationRoute,
+  startDeviationAssessmentRoute,
   getDeviationCostRoute,
   putDeviationCostRoute,
 ] as const;

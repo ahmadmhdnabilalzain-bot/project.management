@@ -9,6 +9,7 @@ import { randomUUID } from 'node:crypto';
 import type { Variation, VariationDetail } from '@pm/contracts';
 import { describe, expect, it } from 'vitest';
 import { DecisionSigning } from '../src/modules/signatures/services/decision-signing.js';
+import { StepSignatureVerifier } from '../src/modules/signatures/services/step-signature-verifier.js';
 import { WORKFLOW_SIGNATURE_VERIFIER } from '../src/modules/platform/workflow/workflow.tokens.js';
 import type { Person } from './support/seats.js';
 import {
@@ -41,9 +42,10 @@ useVariationWorld((builder) => {
       recordAudit: () => Promise.resolve(),
     })
     .overrideProvider(WORKFLOW_SIGNATURE_VERIFIER)
+    // Refused by the real verifier unless a test says that a signature is on record.
     .useValue({
-      verify: () =>
-        signing.accepts ? Promise.resolve() : Promise.reject(new Error('No signature on record.')),
+      verify: (...args: Parameters<StepSignatureVerifier['verify']>) =>
+        signing.accepts ? Promise.resolve() : new StepSignatureVerifier().verify(...args),
     });
 });
 
@@ -159,14 +161,46 @@ describe('a submitted variation', () => {
   });
 });
 
+describe('a rejection', () => {
+  it('of a priced variation is not the consultant’s, who may still send it back', async () => {
+    const sent = await submitted();
+    expect(sent.hasCost).toBe(true);
+    const refusedByUs = await decide(who.consultantQs, sent.id, {
+      outcome: 'rejected',
+      comment: 'Not needed.',
+    });
+    expect(refusedByUs.statusCode, refusedByUs.body).toBe(403);
+    expect(await statusOf(sent.id)).toBe('under_assessment');
+    const returned = await decide(who.consultantQs, sent.id, {
+      outcome: 'revise_and_resubmit',
+      comment: 'Give the basis of the rate.',
+    });
+    expect(returned.statusCode, returned.body).toBe(200);
+    expect(await statusOf(sent.id)).toBe('returned');
+  });
+
+  it('is the owner’s once the consultant has agreed', async () => {
+    const sent = await assessed();
+    signing.accepts = true;
+    const answer = await decide(who.director, sent.id, {
+      outcome: 'rejected',
+      comment: 'Not this year.',
+      signed: true,
+    });
+    expect(answer.statusCode, answer.body).toBe(200);
+    expect(await statusOf(sent.id)).toBe('rejected');
+  });
+});
+
 describe('the owner’s step', () => {
   it('is refused without a signature, and with one that is not on record', async () => {
     const sent = await assessed();
     signing.accepts = false;
     const bare = await decide(who.director, sent.id, { outcome: 'approved' });
-    expect(bare.statusCode, bare.body).toBeGreaterThanOrEqual(400);
+    expect(bare.json(), bare.body).toMatchObject({ code: 'SIGNATURE_REQUIRED' });
     const forged = await decide(who.director, sent.id, { outcome: 'approved', signed: true });
-    expect(forged.statusCode, forged.body).toBeGreaterThanOrEqual(400);
+    expect(forged.statusCode, forged.body).toBe(422);
+    expect(forged.json()).toMatchObject({ code: 'REFERENCE_INVALID' });
     expect(await statusOf(sent.id)).toBe('awaiting_owner');
   });
 
