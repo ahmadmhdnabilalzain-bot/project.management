@@ -24,6 +24,7 @@ import { tableClasses as orgChart } from '../../modules/platform/org-chart/org-c
 import { tableClasses as responsibility } from '../../modules/platform/responsibility/responsibility.table-classes.js';
 import { tableClasses as roster } from '../../modules/roster/roster.table-classes.js';
 import { tableClasses as crypto } from '../crypto/crypto.table-classes.js';
+import { tableClasses as budget } from '../../modules/budget/budget.table-classes.js';
 import { tableClasses as grants } from '../grants/grants.table-classes.js';
 import { tableClasses as numbering } from '../numbering/numbering.table-classes.js';
 import { tableClasses as projectStages } from '../project-stages/project-stages.table-classes.js';
@@ -77,6 +78,7 @@ export const TABLE_CLASS_AREAS: readonly TableClassArea[] = [
   { area: 'authority-approvals', tableClasses: authorityApprovals },
   { area: 'authz', tableClasses: authz },
   { area: 'blockers', tableClasses: blockers },
+  { area: 'budget', tableClasses: budget },
   { area: 'calendar', tableClasses: calendar },
   { area: 'chat', tableClasses: chat },
   { area: 'contracts', tableClasses: contracts },

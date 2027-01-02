@@ -7,6 +7,7 @@ import {
   type ProblemCode,
   type ProblemDetails,
   problemTypeUri,
+  BUDGET_PROBLEM_CODES,
   HANDOVER_PROBLEM_CODES,
   PAYMENT_CLAIM_PROBLEM_CODES,
 } from '@pm/contracts';
@@ -33,6 +34,10 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [HANDOVER_PROBLEM_CODES.closeoutNoContractor]: 'No Main Contractor',
   [HANDOVER_PROBLEM_CODES.closeoutNoReviewer]: 'No Consultant To Review',
   [HANDOVER_PROBLEM_CODES.handoverAttestationExists]: 'Already Attested',
+  [BUDGET_PROBLEM_CODES.budgetCodeTaken]: 'Cost Code Already There',
+  [BUDGET_PROBLEM_CODES.budgetCurrencyMismatch]: 'Another Currency',
+  [BUDGET_PROBLEM_CODES.budgetContractInvalid]: 'Not Your Commitment',
+  [BUDGET_PROBLEM_CODES.budgetFull]: 'Budget Full',
   [PAYMENT_CLAIM_PROBLEM_CODES.paymentClaimStepNotAllowed]: 'Step Not Allowed',
   [PAYMENT_CLAIM_PROBLEM_CODES.paymentClaimDetailMissing]: 'Detail Missing',
   [PAYMENT_CLAIM_PROBLEM_CODES.paymentClaimNoEngineer]: 'No Engineer On The Contract',

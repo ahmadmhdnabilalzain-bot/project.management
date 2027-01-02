@@ -65,6 +65,8 @@ const WITH_SCOPE_CALLERS = [
   // Provisioning of the demo contracts: binds the demo project and each contract's employer, both
   // read from the participant rows, never anything from a request.
   'modules/contracts/demo-seed.ts',
+  // The demo budgets: binds the demo project and each owner's participant row.
+  'modules/budget/demo-seed.ts',
   // Provisioning of the demo roster: binds the demo project and the holder it derived from the
   // participant rows, never anything from a request.
   'modules/roster/demo-seed.ts',
@@ -224,6 +226,8 @@ const WITH_SCOPE_CALLERS = [
   'modules/site/meetings/meeting.describe.ts',
   // Payment claims: each route binds the scope the seat factory built for the caller.
   'modules/payment-claims/payment-claim.controller.ts',
+  // Budget: each route binds the scope the seat factory built for the caller.
+  'modules/budget/budget.controller.ts',
   // A notification reader's claims, in the scope the seat factory built for that reader.
   'modules/payment-claims/payment-claim.describe-record.ts',
   // Who is told of a claim: the scope of the contractor the signed event names; only reads.
@@ -321,6 +325,8 @@ const PARTY_BINDING_FILES = [
   'modules/site/weather/weather.service.ts',
   // The demo contracts: the employer of each contract, derived from its participant rows.
   'modules/contracts/demo-seed.ts',
+  // The demo budgets: each owner's participant row.
+  'modules/budget/demo-seed.ts',
   // The demo roster: the holder of each demo company, derived from its participant rows.
   'modules/roster/demo-seed.ts',
   // Binds the company of a company route, never a value of the request.

@@ -220,3 +220,8 @@ export {
   handoverAttestation,
   handoverSettings,
 } from '../../../modules/handover/persistence/schema.js';
+export {
+  commitmentAllocation,
+  costBudget,
+  costCode,
+} from '../../../modules/budget/persistence/schema.js';

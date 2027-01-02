@@ -112,6 +112,11 @@ const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
     'PaymentClaimAmountService.mayOpen: ipc:view_amount, and the company that raised the claim.',
   'PaymentClaimController.setAmount':
     'PaymentClaimAmountService.write: ipc:edit, and the company that raised the claim.',
+  'BudgetController.read': 'BudgetService.read: budget:view; the caller’s company’s rows only.',
+  'BudgetController.create':
+    'BudgetService.create: budget:edit; the code is the caller’s company’s.',
+  'BudgetController.update': 'BudgetService.update: budget:edit; 404 for another company’s code.',
+  'BudgetController.commit': 'BudgetService.commit: budget:edit; 404 for another company’s code.',
   'ContractController.list':
     'contractRequest: any participant of the project reads headers, which hold no amount.',
   'ContractController.get':
