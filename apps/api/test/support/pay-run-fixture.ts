@@ -75,6 +75,12 @@ export const reasonOf = async (work: Promise<unknown>) => {
   return undefined;
 };
 
+/** Who the database asks to be named at a step: the approver is never the submitter. */
+const WHO: Partial<Record<(typeof PATH)[number], { submittedBy?: string; approvedBy?: string }>> = {
+  in_review: { submittedBy: USER_ID },
+  approved: { approvedBy: '00000000-0000-4000-8000-000000000002' },
+};
+
 export type PayRunFixture = Awaited<ReturnType<typeof startPayRunFixture>>;
 
 export async function startPayRunFixture() {
@@ -109,7 +115,10 @@ export async function startPayRunFixture() {
   /** Walks a calculated run to `status`, step by step as the database demands. */
   async function moveTo(runId: string, status: (typeof PATH)[number]) {
     for (const next of PATH.slice(0, PATH.indexOf(status) + 1)) {
-      await fixture.admin.update(payRuns).set({ status: next }).where(eq(payRuns.id, runId));
+      await fixture.admin
+        .update(payRuns)
+        .set({ status: next, ...WHO[next] })
+        .where(eq(payRuns.id, runId));
     }
   }
 

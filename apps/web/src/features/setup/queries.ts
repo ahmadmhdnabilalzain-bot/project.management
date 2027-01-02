@@ -1,6 +1,7 @@
 import {
   activateParticipantRoute,
   appointCompanyRoute,
+  appointRoleRoute,
   assignProjectRoleRoute,
   createCompanyRoute,
   createProjectRoute,
@@ -15,6 +16,7 @@ import {
   listSeatsRoute,
   removeMemberRoute,
   removeProjectRoleRoute,
+  removeRoleRoute,
   removeSeatRoute,
   reinstateParticipantRoute,
   renewInvitationRoute,
@@ -22,6 +24,7 @@ import {
   suspendParticipantRoute,
   withdrawInvitationRoute,
   type AppointCompany,
+  type AppointedRole,
   type AssignableRoles,
   type Company,
   type CreateCompany,
@@ -190,6 +193,33 @@ export function useTakeAway(scope: ProjectScope, companyId: string) {
         params: { companyId, membershipId: asked.remove },
       });
     },
+    onSettled: refresh,
+  });
+}
+
+/** Gives or takes one company role, against the version of the membership that was shown. */
+export function useCompanyRole(scope: ProjectScope, companyId: string, member: Member) {
+  const client = useApiClient();
+  const keyFor = useOperationKey();
+  const refresh = useRefresh(scope);
+  return useMutation({
+    mutationFn: async ({ role, isHeld }: { role: AppointedRole; isHeld: boolean }) => {
+      const params = { organisationId: companyId, membershipId: member.membershipId };
+      if (isHeld) {
+        await client.call(removeRoleRoute, {
+          params: { ...params, roleKey: role },
+          ifMatch: member.rowVersion,
+        });
+        return;
+      }
+      await client.call(appointRoleRoute, {
+        params,
+        body: { roleKey: role },
+        ifMatch: member.rowVersion,
+        idempotencyKey: keyFor(['company-role', member.membershipId, member.rowVersion, role]),
+      });
+    },
+    // Awaited, so the next press carries the version this change made.
     onSettled: refresh,
   });
 }

@@ -1,4 +1,4 @@
-import type { Company, Member, OpenInvitation } from '@pm/contracts';
+import { appointableRoles, type Company, type Member, type OpenInvitation } from '@pm/contracts';
 import { useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -20,6 +20,7 @@ import { useRefusableTitle } from '../../shell/use-refusable-title';
 import { useSignedInUser } from '../auth/session-context';
 import { useCompanyName } from './company-name';
 import { ConfirmDialog } from './confirm-dialog';
+import { MemberRolesDialog } from './member-roles-dialog';
 import { InvitationDialog, type InvitationAsk, type InviteAs } from './invitation-dialog';
 import { useCompanies, useInvitations, useMembers, useTakeAway } from './queries';
 import { NotFoundPage } from '../../routes/not-found-page';
@@ -95,6 +96,14 @@ function CompanyPeople({ company }: { readonly company: Company }) {
   >();
   const [resetting, setResetting] = useState<Member>();
 
+  const [rolesOf, setRolesOf] = useState<string>();
+  // Jobs are given by the company's own administrator, never to themselves (RULINGS 32).
+  const offered =
+    company.id === user.organisationId && can('role:assign')
+      ? appointableRoles(company.partyTypes)
+      : [];
+  const shown = members.data?.find((member) => member.membershipId === rolesOf);
+
   const as = members.data ? inviteAs(company, user.organisationId, members.data) : undefined;
   const roleNames = (roles: Member['companyRoles']) =>
     roles.length === 0 ? t('roles.none') : roles.map((role) => t(`roles.${role}`)).join(' · ');
@@ -120,11 +129,22 @@ function CompanyPeople({ company }: { readonly company: Company }) {
       header: '',
       align: 'end',
       cell: (member) =>
-        can('user:suspend') &&
         member.userId !== user.userId && (
           <span className="flex flex-wrap justify-end gap-2">
+            {offered.length > 0 && member.status === 'active' && (
+              <Button
+                variant="quiet"
+                size="sm"
+                aria-label={t('memberRoles.open', { name: member.displayName })}
+                onClick={() => {
+                  setRolesOf(member.membershipId);
+                }}
+              >
+                {t('memberRoles.button')}
+              </Button>
+            )}
             {/* Somebody who never signed in has no factor yet. */}
-            {member.signedIn && (
+            {can('user:suspend') && member.signedIn && (
               <Button
                 variant="quiet"
                 size="sm"
@@ -135,15 +155,17 @@ function CompanyPeople({ company }: { readonly company: Company }) {
                 {t('actions.resetSecondFactor')}
               </Button>
             )}
-            <Button
-              variant="quiet"
-              size="sm"
-              onClick={() => {
-                setConfirming({ member });
-              }}
-            >
-              {t('actions.remove')}
-            </Button>
+            {can('user:suspend') && (
+              <Button
+                variant="quiet"
+                size="sm"
+                onClick={() => {
+                  setConfirming({ member });
+                }}
+              >
+                {t('actions.remove')}
+              </Button>
+            )}
           </span>
         ),
     },
@@ -257,6 +279,16 @@ function CompanyPeople({ company }: { readonly company: Company }) {
             />
           )}
         </Card>
+      )}
+      {shown && (
+        <MemberRolesDialog
+          companyId={company.id}
+          member={shown}
+          offered={offered}
+          onClose={() => {
+            setRolesOf(undefined);
+          }}
+        />
       )}
       {asked && (
         <InvitationDialog

@@ -98,6 +98,7 @@ describe('route entries', () => {
       'blockers',
       'company-expiry',
       'company-papers',
+      'company-pay-runs',
       'company-people',
       'company-person',
       'contract',

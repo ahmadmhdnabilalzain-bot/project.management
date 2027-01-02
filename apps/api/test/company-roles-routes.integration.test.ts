@@ -249,6 +249,75 @@ describe.each([
   });
 });
 
+/** The jobs with the company's own books (company-accounts design §8). */
+describe.each([
+  ['finance_manager', 'main_contractor'],
+  ['developer_finance', 'developer'],
+  ['consultant_finance', 'lead_consultant'],
+  ['tax_officer', 'developer'],
+] as const)('the finance role %s', (role, partyType) => {
+  it('is given and taken by the own administrator, and opens the own books', async () => {
+    const admin = await administrator(partyType);
+    const other = await colleague(admin.organisationId);
+    const browser = await signedIn(admin);
+    const theirs = await signedIn(other);
+    expect(await companyPermissions(theirs)).not.toContain('journal:view');
+
+    const added = await add(browser, admin.organisationId, other.membershipId, role);
+
+    expect(added.statusCode, added.body).toBe(201);
+    expect(added.json<CompanyMember>().companyRoles).toEqual([role]);
+    expect(await companyPermissions(theirs)).toContain('journal:view');
+    // A money role is never given by the administrator alone: they hold no books themselves.
+    expect(await companyPermissions(browser)).not.toContain('journal:view');
+
+    const removed = await take(browser, admin.organisationId, other.membershipId, role, 2);
+
+    expect(removed.statusCode, removed.body).toBe(200);
+    expect(await companyPermissions(theirs)).not.toContain('journal:view');
+  });
+
+  it('is never given by the host to a person of a guest', async () => {
+    const admin = await administrator(partyType);
+    const other = await colleague(admin.organisationId);
+    await grant(host.userId, 'tenant_admin');
+    const browser = await signedIn(host);
+
+    const response = await add(browser, admin.organisationId, other.membershipId, role);
+
+    expect(response.statusCode, response.body).toBe(404);
+    expect(await rolesOf(other.membershipId)).toEqual([]);
+    await run(`delete from organisation_member_roles where role_key = 'tenant_admin'`);
+  });
+
+  it('is never given to oneself, and is refused where it opens nothing', async () => {
+    const admin = await administrator(partyType);
+    const own = await membershipOf(admin.userId);
+    const browser = await signedIn(admin);
+
+    expect((await add(browser, admin.organisationId, own, role)).statusCode).toBe(403);
+    const lab = await administrator('testing_lab');
+    const theirs = await colleague(lab.organisationId);
+    const refused = await add(await signedIn(lab), lab.organisationId, theirs.membershipId, role);
+    expect(refused.statusCode, refused.body).toBe(422);
+    expect(await rolesOf(own)).toEqual(['organisation_admin']);
+  });
+
+  it('leaves with the member, and the database holds the membership until it has', async () => {
+    const admin = await administrator(partyType);
+    const other = await colleague(admin.organisationId);
+    await grant(other.userId, role);
+
+    await expect(
+      run(`update memberships set status = 'inactive' where id = $1`, [other.membershipId]),
+    ).rejects.toMatchObject({ constraint: 'memberships_staff_roles_first' });
+    await app.app
+      .get(UserService)
+      .removeUser({ tenantId: TENANT, actorUserId: admin.userId }, other.userId);
+    expect(await rolesOf(other.membershipId)).toEqual([]);
+  });
+});
+
 describe('the company roles of a guest', () => {
   async function officeWithAnOfficer() {
     const admin = await administrator();

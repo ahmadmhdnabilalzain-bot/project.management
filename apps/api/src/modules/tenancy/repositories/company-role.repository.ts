@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { COMPANY_STAFF_ROLE_IDS } from '@pm/policy';
+import { COMPANY_APPOINTED_ROLE_IDS } from '@pm/policy';
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import {
   memberships,
@@ -125,7 +125,7 @@ export class CompanyRoleRepository {
             organisationMemberRoles.membershipId,
             rows.map((row) => row.id),
           ),
-          inArray(organisationMemberRoles.roleKey, [...COMPANY_STAFF_ROLE_IDS]),
+          inArray(organisationMemberRoles.roleKey, [...COMPANY_APPOINTED_ROLE_IDS]),
         ),
       )
       .returning({

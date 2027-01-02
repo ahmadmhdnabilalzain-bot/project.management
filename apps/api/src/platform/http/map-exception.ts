@@ -9,6 +9,7 @@ import {
   type ProblemDetails,
   problemTypeUri,
   HANDOVER_PROBLEM_CODES,
+  PAYROLL_PROBLEM_CODES,
   PAYMENT_CLAIM_PROBLEM_CODES,
   VARIATION_PROBLEM_CODES,
 } from '@pm/contracts';
@@ -28,6 +29,9 @@ export interface MappedProblem {
 }
 
 const TITLES: Readonly<Record<DomainProblemCode, string>> = {
+  [PAYROLL_PROBLEM_CODES.payRunStepNotAllowed]: 'Step Not Allowed',
+  [PAYROLL_PROBLEM_CODES.payRunSecondPerson]: 'Second Person Needed',
+  [PAYROLL_PROBLEM_CODES.payRunHasBlockedLines]: 'Blocked Lines',
   [VARIATION_PROBLEM_CODES.variationContractKindNotSupported]: 'Contract Not Valid For A Variation',
   [VARIATION_PROBLEM_CODES.variationNotEditable]: 'Variation No Longer Editable',
   [VARIATION_PROBLEM_CODES.variationAlreadyDecided]: 'Step No Longer Possible',

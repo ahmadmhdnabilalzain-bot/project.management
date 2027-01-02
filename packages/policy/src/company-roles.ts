@@ -24,8 +24,38 @@ export const COMPANY_STAFF_ROLE_IDS = [
 ] as const satisfies readonly RoleId[];
 export type CompanyStaffRoleId = (typeof COMPANY_STAFF_ROLE_IDS)[number];
 
+/**
+ * The jobs with a company's own books, which belong to no project (company-accounts design §8).
+ * Money roles. A project seat may hold one too; the seat never opens the books.
+ */
+export const COMPANY_FINANCE_ROLE_IDS = [
+  'finance_manager',
+  'developer_finance',
+  'consultant_finance',
+  'tax_officer',
+] as const satisfies readonly RoleId[];
+export type CompanyFinanceRoleId = (typeof COMPANY_FINANCE_ROLE_IDS)[number];
+
+/**
+ * The jobs with a company's own pay records, which belong to no project (payroll design §1). The
+ * finance manager, above, approves them. A project seat may hold one too; the seat never opens them.
+ */
+export const COMPANY_PAYROLL_ROLE_IDS = [
+  'contractor_hr',
+  'wps_submitter',
+] as const satisfies readonly RoleId[];
+export type CompanyPayrollRoleId = (typeof COMPANY_PAYROLL_ROLE_IDS)[number];
+
+/** What a company's administrator appoints and removes; they end with the membership. */
+export const COMPANY_APPOINTED_ROLE_IDS = [
+  ...COMPANY_STAFF_ROLE_IDS,
+  ...COMPANY_FINANCE_ROLE_IDS,
+  ...COMPANY_PAYROLL_ROLE_IDS,
+] as const;
+export type CompanyAppointedRoleId = (typeof COMPANY_APPOINTED_ROLE_IDS)[number];
+
 /** The roles a person can hold in a company, outside any project. A closed list. */
-export const COMPANY_ROLE_IDS = [...COMPANY_ONLY_ROLE_IDS, ...COMPANY_STAFF_ROLE_IDS] as const;
+export const COMPANY_ROLE_IDS = [...COMPANY_ONLY_ROLE_IDS, ...COMPANY_APPOINTED_ROLE_IDS] as const;
 export type CompanyRoleId = (typeof COMPANY_ROLE_IDS)[number];
 
 /** Held in the host company only. */
