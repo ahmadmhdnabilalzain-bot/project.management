@@ -8,4 +8,6 @@ export const tableClasses: AreaTableClasses = {
   induction_sessions: 'WSH',
   induction_results: 'GRT',
   person_induction_state: 'GRT',
+  observations: 'WSH',
+  observation_reporters: 'GRT',
 };

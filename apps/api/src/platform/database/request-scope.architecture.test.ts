@@ -103,6 +103,11 @@ const WITH_SCOPE_CALLERS = [
   // the company that holds the worker, which the signed event names.
   'modules/hse-training/induction-state.consumer.ts',
   'modules/hse-training/induction.service.ts',
+  // Safety observations: the same scope, from the principal. A photo is as private as its
+  // observation, so the resolver reads under the request.
+  'modules/hse-training/observation.attachments.ts',
+  'modules/hse-training/observation.controller.ts',
+  'modules/hse-training/observation.reading.ts',
   'modules/hse-training/talk.service.ts',
   'modules/hse-training/training.resource.ts',
   // A company's own papers: each binds the organisation of the company route the guard allowed.
@@ -419,6 +424,8 @@ const PARTY_BINDING_FILES = [
   // Binds the organisation of the authenticated principal, never one from the request. The
   // controller hands the same scope to the idempotency service.
   'modules/roster/roster.service.ts',
+  // Photos of an observation: the company the attachment layer took from the principal.
+  'modules/hse-training/observation.attachments.ts',
   // Talks and inductions: the one place that builds their scope, from the principal's
   // organisation, or for the consumer from the holder the signed event names.
   'modules/hse-training/training.shared.ts',

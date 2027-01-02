@@ -194,8 +194,14 @@ export const PRODUCT_MODULES = {
   'hse-training': {
     kind: 'switchable',
     requires: [],
-    resources: ['tbt'],
-    recordTypes: ['tbt_attendance', 'induction_result', 'person_induction_state'],
+    resources: ['tbt', 'hse_observation'],
+    recordTypes: [
+      'tbt_attendance',
+      'induction_result',
+      'person_induction_state',
+      'hse_observation',
+      'observation_reporter',
+    ],
   },
   'project-structure': {
     ...core('Locations and work breakdown that records hang on.', ['wbs']),

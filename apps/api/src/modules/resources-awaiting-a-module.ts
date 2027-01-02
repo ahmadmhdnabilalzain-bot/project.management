@@ -48,7 +48,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   green
   grn
   heat_log
-  hse_observation
   hsekpi
   import_job
   incident

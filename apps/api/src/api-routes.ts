@@ -241,6 +241,7 @@ import {
   listPeopleRoute,
   listTradesRoute,
 } from './modules/roster/roster.contract.js';
+import { OBSERVATION_ROUTES } from './modules/hse-training/observation.contract.js';
 import { TRAINING_ROUTES } from './modules/hse-training/training.contract.js';
 import {
   changeTenderRoute,
@@ -418,6 +419,7 @@ export const API_ROUTES: readonly RouteContract[] = [
   addPersonRoute,
   changePersonRoute,
   endPersonRoute,
+  ...OBSERVATION_ROUTES,
   ...TRAINING_ROUTES,
   listTradesRoute,
   headcountRoute,
