@@ -67,6 +67,7 @@ const dependencies: CanonicalCopyDependencies = {
   compositor: { canonicalize: () => compose() },
   storage,
   maxSourceBytes: 1024,
+  outbox: new Outbox(),
 };
 
 /** A scanned upload of the contractor, its bytes stored, and its copy asked for. */
@@ -188,6 +189,14 @@ describe('the canonical copy job', () => {
       expect.objectContaining({ origin: 'uploaded', sha256: sha(SOURCE) }),
     ]);
     expect(storage.read(copyKey)).toEqual(COPY);
+    // The copy's text is asked for with it, for search; never the upload's.
+    const { rows } = await fixture.postgres.adminPool.query(
+      'select attachment_id, source_sha256, status from grt_text_jobs where record_id = $1',
+      [job.recordId],
+    );
+    expect(rows).toEqual([
+      { attachment_id: job.jobId, source_sha256: sha(COPY), status: 'queued' },
+    ]);
     expect(await deliver(job)).toBe('duplicate');
   });
 
