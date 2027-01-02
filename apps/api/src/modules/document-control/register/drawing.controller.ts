@@ -60,6 +60,8 @@ import {
   type IssueRequest,
   issueRevisionRoute,
   projectIdParamSchema,
+  publishRequestSchema,
+  type PublishRequest,
   publishRevisionRoute,
   shareRequestSchema,
   shareRevisionRoute,
@@ -338,7 +340,7 @@ export class DrawingController {
     @Param('revisionId', idPipe) revisionId: string,
     @Headers('if-match') ifMatch: string | undefined,
     @Headers(IDEMPOTENCY_KEY_HEADER) key: string | undefined,
-    @Body(new ZodValidationPipe(emptyRequestSchema)) _body: unknown,
+    @Body(new ZodValidationPipe(publishRequestSchema)) body: PublishRequest,
   ) {
     return this.move(
       'publish',
@@ -346,7 +348,7 @@ export class DrawingController {
       reply,
       [projectId, drawingId, revisionId],
       { ifMatch, key },
-      {},
+      body ?? {},
     );
   }
 

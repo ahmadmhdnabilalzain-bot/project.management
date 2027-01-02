@@ -1,3 +1,4 @@
+import { ISSUED_FOR_TENDER } from '@pm/contracts';
 import type { DrawingDetail, DrawingRevision } from '@pm/contracts';
 import { Fragment } from 'react';
 import { Link, useParams, useSearch } from '@tanstack/react-router';
@@ -152,6 +153,11 @@ function Drawing({
           revision={revision}
           canOpenCurrent={canOpenCurrent}
         />
+      )}
+      {revision?.statusCode === ISSUED_FOR_TENDER && (
+        <div role="alert" className={`mb-4 ${WARNING}`}>
+          <p>{t('drawing.tenderWarning')}</p>
+        </div>
       )}
       <DrawingActions
         key={revision?.id ?? 'none'}

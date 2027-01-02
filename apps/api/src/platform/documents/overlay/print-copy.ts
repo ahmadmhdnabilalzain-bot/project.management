@@ -135,11 +135,14 @@ function drawBlock(page: PDFPage, mark: PrintMark, fonts: Fonts, place: Box): vo
   drawQr(page, mark.qrText, x, y + (height - QR_SIDE) / 2);
   const left = x + QR_SIDE + GUTTER;
   for (const row of [0, 1] as const) {
-    const { runs, size } = setLine(mark.lines[row], row, fonts);
+    const line = setLine(mark.lines[row], row, fonts);
+    // A narrow sheet gets smaller letters, never a line that runs off its edge.
+    const fit = Math.min(1, (x + width - left) / line.width);
     let across = left;
-    for (const run of runs) {
-      page.drawText(run.text, { x: across, y: y + 38 - row * 14, size, font: run.font });
-      across += run.width;
+    for (const run of line.runs) {
+      const at = { x: across, y: y + 38 - row * 14 };
+      page.drawText(run.text, { ...at, size: line.size * fit, font: run.font });
+      across += run.width * fit;
     }
   }
   if (width >= QR_SIDE + GUTTER + CHECK_LENGTH + 45) {
@@ -147,20 +150,30 @@ function drawBlock(page: PDFPage, mark: PrintMark, fonts: Fonts, place: Box): vo
   }
 }
 
-function drawWatermark(page: PDFPage, text: string, shown: Size, font: PDFFont): void {
+function drawWatermark(page: PDFPage, text: string, shown: Size, fonts: Fonts): void {
+  const runs = visualRuns(text).map(({ text: part, arabic }) => {
+    const font = (arabic ? fonts.arabic : fonts.latin)[0];
+    return { text: part, font, unit: font.widthOfTextAtSize(part, 1) };
+  });
   const angle = Math.atan2(shown.height, shown.width);
   const length = Math.hypot(shown.width, shown.height) * 0.7;
-  const size = length / font.widthOfTextAtSize(text, 1);
+  const size = length / runs.reduce((sum, run) => sum + run.unit, 0);
   const half = { along: length / 2, up: size * 0.35 };
-  page.drawText(text, {
-    x: shown.width / 2 - half.along * Math.cos(angle) + half.up * Math.sin(angle),
-    y: shown.height / 2 - half.along * Math.sin(angle) - half.up * Math.cos(angle),
-    size,
-    font,
-    color: rgb(0.8, 0, 0),
-    opacity: 0.22,
-    rotate: degrees((angle * 180) / Math.PI),
-  });
+  let x = shown.width / 2 - half.along * Math.cos(angle) + half.up * Math.sin(angle);
+  let y = shown.height / 2 - half.along * Math.sin(angle) - half.up * Math.cos(angle);
+  for (const run of runs) {
+    page.drawText(run.text, {
+      x,
+      y,
+      size,
+      font: run.font,
+      color: rgb(0.8, 0, 0),
+      opacity: 0.22,
+      rotate: degrees((angle * 180) / Math.PI),
+    });
+    x += run.unit * size * Math.cos(angle);
+    y += run.unit * size * Math.sin(angle);
+  }
 }
 
 /** Makes the sheet longer at its bottom as the reader sees it. The drawing stays where it was. */
@@ -241,7 +254,7 @@ export async function printCopy({ canonical, mark, fonts }: PrintJob): Promise<P
       at.width = Math.min(at.width, shown.width - at.x);
       drawBlock(page, mark, embedded, at);
       if (mark.watermark !== undefined) {
-        drawWatermark(page, mark.watermark, shown, embedded.latin[0]);
+        drawWatermark(page, mark.watermark, shown, embedded);
       }
     });
   }

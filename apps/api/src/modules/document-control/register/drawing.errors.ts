@@ -33,6 +33,20 @@ export const revisionInUse = (): DomainError =>
     'This drawing already has a revision in progress. Publish or withdraw it first.',
   );
 
+export const notForTender = (): DomainError =>
+  new DomainError(
+    PROBLEM_CODES.drawingNotForTender,
+    422,
+    'Only a design drawing is issued for tender.',
+  );
+
+export const issuedForConstruction = (): DomainError =>
+  new DomainError(
+    PROBLEM_CODES.drawingIssuedForConstruction,
+    422,
+    'A tender revision cannot replace the revision issued for construction.',
+  );
+
 export const revisionStateInvalid = (): DomainError =>
   new DomainError(
     PROBLEM_CODES.revisionStateInvalid,

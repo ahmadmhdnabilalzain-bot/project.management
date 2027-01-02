@@ -8,6 +8,7 @@ const facts: PrintFacts = {
   archiveReason: null,
   supersededByCode: null,
   voided: false,
+  forTender: false,
   printedAt: new Date('2026-12-23T22:30:00Z'),
   personName: 'Sara Khan',
   companyName: 'Acme Contracting',
@@ -36,6 +37,27 @@ describe('what a print copy says', () => {
 
     expect(mark.lines[0].endsWith(`· ${said}`)).toBe(true);
     expect(mark.watermark).toBe(across);
+  });
+
+  it('says in both languages that a tender revision is not for construction', () => {
+    const mark = printMark({ ...facts, forTender: true });
+
+    expect(mark.lines[0]).toContain(
+      '· ISSUED FOR TENDER - NOT FOR CONSTRUCTION / صادر للمناقصة - ليس للتنفيذ ·',
+    );
+    expect(mark.watermark).toBe('NOT FOR CONSTRUCTION · ليس للتنفيذ');
+  });
+
+  it('keeps the stronger word across a tender revision that is no longer current', () => {
+    const mark = printMark({
+      ...facts,
+      forTender: true,
+      container: 'archived',
+      archiveReason: 'superseded',
+    });
+
+    expect(mark.lines[0]).toContain('ISSUED FOR TENDER - NOT FOR CONSTRUCTION');
+    expect(mark.watermark).toBe('SUPERSEDED');
   });
 
   it('marks a void drawing whatever its revision says', () => {

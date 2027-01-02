@@ -199,6 +199,8 @@
     "BID_SECURITY_MISSING": "This tender asks for a bid security. Add its details.",
     "TENDER_PACKAGE_EMPTY": "The tender is not complete enough to issue.",
     "ITEM_NOT_ISSUED_FOR_TENDER": "A drawing is not published as issued for tender.",
+    "DRAWING_NOT_FOR_TENDER": "Only a design drawing can be issued for tender.",
+    "DRAWING_ISSUED_FOR_CONSTRUCTION": "The current revision is issued for construction. A tender revision cannot replace it.",
     "CONTRACT_ROLE_INVALID": "This role cannot be given on a contract this way.",
     "CONTRACT_ROLE_FIXED": "The employer and the contractor are set when the contract is created and cannot change.",
     "CONTRACT_ROLE_CONFLICT": "One company cannot be both the employer and the contractor of a contract.",

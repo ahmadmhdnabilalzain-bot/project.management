@@ -1,9 +1,7 @@
+import { ISSUED_FOR_TENDER } from '@pm/contracts';
 import { inArray } from 'drizzle-orm';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { drawingRevisions } from './drawings.schema.js';
-
-/** The suitability code of a revision issued for tender (tender design 4.4). */
-const ISSUED_FOR_TENDER = 'IFT';
 
 export interface TenderDocument {
   readonly id: string;

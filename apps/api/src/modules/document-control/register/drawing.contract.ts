@@ -6,6 +6,7 @@ export {
   createRevisionRequestSchema,
   shareRequestSchema,
   issueRequestSchema,
+  publishRequestSchema,
   withdrawRequestSchema,
   emptyRequestSchema,
   createDrawingRoute,
@@ -18,6 +19,7 @@ export {
   type CreateDrawingRequest,
   type CreateRevisionRequest,
   type IssueRequest,
+  type PublishRequest,
 } from '@pm/contracts';
 
 export const projectIdParamSchema = z.uuid();

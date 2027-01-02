@@ -10,7 +10,12 @@ import type {
   DrawingRevision,
   DrawingType,
 } from '@pm/contracts';
-import { DRAWING_TYPES } from '@pm/contracts';
+import {
+  DRAWING_TYPES,
+  ISSUED_FOR_TENDER,
+  isForConstruction,
+  mayBeIssuedForTender,
+} from '@pm/contracts';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import {
   confirmDrawingConversion,
@@ -46,6 +51,8 @@ import {
   notTheOriginator,
   designByConsultantOnly,
   locationUnknown,
+  issuedForConstruction,
+  notForTender,
   notFound,
   recipientNotActive,
   referenceInvalid,
@@ -79,6 +86,7 @@ export interface ListQuery extends Omit<DrawingFilter, 'after'> {
 export interface MoveBody {
   readonly recipientOrgIds?: readonly string[] | undefined;
   readonly reason?: string | undefined;
+  readonly issueForTender?: boolean | undefined;
 }
 
 const TYPE_CODES: Record<DrawingType, string> = {
@@ -90,6 +98,18 @@ const TYPE_CODES: Record<DrawingType, string> = {
   as_built: 'AB',
 };
 const TOKEN_CODE = /^[A-Z0-9]{1,16}$/;
+
+function requireMayMarkForTender(type: DrawingType, revisions: readonly RevisionRow[]): void {
+  if (!mayBeIssuedForTender(type)) throw notForTender();
+  const current = revisions.find((row) => row.container === 'published');
+  if (current !== undefined && isForConstruction(current)) throw issuedForConstruction();
+}
+
+/** Publishing alone sets the tender code; one a revision brought along is cleared. */
+function tenderCode(marked: boolean, stored: string | null): { statusCode?: string | null } {
+  if (marked) return { statusCode: ISSUED_FOR_TENDER };
+  return stored === ISSUED_FOR_TENDER ? { statusCode: null } : {};
+}
 
 /**
  * The drawing register (design 02 §2.3, §3.2). The register row is visible to the whole project; a
@@ -449,6 +469,8 @@ export class DrawingService {
         (orgId) => orgId !== caller.orgId,
       );
       const now = new Date();
+      const code =
+        action === 'publish' ? tenderCode(body.issueForTender === true, revision.statusCode) : {};
       switch (action) {
         case 'share': {
           await this.share(tx, caller, revisionId, others, body.recipientOrgIds);
@@ -474,7 +496,13 @@ export class DrawingService {
           await repository.updateRevision(tx, revisionId, { container }, caller.userId);
           break;
         case 'publish':
-          await this.publish(tx, caller, drawing.drawingType, revision, revisions, others, now);
+          if (body.issueForTender === true) {
+            requireMayMarkForTender(drawing.drawingType, revisions);
+          }
+          await this.publish(tx, caller, drawing.drawingType, revision, revisions, others, {
+            publishedAt: now,
+            ...code,
+          });
           break;
         case 'withdraw':
           await repository.updateRevision(
@@ -498,6 +526,8 @@ export class DrawingService {
           from: revision.container,
           to: container,
           ...(body.reason ? { reason: body.reason } : {}),
+          ...(code.statusCode === null ? { clearedStatusCode: ISSUED_FOR_TENDER } : {}),
+          ...(code.statusCode ? { statusCode: code.statusCode } : {}),
         },
       );
       return this.revisionView(tx, caller, drawingId, revisionId);
@@ -576,8 +606,9 @@ export class DrawingService {
     revision: RevisionRow,
     revisions: readonly RevisionRow[],
     others: readonly string[],
-    now: Date,
+    issued: { readonly publishedAt: Date; readonly statusCode?: string | null },
   ): Promise<void> {
+    const now = issued.publishedAt;
     await this.requireStillClean(tx, revision);
     await this.requireMayPublish(tx, caller, drawingType, revision);
     const previous = revisions.find((row) => row.container === 'published');
@@ -597,7 +628,7 @@ export class DrawingService {
     await repository.updateRevision(
       tx,
       revision.id,
-      { container: 'published', publishedAt: now },
+      { container: 'published', ...issued },
       caller.userId,
     );
     await repository.setCurrentRevision(tx, revision.drawingId, revision.id, caller.userId);

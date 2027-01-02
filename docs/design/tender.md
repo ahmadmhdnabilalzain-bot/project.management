@@ -343,6 +343,8 @@ Constraints: `UNIQUE (tenant_id, project_id, ref) WHERE ref IS NOT NULL`, `UNIQU
 
 **`tender_meetings`** (TND): `kind` (`pre_bid`, `site_visit`), `scheduled_at`, `location_text` or `link`, `is_mandatory`, `minutes_item_id` NULL. **`tender_meeting_attendance`** (TND): `meeting_id`, `bidder_org_id`, `attended`, `recorded_by`. When minutes exist they are published as an addendum-type issue item so every bidder gets them (Federal Art. 20(4)).
 
+A design drawing is marked issued for tender (`status_code = 'IFT'`) when it is published, by who may publish it (`POST .../publish` with `issueForTender`). A published revision never changes, so the mark is not added later. An IFC, shop or as-built drawing is refused (`DRAWING_NOT_FOR_TENDER`), and so is a tender revision over a current one of the `C` series issued for construction (`DRAWING_ISSUED_FOR_CONSTRUCTION`, the leader's ruling). The drawing page and every printed copy say, in the reader's language and in both on paper, that it is not for construction.
+
 A pass or fail criterion has `weight_pct` 0 (database check). At issue the weights of the scored criteria add up to 100; a tender with pass or fail criteria alone has no weights.
 
 Inviting or removing a company moves the tender's version, so an issue with the version read before is refused.

@@ -171,6 +171,98 @@ describe('what the originator does with a drawing', () => {
   });
 });
 
+describe('issuing a design drawing for tender', () => {
+  const inReview = revision({
+    container: 'shared',
+    actions: ['publish'],
+    publishedAt: null,
+    rowVersion: 2,
+  });
+  const design = own({
+    drawingType: 'detailed_design',
+    revisions: [inReview],
+    currentRevision: null,
+  });
+  const MARK = /Issue for tender/;
+
+  const openPublish = async (server: ReturnType<typeof fakeServer>) => {
+    await open(server);
+    await userEvent.click(await button(/^Publish /));
+    return screen.findByRole('dialog');
+  };
+
+  const published = async (server: ReturnType<typeof fakeServer>, dialog: HTMLElement) => {
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Publish' }));
+    await waitFor(() => {
+      expect(server.of(publishRevisionRoute)).toHaveLength(1);
+    });
+    return server.of(publishRevisionRoute)[0]?.body;
+  };
+
+  it('is a box in the publish dialog, not ticked until the person ticks it', async () => {
+    const server = fakeServer(design);
+    const dialog = await openPublish(server);
+
+    expect(within(dialog).getByRole('checkbox', { name: MARK })).not.toBeChecked();
+
+    expect(await published(server, dialog)).toEqual({});
+  });
+
+  it('is sent with the publish once ticked', async () => {
+    const server = fakeServer(design);
+    const dialog = await openPublish(server);
+
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: MARK }));
+
+    expect(await seriousViolations()).toEqual([]);
+    expect(await published(server, dialog)).toEqual({ issueForTender: true });
+  });
+
+  it('is not offered on a shop drawing', async () => {
+    const dialog = await openPublish(
+      fakeServer(own({ revisions: [inReview], currentRevision: null })),
+    );
+
+    expect(within(dialog).queryByRole('checkbox')).not.toBeInTheDocument();
+  });
+
+  it('is not offered on a drawing issued for construction', async () => {
+    const dialog = await openPublish(fakeServer({ ...design, drawingType: 'ifc' }));
+
+    expect(within(dialog).queryByRole('checkbox')).not.toBeInTheDocument();
+  });
+
+  it('says why it cannot replace the revision issued for construction', async () => {
+    const current = {
+      id: '0190c7a1-0000-7000-8000-0000000000aa',
+      code: 'C01',
+      statusCode: null,
+      publishedAt: null,
+    };
+    const dialog = await openPublish(fakeServer({ ...design, currentRevision: current }));
+
+    expect(within(dialog).queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(
+      within(dialog).getByText('Not for tender: C01 is issued for construction.'),
+    ).toBeVisible();
+  });
+
+  it('is warned of at the top of the page', async () => {
+    await open(fakeServer(own({ revisions: [revision({ statusCode: 'IFT' })] })));
+
+    const warning = await screen.findByRole('alert', {}, { timeout: 5000 });
+    expect(warning).toHaveTextContent('Issued for tender - not for construction.');
+  });
+
+  it('is said beside the revision that carries the mark', async () => {
+    const marked = revision({ statusCode: 'IFT' });
+
+    await open(fakeServer(own({ revisions: [marked] })));
+
+    expect(await screen.findByText('Issued for tender', {}, { timeout: 5000 })).toBeVisible();
+  });
+});
+
 describe('a file the virus check refused', () => {
   const shown = own({ revisions: [wip], currentRevision: null });
 

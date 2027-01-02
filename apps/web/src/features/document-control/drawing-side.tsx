@@ -1,4 +1,4 @@
-import type { DrawingDetail } from '@pm/contracts';
+import { type DrawingDetail, ISSUED_FOR_TENDER } from '@pm/contracts';
 import { Link } from '@tanstack/react-router';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -62,6 +62,9 @@ export function Revisions({
                 <span>
                   <bdi>{revision.reasonForIssue || revision.statusCode}</bdi>
                 </span>
+                {revision.statusCode === ISSUED_FOR_TENDER && (
+                  <span className="text-sm font-medium">{t('drawing.forTender')}</span>
+                )}
                 {(revision.sheetNumber ?? revision.sheetRevision) !== null && (
                   <span className="text-sm text-text-muted">
                     {t('register.onSheet')}{' '}

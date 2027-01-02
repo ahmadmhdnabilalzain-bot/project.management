@@ -1,4 +1,9 @@
-import { DRAWING_CONTAINERS, type DrawingContainer, type DrawingType } from '@pm/contracts';
+import {
+  answersADesign,
+  DRAWING_CONTAINERS,
+  type DrawingContainer,
+  type DrawingType,
+} from '@pm/contracts';
 /** Pure rules of the drawing register: revision codes and the container moves (design 02 §2.3, §3.2). */
 
 export const CONTAINERS = DRAWING_CONTAINERS;
@@ -36,8 +41,7 @@ export function mayMove(action: RevisionAction, current: Container): Container |
  * A shop or as-built drawing is the contractor's answer to a design and is published only once it was
  * approved. Every other type is design, which only a consultant issues (design 02 §3.2).
  */
-export const needsApproval = (type: DrawingType): boolean =>
-  type === 'shop_drawing' || type === 'as_built';
+export const needsApproval: (type: DrawingType) => boolean = answersADesign;
 
 /** A file that was turned away or removed is not a candidate for anything. */
 const DISCARDED = new Set(['infected', 'rejected', 'deleted']);
