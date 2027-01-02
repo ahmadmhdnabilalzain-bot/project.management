@@ -1,0 +1,139 @@
+# Cut a release of the master (L59-RELEASE, design §1). Run it by hand on `main` for x.y.0, or on
+# `release/x.y` for a patch. It first checks that the release may be cut, builds the four images
+# of that commit and lists the parts of each. Only with `publish` ticked does a second job, the
+# only one that may write, create the tag and its record. Nothing is pushed to a registry and
+# nothing is deployed: each client's copy builds its own images.
+name: release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version, as vMAJOR.MINOR.PATCH"
+        required: true
+        type: string
+      code-rollback-safe:
+        description: "May a copy go back to the older code alone? (expand, then contract)"
+        required: true
+        type: choice
+        options: ["no", "yes"]
+      new-settings:
+        description: "Settings this release adds, by comma"
+        required: false
+        type: string
+        default: ""
+      publish:
+        description: "Create the tag. Left off: a dry run."
+        required: true
+        type: boolean
+        default: false
+
+permissions: {}
+
+# The repository's rule for runs outside pull requests: none cancels or waits for another. Two
+# releases of one version cannot both happen: the second push of a tag is refused.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: false
+
+env:
+  # Trivy writes the parts lists. The same pin as in ci.yml; a test keeps them equal.
+  TRIVY_VERSION: 0.77.0
+  TRIVY_SHA256: c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
+
+jobs:
+  build:
+    name: release-images
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      checks: read
+    env:
+      VERSION: ${{ inputs.version }}
+      ROLLBACK_SAFE: ${{ inputs.code-rollback-safe }}
+      NEW_SETTINGS: ${{ inputs.new-settings }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # every release tag: a version already released is not built again
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      # The image-scan exceptions are YAML.
+      - name: Install Python dev dependencies (hash-pinned)
+        run: python3 -m pip install --require-hashes -r requirements-dev.txt
+      # The tool clones the master, which may be private: git asks `gh` for the job's token.
+      - name: Let git use the job's token
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh auth setup-git
+      # Before the slow part: a release that may not be cut stops here.
+      - name: Check that the release may be cut (dry run)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          python3 scripts/release/run.py release --dry-run --version "${VERSION}"
+          --code-rollback-safe "${ROLLBACK_SAFE}" --commit "${GITHUB_SHA}"
+          --new-setting "${NEW_SETTINGS}"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Fetch Trivy
+        id: fetch-trivy
+        uses: ./.github/actions/fetch-tool
+        with:
+          name: trivy
+          version: ${{ env.TRIVY_VERSION }}
+          url: ${{ format('https://github.com/aquasecurity/trivy/releases/download/v{0}/trivy_{0}_Linux-64bit.tar.gz', env.TRIVY_VERSION) }}
+          sha256: ${{ env.TRIVY_SHA256 }}
+      - name: Install Trivy
+        env:
+          ARCHIVE: ${{ steps.fetch-trivy.outputs.path }}
+        run: |
+          set -euo pipefail
+          mkdir "${RUNNER_TEMP}/trivy"
+          tar -xzf "${ARCHIVE}" -C "${RUNNER_TEMP}/trivy" trivy
+      - name: Build the images, list their parts and scan them
+        run: >-
+          TRIVY_BIN="${RUNNER_TEMP}/trivy/trivy" python3 scripts/release/run.py images
+          --version "${VERSION}" --candidate --out "${RUNNER_TEMP}/images"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: images-and-parts
+          path: ${{ runner.temp }}/images
+          retention-days: 90
+          if-no-files-found: error
+
+  publish:
+    name: release-publish
+    needs: build
+    if: ${{ inputs.publish }}
+    # Who may approve a release is set on this environment by an administrator (the runbook).
+    environment: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      checks: read
+    env:
+      VERSION: ${{ inputs.version }}
+      ROLLBACK_SAFE: ${{ inputs.code-rollback-safe }}
+      NEW_SETTINGS: ${{ inputs.new-settings }}
+      GH_TOKEN: ${{ github.token }}
+      GIT_COMMITTER_NAME: github-actions[bot]
+      GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      # The tool clones the master afresh and pushes the tag: git asks `gh` for the job's token.
+      - name: Let git use the job's token
+        run: gh auth setup-git
+      - name: Cut the release
+        run: >-
+          python3 scripts/release/run.py release --version "${VERSION}"
+          --code-rollback-safe "${ROLLBACK_SAFE}" --commit "${GITHUB_SHA}"
+          --new-setting "${NEW_SETTINGS}"

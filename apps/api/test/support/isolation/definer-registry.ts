@@ -76,6 +76,14 @@ export const DEFINER_REGISTRY: readonly DefinerEntry[] = [
       "ADR-0011 D7: creates the identity of a verified sign-in only for a live invitation of the transaction's tenant and that address; returns an identity id or why not.",
   },
   {
+    signature: 'public.second_factor_reset_subject(uuid, text)',
+    owner: 'pm_identity',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_app', 'pm_migrator'],
+    reason:
+      "P-MFA: the worker asks the provider's subject of one user of the transaction's tenant, to reset their lost second factor. Answers nothing to a request, which has a person.",
+  },
+  {
     signature:
       'public.workflow_work_item_open(text, uuid, uuid, text, text, uuid, uuid, uuid, uuid, timestamp with time zone)',
     owner: 'pm_workflow_definer',

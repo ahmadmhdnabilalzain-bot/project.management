@@ -3,6 +3,7 @@ import {
   getDrawingOptionsRoute,
   getDrawingRoute,
   listAttachmentsRoute,
+  listDrawingNotesRoute,
   getDrawingConversionRoute,
   getDrawingRevisionFileRoute,
   publishRevisionRoute,
@@ -69,6 +70,15 @@ function fakeServer(
     switch (route.operationId) {
       case getDrawingRoute.operationId:
         return ok(shown);
+      // The page asks for notes too; this story has none.
+      case listDrawingNotesRoute.operationId:
+        return ok({
+          revisionId: shown.revisions[0]?.id,
+          canvasFileId: null,
+          editable: false,
+          myDraftLayerId: null,
+          data: [],
+        });
       case listAttachmentsRoute.operationId:
         return ok({ items: files.slice(0, Number(options.query?.['limit'])), nextCursor: null });
       case getDrawingConversionRoute.operationId:
