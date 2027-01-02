@@ -61,4 +61,36 @@ SELECT '10000000-0000-4000-8000-000000000001', subject::uuid, role_key,
        '{"disciplines": "all", "locations": "all"}'
   FROM story_person;
 
+-- A small work breakdown and location breakdown: a shop drawing names a work package, a method
+-- statement an activity, and a record may name a place.
+INSERT INTO wbs_nodes
+  (id, tenant_id, project_id, parent_id, node_type, code, name_en, name_ar, path, depth,
+   created_by, updated_by)
+SELECT node.id::uuid, '10000000-0000-4000-8000-000000000001',
+       '20000000-0000-4000-8000-000000000001', node.parent::uuid, node.node_type, node.code,
+       node.name_en, node.name_ar, node.path, node.depth,
+       '70000000-0000-4000-8000-000000000001', '70000000-0000-4000-8000-000000000001'
+  FROM (VALUES
+    ('80000000-0000-4000-8000-000000000001', NULL, 'project', 'MT1',
+     'Marina Tower', 'برج المارينا', '/MT1', 0),
+    ('80000000-0000-4000-8000-000000000002', '80000000-0000-4000-8000-000000000001', 'package',
+     'AR', 'Architectural works', 'الأعمال المعمارية', '/MT1/AR', 1),
+    ('80000000-0000-4000-8000-000000000003', '80000000-0000-4000-8000-000000000002', 'activity',
+     'TILE', 'Floor tiling', 'تبليط الأرضيات', '/MT1/AR/TILE', 2)
+  ) AS node (id, parent, node_type, code, name_en, name_ar, path, depth);
+
+INSERT INTO location_nodes
+  (id, tenant_id, project_id, parent_id, node_type, code, name_en, name_ar, path, depth,
+   created_by, updated_by)
+SELECT node.id::uuid, '10000000-0000-4000-8000-000000000001',
+       '20000000-0000-4000-8000-000000000001', node.parent::uuid, node.node_type, node.code,
+       node.name_en, node.name_ar, node.path, node.depth,
+       '70000000-0000-4000-8000-000000000001', '70000000-0000-4000-8000-000000000001'
+  FROM (VALUES
+    ('90000000-0000-4000-8000-000000000001', NULL, 'plot', 'P1',
+     'Plot 1', 'القطعة ١', '/P1', 0),
+    ('90000000-0000-4000-8000-000000000002', '90000000-0000-4000-8000-000000000001', 'building',
+     'T1', 'Tower 1', 'البرج ١', '/P1/T1', 1)
+  ) AS node (id, parent, node_type, code, name_en, name_ar, path, depth);
+
 COMMIT;

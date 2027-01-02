@@ -143,9 +143,13 @@ export const answers = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-export async function draft(values: object = {}): Promise<FormSubmissionDetail> {
-  const response = await send(filler, 'POST', '/form-submissions', {
-    versionId: await versionId(filler),
+export async function draft(
+  values: object = {},
+  person = filler,
+  key = FORM,
+): Promise<FormSubmissionDetail> {
+  const response = await send(person, 'POST', '/form-submissions', {
+    versionId: await versionId(person, key),
     values,
   });
   expect(response.statusCode, response.body).toBe(201);
@@ -166,19 +170,19 @@ export const signature = (challengeId: string) => ({
   },
 });
 
-export async function challenge(id: string, version: number) {
-  return send(filler, 'POST', `/form-submissions/${id}/signature-challenges`, {}, version);
+export async function challenge(id: string, version: number, person = filler) {
+  return send(person, 'POST', `/form-submissions/${id}/signature-challenges`, {}, version);
 }
 
 /** Signs in again, is shown what is signed, and submits it. */
-export async function submit(id: string): Promise<FormSubmissionDetail> {
-  await stepUp(filler);
-  const { rowVersion } = await read(filler, id);
-  const shown = await challenge(id, rowVersion);
+export async function submit(id: string, person = filler): Promise<FormSubmissionDetail> {
+  await stepUp(person);
+  const { rowVersion } = await read(person, id);
+  const shown = await challenge(id, rowVersion, person);
   expect(shown.statusCode, shown.body).toBe(201);
   const { challengeId } = formSignatureChallengeResponseSchema.parse(shown.json());
   const response = await send(
-    filler,
+    person,
     'POST',
     `/form-submissions/${id}/submit`,
     { signature: signature(challengeId) },
