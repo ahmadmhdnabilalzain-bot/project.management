@@ -94,6 +94,7 @@ async function serve(page: Page) {
           },
         });
       }
+      if (path.endsWith('/measured')) return route.fulfill({ json: { items: [] } });
       if (path.endsWith('/comments')) return route.fulfill({ json: { comments: [] } });
       return route.fulfill({
         json: {
