@@ -5,3 +5,4 @@ export {
   type RecordTypeRegistration,
   seriesOf,
 } from './document-control.numbering.js';
+export { findTenderDocuments, type TenderDocument } from './register/tender-documents.js';

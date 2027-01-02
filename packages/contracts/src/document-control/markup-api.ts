@@ -4,6 +4,7 @@ import { moneyFreeText } from '../money-guard/zod.js';
 import { reviewDraftsSchema } from '../workflow/decision.js';
 import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
 import { defineRoute } from '../route-contract.js';
+import { DEVIATION_SEVERITIES } from '../variations/values.js';
 import { visibleTextSchema } from '../visible-text.js';
 import { MARKUP_LIMITS, MARKUP_UNIT, markupDocumentSchema } from './markup.js';
 
@@ -82,9 +83,6 @@ export type MarkupLayersResponse = z.infer<typeof markupLayersSchema>;
 export const putMarkupLayerRequestSchema = markupDocumentSchema;
 
 const commentBody = visibleTextSchema(REVIEW_COMMENT_LIMITS.bodyLength);
-
-export const DEVIATION_SEVERITIES = ['minor', 'major', 'critical'] as const;
-export type DeviationSeverity = (typeof DEVIATION_SEVERITIES)[number];
 
 /** A reviewer's flag that the submission departs from the specification (design 02 §2.13.2). */
 export const deviationFlagSchema = z.strictObject({
