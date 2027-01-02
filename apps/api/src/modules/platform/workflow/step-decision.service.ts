@@ -206,8 +206,14 @@ export class StepDecisionService {
     // The engine refuses an outcome the step does not allow; the step's own permission guards that answer.
     const permission = (stepOutcomePermissions(definition).get(request.outcome) ??
       definition.permission) as Permission;
+    const { stepAssignsCompany, ...attributes } = await module.policyResource(tx, record);
+    const { organisationId } = request.actor;
+    const isStepCompany = step.candidates.some(
+      (candidate) => candidate.organisationId === organisationId,
+    );
     const resource: ResourceContext = {
-      ...(await module.policyResource(tx, record)),
+      ...attributes,
+      ...(stepAssignsCompany === true && isStepCompany ? { assignedOrgId: organisationId } : {}),
       tenantId: state.tenantId,
       projectId: state.projectId,
       id: step.id,

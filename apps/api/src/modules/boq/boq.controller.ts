@@ -16,6 +16,7 @@ import {
   createBoqBillSchema,
   type CreateBoqBill,
   createBoqItemRoute,
+  createBoqRevisionRoute,
   deleteBoqItemRoute,
   getBoqBillRoute,
   importBoqFileSchema,
@@ -27,6 +28,7 @@ import {
   listBoqItemsRoute,
   listBoqPricesRoute,
   putBoqItemPriceRoute,
+  submitBoqBillRoute,
   updateBoqItemRoute,
 } from '@pm/contracts';
 import type { FastifyReply, FastifyRequest } from 'fastify';
@@ -49,6 +51,8 @@ import type { BoqCaller } from './boq.access.js';
 import { boqNotFound } from './boq.errors.js';
 import { readQuantities, readRates } from './boq.import.js';
 import { BoqService } from './boq.service.js';
+import { BoqRevisionService } from './review/boq-revision.service.js';
+import { BoqSubmitService } from './review/boq-submit.service.js';
 
 const idPipe = new ZodValidationPipe(z.uuid());
 
@@ -66,6 +70,8 @@ export class BoqController {
     @Inject(BoqPriceService) private readonly prices: BoqPriceService,
     @Inject(BoqCommands) private readonly commands: BoqCommands,
     @Inject(Database) private readonly database: Database,
+    @Inject(BoqSubmitService) private readonly submissions: BoqSubmitService,
+    @Inject(BoqRevisionService) private readonly revisions: BoqRevisionService,
   ) {}
 
   @Route(listBoqBillsRoute)
@@ -97,6 +103,36 @@ export class BoqController {
     @Param('billId', idPipe) billId: string,
   ): Promise<BoqBillDetail> {
     return this.run(request, projectId, (tx, caller) => this.bills.get(tx, caller, billId));
+  }
+
+  @Route(submitBoqBillRoute)
+  @AuthorisedInService()
+  async submit(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('billId', idPipe) billId: string,
+  ): Promise<unknown> {
+    const command = commandOf(request, projectId);
+    const sent = await this.commands.onBill(command, billId, 'submit', (tx) =>
+      this.submissions.submit(tx, command.caller, billId),
+    );
+    return send(reply, sent);
+  }
+
+  @Route(createBoqRevisionRoute)
+  @AuthorisedInService()
+  async revise(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('billId', idPipe) billId: string,
+  ): Promise<unknown> {
+    const command = commandOf(request, projectId);
+    const opened = await this.commands.onBill(command, billId, 'revise', (tx) =>
+      this.revisions.open(tx, command.caller, billId),
+    );
+    return send(reply, opened);
   }
 
   @Route(listBoqItemsRoute)

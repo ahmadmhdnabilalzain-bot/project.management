@@ -7,6 +7,8 @@ import {
   type BoqItemInput,
   createBoqBillRoute,
   createBoqItemRoute,
+  createBoqRevisionRoute,
+  submitBoqBillRoute,
   type CreateBoqBill,
 } from '@pm/contracts';
 import { formatRowVersionEtag } from '../../platform/concurrency/index.js';
@@ -44,6 +46,11 @@ export interface BoqCommandResult {
 
 const HTTP_CREATED = 201;
 
+const BILL_STEPS = {
+  submit: { template: submitBoqBillRoute.path, permission: 'boq:submit' },
+  revise: { template: createBoqRevisionRoute.path, permission: 'boq:edit' },
+} as const;
+
 export class BoqCommands {
   constructor(
     private readonly bills: BoqService,
@@ -79,6 +86,27 @@ export class BoqCommands {
       const item = await this.bills.addItem(tx, command.caller, billId, body);
       const location = `${billPath(command.caller.projectId, billId)}/items/${item.id}`;
       return { body: item, location, rowVersion: item.rowVersion };
+    });
+  }
+
+  /** Send the draft, or open the next revision. The answer is the bill as it then is. */
+  async onBill(
+    command: BoqCommand,
+    billId: string,
+    step: 'submit' | 'revise',
+    work: (tx: TenantTransaction) => Promise<void>,
+  ): Promise<BoqCommandResult> {
+    // The bill is looked for before the key, as for an item.
+    await this.database.withScope(command.scope, (tx) =>
+      this.bills.read(tx, command.caller, billId, 'boq:view'),
+    );
+    const { template, permission } = BILL_STEPS[step];
+    if (!this.access.may(command.caller, permission)) throw boqForbidden();
+    const route = { template, params: { billId }, body: {} };
+    return this.run(command, route, async (tx) => {
+      await work(tx);
+      const bill = await this.bills.get(tx, command.caller, billId);
+      return { body: bill, location: billPath(command.caller.projectId, billId) };
     });
   }
 

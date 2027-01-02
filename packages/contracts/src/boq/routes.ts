@@ -73,6 +73,27 @@ export const listBoqItemsRoute = defineRoute({
   responses: { 200: { description: 'The items.', schema: boqItemListSchema }, ...readProblems },
 });
 
+export const submitBoqBillRoute = defineRoute({
+  operationId: 'submitBoqBill',
+  method: 'post',
+  path: `${BILL}/submissions`,
+  summary: 'Send the draft revision for review; its prices are frozen',
+  tags,
+  responses: {
+    201: { description: 'The bill, sent.', schema: boqBillDetailSchema },
+    ...writeProblems,
+  },
+});
+
+export const createBoqRevisionRoute = defineRoute({
+  operationId: 'createBoqRevision',
+  method: 'post',
+  path: `${BILL}/revisions`,
+  summary: 'Open the next revision of a returned one, as a copy',
+  tags,
+  responses: { 201: { description: 'The bill.', schema: boqBillDetailSchema }, ...writeProblems },
+});
+
 export const createBoqItemRoute = defineRoute({
   operationId: 'createBoqItem',
   method: 'post',

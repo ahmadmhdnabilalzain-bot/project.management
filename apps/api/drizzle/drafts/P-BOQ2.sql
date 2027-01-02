@@ -160,6 +160,7 @@ FOR EACH ROW EXECUTE FUNCTION "boq_draft_only"();--> statement-breakpoint
 CREATE TRIGGER "boq_section_draft_only" BEFORE INSERT OR UPDATE OR DELETE ON "boq_section"
 FOR EACH ROW EXECUTE FUNCTION "boq_draft_only"();--> statement-breakpoint
 ALTER TABLE "boq_revision" ADD COLUMN "private_to_org_id" uuid;--> statement-breakpoint
+ALTER TABLE "boq_revision" ADD COLUMN "workflow_instance_id" uuid;--> statement-breakpoint
 UPDATE "boq_revision" r SET "private_to_org_id" = b."owner_org_id" FROM "boq_bill" b WHERE b."tenant_id" = r."tenant_id" AND b."id" = r."bill_id" AND r."status" = 'draft';--> statement-breakpoint
 CREATE POLICY "boq_draft_private" ON "boq_revision" AS RESTRICTIVE FOR SELECT TO "pm_app" USING (coalesce(private_to_org_id, nullif(current_setting('app.party_org_id', true), '')::uuid) = nullif(current_setting('app.party_org_id', true), '')::uuid);
 CREATE POLICY "boq_with_revision" ON "boq_section" AS RESTRICTIVE FOR SELECT TO "pm_app" USING (exists (select 1 from boq_revision r where r.tenant_id = boq_section.tenant_id and r.id = boq_section.revision_id));--> statement-breakpoint
@@ -275,6 +276,6 @@ ALTER TABLE "boq_review_price_comment" FORCE ROW LEVEL SECURITY;--> statement-br
 -- Agreed prices are written once and never changed or removed.
 GRANT SELECT, INSERT ON "boq_agreed_price", "boq_review_comment", "boq_review_price_comment" TO "pm_app";--> statement-breakpoint
 GRANT UPDATE ("status", "answer", "answered_by", "answered_at") ON "boq_review_comment", "boq_review_price_comment" TO "pm_app";--> statement-breakpoint
-GRANT UPDATE ("status") ON "boq_revision" TO "pm_app";
+GRANT UPDATE ("status", "workflow_instance_id") ON "boq_revision" TO "pm_app";
 -- Rollback: drop boq_review_price_comment, boq_review_comment and boq_agreed_price, the two draft
 -- triggers and the functions above, then restore boq_revision_status_valid and drop boq_bill_contract_uq.

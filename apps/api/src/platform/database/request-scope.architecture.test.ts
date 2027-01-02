@@ -62,6 +62,8 @@ const WITH_SCOPE_CALLERS = [
   // The bill of quantities, in the scope of the caller.
   'modules/boq/boq.commands.ts',
   'modules/boq/boq.controller.ts',
+  // The content port of bills for notifications: scoped to the reader's own seat.
+  'modules/boq/boq.describe.ts',
   'modules/contracts/contract-date.controller.ts',
   'modules/contracts/contract-money.controller.ts',
   'modules/contracts/contract.controller.ts',

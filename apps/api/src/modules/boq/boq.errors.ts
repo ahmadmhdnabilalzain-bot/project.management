@@ -26,6 +26,17 @@ export const boqKindMismatch = () =>
 export const boqContractInvalid = () =>
   refuse(BOQ_PROBLEM_CODES.boqContractInvalid, 422, 'Your company is not a party to the contract.');
 
+export const boqRevisionNotDraft = () =>
+  refuse(BOQ_PROBLEM_CODES.boqRevisionNotDraft, 422, 'Only a draft is changed or sent.');
+export const boqRevisionNotReturned = () =>
+  refuse(BOQ_PROBLEM_CODES.boqRevisionNotReturned, 422, 'The last revision was not returned.');
+export const boqEmpty = () => refuse(BOQ_PROBLEM_CODES.boqEmpty, 422, 'The bill has no items.');
+export const boqNoReview = () =>
+  refuse(BOQ_PROBLEM_CODES.boqNoReview, 422, 'Only a bill under a main contract is reviewed.');
+export const boqNoReviewer = () =>
+  refuse(BOQ_PROBLEM_CODES.boqNoReviewer, 422, 'Nobody can take a step of the review.');
+export const boqCommentsOpen = () =>
+  refuse(BOQ_PROBLEM_CODES.boqCommentsOpen, 422, 'Answer every comment first.');
 export const boqAmountTooLarge = () =>
   refuse(
     BOQ_PROBLEM_CODES.boqAmountTooLarge,

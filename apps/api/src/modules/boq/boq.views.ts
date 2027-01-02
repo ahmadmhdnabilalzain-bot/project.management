@@ -34,9 +34,28 @@ const ACTION_PERMISSIONS = {
   import: 'boq:edit',
   view_price: 'boq:view_price',
   edit_price: 'boq:edit_price',
+  submit: 'boq:submit',
+  revise: 'boq:edit',
 } as const satisfies Record<BoqAction, string>;
 
-export const actionsOf = (access: Pick<BoqAccess, 'may'>, caller: BoqCaller): BoqAction[] =>
-  (Object.keys(ACTION_PERMISSIONS) as BoqAction[]).filter((action) =>
-    access.may(caller, ACTION_PERMISSIONS[action]),
-  );
+/** Which actions the bill's state leaves open to the company that owns it. */
+const OPEN_IN: Partial<Record<BoqAction, string>> = {
+  edit: 'draft',
+  import: 'draft',
+  submit: 'draft',
+  revise: 'returned',
+};
+
+export const actionsOf = (
+  access: Pick<BoqAccess, 'may'>,
+  caller: BoqCaller,
+  { bill, revision }: BillWithRevision,
+): BoqAction[] =>
+  (Object.keys(ACTION_PERMISSIONS) as BoqAction[]).filter((action) => {
+    const isOwner = bill.ownerOrgId === caller.principal.orgId;
+    const state = OPEN_IN[action];
+    // Another company reads; it changes nothing of the bill.
+    if (!isOwner && action !== 'view_price') return false;
+    if (state !== undefined && state !== revision.status) return false;
+    return access.may(caller, ACTION_PERMISSIONS[action]);
+  });

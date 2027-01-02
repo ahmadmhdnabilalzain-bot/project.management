@@ -25,6 +25,8 @@ import {
   boqItemNoTaken,
   boqKindMismatch,
   boqNotFound,
+  boqForbidden,
+  boqRevisionNotDraft,
 } from './boq.errors.js';
 import { amountFits } from './boq.import.js';
 import * as repository from './boq.repository.js';
@@ -79,7 +81,7 @@ export class BoqService {
     return {
       ...summaryOf(found, items),
       sections: sections.map(({ id, parentId, code, title }) => ({ id, parentId, code, title })),
-      actions: actionsOf(this.deps.access, caller),
+      actions: actionsOf(this.deps.access, caller, found),
     };
   }
 
@@ -207,12 +209,16 @@ export class BoqService {
     tx: TenantTransaction,
     caller: BoqCaller,
     billId: string,
-    permission: 'boq:view' | 'boq:edit' | 'boq:view_price' | 'boq:edit_price',
+    permission: 'boq:view' | 'boq:edit' | 'boq:view_price' | 'boq:edit_price' | 'boq:submit',
     options?: { readonly lock: boolean },
   ): Promise<repository.BillWithRevision> {
     const found = await repository.findBill(tx, billId, options);
     if (found?.bill.projectId !== caller.projectId) throw boqNotFound();
     await this.deps.access.require(tx, caller, permission);
+    // A grant lets another company read a bill, never write it.
+    const writes = permission === 'boq:edit' || permission === 'boq:submit';
+    if (writes && found.bill.ownerOrgId !== caller.principal.orgId) throw boqForbidden();
+    if (permission === 'boq:edit' && found.revision.status !== 'draft') throw boqRevisionNotDraft();
     return found;
   }
 

@@ -10,6 +10,18 @@ export const BOQ_PROBLEM_CODES = {
   boqKindMismatch: 'BOQ_KIND_MISMATCH',
   /** A quantity times a rate is past the largest amount the product holds. */
   boqAmountTooLarge: 'BOQ_AMOUNT_TOO_LARGE',
+  /** Only a draft is changed or sent. */
+  boqRevisionNotDraft: 'BOQ_REVISION_NOT_DRAFT',
+  /** A new revision is opened from one that was returned. */
+  boqRevisionNotReturned: 'BOQ_REVISION_NOT_RETURNED',
+  /** A bill with no items is not sent. */
+  boqEmpty: 'BOQ_EMPTY',
+  /** Only a bill under a main contract goes to the client and the consultants. */
+  boqNoReview: 'BOQ_NO_REVIEW',
+  /** Nobody of the consultant or of the employer can take a step of the review. */
+  boqNoReviewer: 'BOQ_NO_REVIEWER',
+  /** Every comment is answered before the next revision is sent. */
+  boqCommentsOpen: 'BOQ_COMMENTS_OPEN',
   /** The contract is not one your company takes part in. */
   boqContractInvalid: 'BOQ_CONTRACT_INVALID',
 } as const;

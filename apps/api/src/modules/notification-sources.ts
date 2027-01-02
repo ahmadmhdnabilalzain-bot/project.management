@@ -11,6 +11,7 @@ import {
   blockerChangeNotifications,
   blockerRaisedNotification,
 } from './blockers/blocker.notifications.js';
+import { describeBoqBills } from './boq/boq.describe.js';
 import {
   companyAdministratorInvitedNotification,
   projectSeatRemovedByHostNotification,
@@ -86,6 +87,7 @@ export function notificationSources(
       ],
       [
         ['blocker', describeBlockers(database, logger)],
+        ['boq_bill', describeBoqBills(database, logger)],
         ['organisation', describeCompanies(database)],
         ['submittal', describeSubmittals(database, logger)],
         ['wir', describeInspections(database, logger)],

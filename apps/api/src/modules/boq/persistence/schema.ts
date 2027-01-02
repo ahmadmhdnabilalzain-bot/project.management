@@ -122,6 +122,7 @@ export const boqRevision = pgTable(
     revisionNo: integer('revision_no').notNull(),
     status: text('status').notNull().default('draft'),
     privateToOrgId: uuid('private_to_org_id'),
+    workflowInstanceId: uuid('workflow_instance_id'),
     rowVersion: integer('row_version').notNull().default(1),
   },
   (table) => [

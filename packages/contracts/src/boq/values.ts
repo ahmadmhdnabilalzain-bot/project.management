@@ -18,7 +18,14 @@ export type BoqCommentStatus = (typeof BOQ_COMMENT_STATUSES)[number];
 export const BOQ_COMMENT_MAX = 2000;
 
 /** What the caller may do to a bill now. The screens show these and nothing else. */
-export const BOQ_ACTIONS = ['edit', 'import', 'view_price', 'edit_price'] as const;
+export const BOQ_ACTIONS = [
+  'edit',
+  'import',
+  'view_price',
+  'edit_price',
+  'submit',
+  'revise',
+] as const;
 export type BoqAction = (typeof BOQ_ACTIONS)[number];
 
 /** Release 2 accepts one currency (glossary C-33). */
