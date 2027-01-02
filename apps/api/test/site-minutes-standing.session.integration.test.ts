@@ -9,6 +9,7 @@ import {
   consultant,
   contractor,
   drafted,
+  fixtureRun,
   holding,
   issue,
   meeting,
@@ -147,7 +148,11 @@ describe('a company with more than one place', () => {
     expect([contractor.person.organisationId, outsider.person.organisationId]).toContain(
       action?.organisationId,
     );
-    expect(action?.forOrganisationName?.nameEn).toEqual(expect.any(String));
+    const { rows } = await fixtureRun(`select legal_name_en from organisations where id = $1`, [
+      orgId,
+    ]);
+    const [own] = rows as [{ legal_name_en: string }];
+    expect(action?.forOrganisationName?.nameEn).toBe(own.legal_name_en);
     expect(issued.withoutCopy).toEqual([]);
     expect(await asCompany(gone, held(issued.id))).toEqual([]);
   });
