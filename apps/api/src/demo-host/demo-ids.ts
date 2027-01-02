@@ -7,6 +7,8 @@ export const DEMO_HOST = {
   projectId: '20000000-0000-4000-8000-000000000001',
   /** The developer's representative: the name the audit trail gives these records. */
   actorId: '70000000-0000-4000-8000-000000000005',
+  /** The main contractor's quantity surveyor: the name on its own payment claim steps. */
+  quantitySurveyorId: '70000000-0000-4000-8000-000000000004',
 } as const;
 
 /** In the order of their ids. */

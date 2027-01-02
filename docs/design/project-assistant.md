@@ -139,7 +139,7 @@ Releasing runs the same first statement with `state = 'released'` and then only 
 | Table | Class | Columns (besides the common envelope) | Notes |
 | --- | --- | --- | --- |
 | `assistant_conversations` | PRV (narrowed) | `owner_participant_id` uuid NOT NULL, `title` text (first 80 characters of the first question, plain text), `last_turn_at` timestamptz NOT NULL | `owner_org_id` is the acting organisation at creation. There is **no stored expiry**: retention is applied at purge time from the tenant's current setting (section 2.4), so changing the setting takes effect at the next purge with no rewrite of rows. Index `(tenant_id, last_turn_at)` serves the purge. Not mutable by the user except rename and delete |
-| `assistant_turns` | PRV (narrowed) | `conversation_id`, `seq` integer, `question` text, `question_lang` (`en` or `ar`), `answer` text null, `answer_withheld_reason` text null (`contract_scoped` only), `status` (`running`, `done`, `unavailable`), `unavailable_reason` text null, `model_id`, `prompt_version`, `prompt_hash`, `tool_calls` integer, `input_tokens`, `output_tokens`, `cost_micro_usd`, `latency_ms`, `feedback` (`useful`, `wrong` or null), `feedback_reason` text null, `viewing_record_type` text null, `viewing_record_id` uuid null | Unique `(conversation_id, seq)`. `CHECK` that `answer` is null when `answer_withheld_reason` is set. `question` is the user's own text, at most 2,000 characters |
+| `assistant_turns` | PRV (narrowed) | `conversation_id`, `seq` integer, `question` text, `question_lang` (`en` or `ar`), `answer` text null, `answer_withheld_reason` text null (`contract_scoped` only), `status` (`running`, `done`, `unavailable`, and the stored-only `refused`), `unavailable_reason` text null, `model_id`, `prompt_version`, `prompt_hash`, `tool_calls` integer, `input_tokens`, `output_tokens`, `cost_micro_usd`, `latency_ms`, `feedback` (`useful`, `wrong` or null), `feedback_reason` text null, `viewing_record_type` text null, `viewing_record_id` uuid null | Unique `(conversation_id, seq)`. `CHECK` that `answer` is null when `answer_withheld_reason` is set. `question` is the user's own text, at most 2,000 characters |
 | `assistant_turn_citations` | PRV (narrowed) | `turn_id`, `position` integer, `record_type`, `record_id` uuid, `ref_text` text (the human reference such as `WIR-AZR-0042`) | References only. No record content. A citation can be opened only through the normal record route, which checks access again |
 
 **Class and policy.** The class is PRV, the organisation-private class of ADR-0005 Amendment 2, with one registered narrowing: the rows also belong to one participant. The registry entry is `class: PRV, narrowedBy: owner_participant_id` (section 13, request R-2). The policies are the PERMISSIVE `tenant_project_scope`, the PRV class policy `prv_owner_org` and, beside it, the per-user policy `assistant_owner_participant`, both RESTRICTIVE and with no `OR`:
@@ -350,7 +350,7 @@ Project routes (R5): `/v1/projects/{projectId}/assistant/...`. JSON is camelCase
 
 ### 6.3 Turn states
 
-`running` to `done`, or `running` to `unavailable` (reason: `refusal`, `timeout`, `budget`, `provider_error`, `invalid_output`, `policy`). A turn never returns to `running`. A timeout is 60 seconds for the whole turn and 30 seconds for one model call. A turn left `running` after a server restart is marked `unavailable` (`provider_error`) by the budget sweeper, which also releases its reservation.
+`running` to `done`, or `running` to `unavailable` (reason: `refusal`, `timeout`, `budget`, `provider_error`, `invalid_output`, `policy`). A turn never returns to `running`. A question refused before any model call (the budget, a switch) is stored as `refused` when its conversation already existed: it is never shown and its `Idempotency-Key` may be sent again. One question at a time runs per person and seat on a project. A timeout is 60 seconds for the whole turn and 30 seconds for one model call. A turn left `running` after a server restart is marked `unavailable` (`provider_error`) by the budget sweeper, which also releases its reservation.
 
 ### 6.4 Business-rule errors (each its own `422` code, proposed)
 
@@ -449,7 +449,7 @@ English and Arabic, with the layout mirrored in Arabic (logical CSS properties, 
 
 | Limit | Value | Enforced |
 | --- | --- | --- |
-| Tenant monthly budget | USD 150 (`monthly_budget_micro_usd`) | Atomic reservation (section 2.2), `CHECK` constraint |
+| Tenant monthly budget | USD 0 until the administrator sets an amount (`monthly_budget_micro_usd`) | Atomic reservation (section 2.2), `CHECK` constraint |
 | Turns per user per hour | 60 | Platform rate limiter keyed through the cache-key builder (ST-08), `429 RATE_LIMITED` |
 | Concurrent turns per user | 3 | Same limiter |
 | Concurrent turns per conversation | 1 | `422 ASSISTANT_TURN_IN_PROGRESS` |

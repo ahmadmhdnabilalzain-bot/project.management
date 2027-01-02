@@ -14,6 +14,9 @@ import {
   type EditDeviation,
   getDeviationRoute,
   listDeviationsRoute,
+  startDeviationAssessmentRoute,
+  startDeviationAssessmentSchema,
+  type StartDeviationAssessment,
   supersedeDeviationRoute,
   withdrawDeviationRoute,
 } from '@pm/contracts';
@@ -28,6 +31,7 @@ import { Route } from '../../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../../platform/http/zod-validation.pipe.js';
 import { VariationCommands } from '../variation.commands.js';
 import { send, variationRequest } from '../variation.http.js';
+import { DeviationAssessmentService } from './deviation-assessment.service.js';
 import { DeviationService } from './deviation.service.js';
 
 const idPipe = new ZodValidationPipe(z.uuid());
@@ -41,6 +45,7 @@ export class DeviationController {
     @Inject(VariationCommands) private readonly commands: VariationCommands,
     @Inject(Database) private readonly database: Database,
     @Inject(CursorSigner) private readonly cursors: CursorSigner,
+    @Inject(DeviationAssessmentService) private readonly assessments: DeviationAssessmentService,
   ) {}
 
   @Route(listDeviationsRoute)
@@ -166,6 +171,32 @@ export class DeviationController {
       reply,
       await this.commands.run({ caller, scope, headers: request.headers }, route, (tx) =>
         this.deviations.supersede(tx, caller, id, body, parseIfMatch(request.headers['if-match'])),
+      ),
+    );
+  }
+
+  @Route(startDeviationAssessmentRoute)
+  @AuthorisedInService()
+  async startAssessment(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('deviationId', idPipe) id: string,
+    @Body(new ZodValidationPipe(startDeviationAssessmentSchema)) body: StartDeviationAssessment,
+  ): Promise<unknown> {
+    const { caller, scope } = variationRequest(request, projectId);
+    const route = {
+      template: startDeviationAssessmentRoute.path,
+      params: { deviationId: id },
+      body,
+      status: 200,
+      permission: 'deviation:review',
+    } as const;
+    return send(
+      reply,
+      // Read inside: a replay carries the version the row had before the step.
+      await this.commands.run({ caller, scope, headers: request.headers }, route, (tx) =>
+        this.assessments.start(tx, caller, id, body, parseIfMatch(request.headers['if-match'])),
       ),
     );
   }
