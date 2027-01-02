@@ -123,7 +123,9 @@ describe('the files of a programme', () => {
       new File(['x'], 'plan.xer'),
     );
     await userEvent.click(dialog.getByRole('button', { name: 'Replace the programme' }));
-    expect(await dialog.findByText(/ARABIC_NAME_LOST A10/)).toBeInTheDocument();
+    expect(await dialog.findByRole('region', { name: 'Faults and warnings' })).toHaveTextContent(
+      'The Arabic name would be lost: A10',
+    );
     expect(dialog.getByText(/would lose/)).toBeInTheDocument();
 
     await userEvent.click(dialog.getByRole('button', { name: 'Import and drop these values' }));
@@ -133,5 +135,36 @@ describe('the files of a programme', () => {
         applied().map((body) => (body as { discardUnmatched?: boolean }).discardUnmatched),
       ).toEqual([undefined, true]);
     });
+  });
+
+  it('shows_every_loss_in_words_before_it_can_be_accepted', async () => {
+    const warnings = Array.from({ length: 40 }, (_, i) => ({
+      code: 'ARABIC_NAME_LOST',
+      ref: `A${i}`,
+    }));
+    const { dialog } = await openFiles({
+      importResult: {
+        ...UNKNOWN_ENCODING,
+        report: {
+          activities: 0,
+          links: 0,
+          refusal: 'PROGRAMME_IMPORT_WOULD_LOSE',
+          faults: [],
+          warnings,
+        },
+      },
+    });
+    await userEvent.upload(
+      dialog.getByLabelText('Primavera XER or Project XML file'),
+      new File(['x'], 'a.xer'),
+    );
+    await userEvent.click(dialog.getByRole('button', { name: 'Replace the programme' }));
+
+    const list = await dialog.findByRole('region', { name: 'Faults and warnings' });
+
+    expect(within(list).getAllByRole('listitem')).toHaveLength(40);
+    expect(list).toHaveTextContent('The Arabic name would be lost: A39');
+    expect(list).toHaveAttribute('tabindex', '0');
+    expect(dialog.getByRole('button', { name: 'Import and drop these values' })).toBeVisible();
   });
 });

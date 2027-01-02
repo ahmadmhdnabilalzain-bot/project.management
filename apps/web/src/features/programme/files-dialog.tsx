@@ -15,11 +15,9 @@ import { useSignedInUser } from '../auth/session-context';
 import { useName } from './names';
 import { PROGRAMME_PERMISSIONS } from './permissions';
 import { useProgrammeImports, useProgrammeNodes } from './queries';
-import { reasonKey } from './report-reason';
+import { reasonKey, warningKey } from './report-reason';
 import { useDownload } from './use-download';
 import { ScanFailedError, useImportFile } from './use-import';
-
-const REPORT_SHOWN = 10;
 
 /** Taking the programme out as a file, and bringing one in. */
 export function FilesDialog({
@@ -41,7 +39,13 @@ export function FilesDialog({
         )}
         {download.data !== undefined && download.data.alsoNotKept.length > 0 && (
           <p role="status" className="text-sm">
-            {t('files.alsoNotKept')} <bdi dir="ltr">{download.data.alsoNotKept.join(', ')}</bdi>
+            {t('files.alsoNotKept')}{' '}
+            {download.data.alsoNotKept
+              .map((code) => {
+                const key = warningKey(code);
+                return key === undefined ? code : t(key);
+              })
+              .join(' ')}
           </p>
         )}
         {download.data !== undefined && download.data.notKept.length > 0 && (
@@ -212,28 +216,44 @@ function Report({ result }: { readonly result: ProgrammeImport }) {
           : t('report.invalid')}
       </p>
       {report.refusal !== null && <Reason refusal={report.refusal} />}
-      {report.faults.length > 0 && (
+      {(report.faults.length > 0 || report.warnings.length > 0) && <Lines report={report} />}
+    </div>
+  );
+}
+
+/** Every fault and warning: nobody accepts a loss that was not shown to them. */
+function Lines({ report }: { readonly report: NonNullable<ProgrammeImport['report']> }) {
+  const { t } = useTranslation('programme');
+  return (
+    <>
+      {report.warnings.length > 0 && (
+        <p className="mt-2">{t('report.warnings', { count: report.warnings.length })}</p>
+      )}
+      <div
+        role="region"
+        aria-label={t('report.lines')}
+        // The list scrolls, so the keyboard has to reach it.
+        tabIndex={0}
+        className="mt-1 max-h-64 overflow-y-auto rounded-control border border-divider p-2"
+      >
         <ul className="list-disc ps-5">
-          {report.faults.slice(0, REPORT_SHOWN).map((fault, index) => (
-            <li key={index}>
+          {report.faults.map((fault, index) => (
+            <li key={`fault-${index}`}>
               <bdi dir="ltr">{`${fault.table} ${fault.ref} ${fault.field}`}</bdi>
             </li>
           ))}
-        </ul>
-      )}
-      {report.warnings.length > 0 && (
-        <>
-          <p className="mt-2">{t('report.warnings', { count: report.warnings.length })}</p>
-          <ul className="list-disc ps-5">
-            {report.warnings.slice(0, REPORT_SHOWN).map((warning, index) => (
+          {report.warnings.map((warning, index) => {
+            const key = warningKey(warning.code);
+            return (
               <li key={index}>
-                <bdi dir="ltr">{`${warning.code} ${warning.ref}`}</bdi>
+                {key === undefined ? <bdi dir="ltr">{warning.code}</bdi> : t(key)}{' '}
+                <bdi dir="ltr">{warning.ref}</bdi>
               </li>
-            ))}
-          </ul>
-        </>
-      )}
-    </div>
+            );
+          })}
+        </ul>
+      </div>
+    </>
   );
 }
 
