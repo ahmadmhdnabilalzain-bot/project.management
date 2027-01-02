@@ -69,10 +69,14 @@ export class MaterialHold {
     if (!line.needsMaterialApproval) throw new PurchasingError('state');
     const now = this.clock.now();
     // The order first: its version refuses a second writer before a line is touched.
-    const changed = await this.flow.write(tx, buyer, order, 'material_waived', {
-      updatedBy: userId,
-      updatedAt: now,
-    });
+    const changed = await this.flow.write(
+      tx,
+      buyer,
+      order,
+      'material_waived',
+      { updatedBy: userId, updatedAt: now },
+      { lineNo, reason },
+    );
     await refusedAsPurchasingError(() =>
       this.repository.waive(
         tx,

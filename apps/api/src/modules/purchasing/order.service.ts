@@ -194,6 +194,7 @@ export class OrderService {
     return toOrderDetail(row, lines, {
       priced: seesPrices(buyer),
       approvals: await this.hold.approvals(tx, buyer, lines),
+      waivers: await this.repository.waivers(tx, row.id),
     });
   }
 }

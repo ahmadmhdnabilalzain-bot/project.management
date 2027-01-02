@@ -5,6 +5,7 @@ import { newestFirst, olderThan } from './purchasing.paging.js';
 import {
   purchaseOrderLines as lines,
   purchaseOrders as orders,
+  purchaseOrderWaivers as waivers,
   purchaseRequisitionLines as requisitionLines,
   purchaseRequisitions as requisitions,
 } from './purchasing.schema.js';
@@ -37,6 +38,14 @@ export class OrderRepository {
       .innerJoin(requisitionLines, eq(requisitionLines.id, lines.requisitionLineId))
       .where(eq(lines.orderId, orderId))
       .orderBy(asc(lines.lineNo));
+  }
+
+  waivers(tx: TenantTransaction, orderId: string) {
+    return tx
+      .select()
+      .from(waivers)
+      .where(eq(waivers.orderId, orderId))
+      .orderBy(asc(waivers.waivedAt), asc(waivers.id));
   }
 
   /** What decides the material hold of each line of these orders. */

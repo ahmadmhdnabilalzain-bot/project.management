@@ -3,6 +3,8 @@
  * issue, the second person, prices, and what another company sees (nothing). Real application,
  * sessions, tables and row-level security; only the identity provider is a stand-in.
  */
+import { sql } from 'drizzle-orm';
+import { hashState } from '../src/platform/audit/canonical-json.js';
 import { randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -556,6 +558,35 @@ describe('from a requisition to an issued order', () => {
     expect(order.materialApproval).toBe('cleared');
   });
 
+  it.each(['in_review', 'returned', 'rejected'])(
+    'holds again once a newer sent round is %s',
+    async (newer) => {
+      const steel = await material(who.officer);
+      const requisition = await approvedRequisition();
+      const party = await supplier();
+      let order = await ok<OrderDetail>(
+        call(who.officer, 'POST', ORDERS, {
+          body: against(orderFor(requisition, party.id), steel),
+        }),
+        201,
+      );
+      const url = `${ORDERS}/${order.id}`;
+      order = await move<OrderDetail>(who.officer, url, 'submit', order);
+      order = await move<OrderDetail>(who.manager, url, 'approve', order);
+      expect(order.materialApproval).toBe('cleared');
+
+      await asCompany(who.officer, (client) => revision(client, who.officer, steel, 2, newer));
+
+      const now = await ok<OrderDetail>(call(who.officer, 'GET', url));
+      expect(now.materialApproval).toBe('held');
+      await refused(
+        call(who.officer, 'POST', `${url}/issue`, { version: order.rowVersion }),
+        422,
+        'PURCHASE_MATERIAL_NOT_APPROVED',
+      );
+    },
+  );
+
   it('takes only the buying company’s own material submittals', async () => {
     // Even one the company may read, because its owner shared it.
     const shared = await material(who.rival);
@@ -628,11 +659,47 @@ describe('from a requisition to an issued order', () => {
 
     order = await move<OrderDetail>(who.manager, url, 'return', order, { reason: 'Wrong gate' });
     expect(order).toMatchObject({ materialApproval: 'held', lines: [{ waiver: null }] });
+    // The line forgets the waiver; who gave it, when and why stays in the history, which the
+    // application cannot rewrite, and the audit entry is the hash of line and reason.
+    const given = { lineNo: 1, by: who.manager.userId, reason: 'Site consumable' };
+    expect(order.waiverHistory).toMatchObject([given]);
+    for (const change of ['update', 'delete'] as const) {
+      await expect(
+        fixture
+          .createAppDatabase(1)
+          .withScope(
+            { tenantId: TENANT, projectId: PROJECT, partyOrgId: who.officer.organisationId },
+            (tx) =>
+              tx.execute(
+                change === 'update'
+                  ? sql`update purchase_order_waiver set reason = 'y'`
+                  : sql`delete from purchase_order_waiver`,
+              ),
+          ),
+      ).rejects.toMatchObject({ cause: { code: '42501' } });
+    }
+    const { rows } = await run(
+      `select actor_id, after_hash from audit_event
+        where record_id = $1 and action = 'purchase_order.material_waived'`,
+      [order.id],
+    );
+    expect(rows).toEqual([
+      {
+        actor_id: who.manager.userId,
+        after_hash: hashState({
+          status: 'pending',
+          ownerOrgId: who.officer.organisationId,
+          lineNo: 1,
+          reason: 'Site consumable',
+        }),
+      },
+    ]);
     order = await move<OrderDetail>(who.officer, url, 'submit', order);
     order = await ok<OrderDetail>(waive(who.manager));
     order = await move<OrderDetail>(who.manager, url, 'approve', order);
     const issued = await move<OrderDetail>(who.officer, url, 'issue', order);
     expect(issued.status).toBe('issued');
+    expect(issued.waiverHistory).toMatchObject([given, given]);
   });
 
   it('changes only a draft, and only at the version that was read', async () => {

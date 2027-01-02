@@ -268,3 +268,35 @@ export const purchaseOrderLines = pgTable(
     ...scopePolicies(table),
   ],
 ).enableRLS();
+
+/**
+ * Every waiver ever given, kept after a return to draft takes it off its line (PU-9). The database
+ * writes it when a line takes a waiver; the application role can change and delete nothing. No key
+ * to the line: a draft replaces its lines.
+ */
+export const purchaseOrderWaivers = pgTable(
+  'purchase_order_waiver',
+  {
+    ...scopeColumns(),
+    orderId: uuid('order_id').notNull(),
+    requisitionLineId: uuid('requisition_line_id').notNull(),
+    lineNo: integer('line_no').notNull(),
+    waivedBy: uuid('waived_by').notNull(),
+    waivedAt: timestamp('waived_at', { withTimezone: true }).notNull(),
+    reason: text('reason').notNull(),
+  },
+  (table) => [
+    index('purchase_order_waiver_order_idx').on(table.tenantId, table.orderId, table.waivedAt),
+    foreignKey({
+      name: 'purchase_order_waiver_header_fk',
+      columns: [table.tenantId, table.projectId, table.ownerOrgId, table.orderId],
+      foreignColumns: [
+        purchaseOrders.tenantId,
+        purchaseOrders.projectId,
+        purchaseOrders.ownerOrgId,
+        purchaseOrders.id,
+      ],
+    }),
+    ...scopePolicies(table),
+  ],
+).enableRLS();

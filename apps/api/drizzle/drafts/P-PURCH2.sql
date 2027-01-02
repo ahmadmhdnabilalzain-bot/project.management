@@ -103,3 +103,40 @@ CREATE TRIGGER "purchase_order_waivers_end" AFTER UPDATE OF status ON "purchase_
   EXECUTE FUNCTION pm_purchase_order_waivers_end();
 --> statement-breakpoint
 GRANT UPDATE ("needs_material_approval", "waived_by", "waived_at", "waiver_reason") ON "purchase_order_line" TO "pm_app";
+--> statement-breakpoint
+-- The history of waivers: who, when and why stays after a return takes the waiver off its line.
+CREATE TABLE "purchase_order_waiver" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"tenant_id" uuid NOT NULL,
+	"project_id" uuid NOT NULL,
+	"owner_org_id" uuid NOT NULL,
+	"order_id" uuid NOT NULL,
+	"requisition_line_id" uuid NOT NULL,
+	"line_no" integer NOT NULL,
+	"waived_by" uuid NOT NULL,
+	"waived_at" timestamp with time zone NOT NULL,
+	"reason" text NOT NULL
+);
+--> statement-breakpoint
+ALTER TABLE "purchase_order_waiver" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "purchase_order_waiver" ADD CONSTRAINT "purchase_order_waiver_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "purchase_order_waiver" ADD CONSTRAINT "purchase_order_waiver_header_fk" FOREIGN KEY ("tenant_id","project_id","owner_org_id","order_id") REFERENCES "public"."purchase_order"("tenant_id","project_id","owner_org_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "purchase_order_waiver_order_idx" ON "purchase_order_waiver" USING btree ("tenant_id","order_id","waived_at");--> statement-breakpoint
+CREATE POLICY "tenant_project_scope" ON "purchase_order_waiver" AS PERMISSIVE FOR ALL TO "pm_app" USING ("purchase_order_waiver"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "purchase_order_waiver"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("purchase_order_waiver"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "purchase_order_waiver"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
+CREATE POLICY "prv_owner_org" ON "purchase_order_waiver" AS RESTRICTIVE FOR ALL TO "pm_app" USING ("purchase_order_waiver"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid) WITH CHECK ("purchase_order_waiver"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);--> statement-breakpoint
+ALTER TABLE "purchase_order_waiver" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+CREATE FUNCTION pm_purchase_order_waiver_history() RETURNS trigger
+  LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
+BEGIN
+  INSERT INTO purchase_order_waiver (tenant_id, project_id, owner_org_id, order_id,
+    requisition_line_id, line_no, waived_by, waived_at, reason)
+  VALUES (NEW.tenant_id, NEW.project_id, NEW.owner_org_id, NEW.order_id,
+    NEW.requisition_line_id, NEW.line_no, NEW.waived_by, NEW.waived_at, NEW.waiver_reason);
+  RETURN NULL;
+END $$;
+--> statement-breakpoint
+CREATE TRIGGER "purchase_order_waiver_history" AFTER UPDATE ON "purchase_order_line"
+  FOR EACH ROW WHEN (OLD.needs_material_approval AND NOT NEW.needs_material_approval)
+  EXECUTE FUNCTION pm_purchase_order_waiver_history();
+--> statement-breakpoint
+GRANT SELECT, INSERT ON "purchase_order_waiver" TO "pm_app";

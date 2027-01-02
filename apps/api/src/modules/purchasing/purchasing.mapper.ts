@@ -15,6 +15,7 @@ type RequisitionLines = Awaited<ReturnType<RequisitionRepository['lines']>>;
 /** The buying company's material submittals: id to approved or not. */
 export type Approvals = ReadonlyMap<string, boolean>;
 type OrderLines = Awaited<ReturnType<OrderRepository['lines']>>;
+type OrderWaivers = Awaited<ReturnType<OrderRepository['waivers']>>;
 
 const instant = (value: Date | null): string | null => value?.toISOString() ?? null;
 
@@ -89,7 +90,11 @@ const waiverOf = ({ waivedBy, waivedAt, waiverReason }: OrderLines[number]) =>
 export const toOrderDetail = (
   row: OrderRow,
   lines: OrderLines,
-  { priced, approvals }: { readonly priced: boolean; readonly approvals: Approvals },
+  {
+    priced,
+    approvals,
+    waivers,
+  }: { readonly priced: boolean; readonly approvals: Approvals; readonly waivers: OrderWaivers },
 ): OrderDetail => ({
   ...toOrder(row, lines, approvals),
   ...(priced ? { totalMinor: lines.reduce((sum, line) => sum + line.amountMinor, 0) } : {}),
@@ -103,5 +108,11 @@ export const toOrderDetail = (
     material: lineMaterial(line, approvals),
     waiver: waiverOf(line),
     ...(priced ? { unitPriceMinor: line.unitPriceMinor, amountMinor: line.amountMinor } : {}),
+  })),
+  waiverHistory: waivers.map(({ lineNo, waivedBy, waivedAt, reason }) => ({
+    lineNo,
+    by: waivedBy,
+    at: waivedAt.toISOString(),
+    reason,
   })),
 });

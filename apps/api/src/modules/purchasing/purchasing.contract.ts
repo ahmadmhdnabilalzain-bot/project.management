@@ -146,7 +146,10 @@ export const orderSummarySchema = z.strictObject({
   status: z.enum(ORDER_STATUSES),
   issuedAt: z.iso.datetime().nullable(),
   ...approval,
-  /** `held`: a line has no approved material and no waiver, so the order is not issued (PU-9). */
+  /**
+   * `held`: a line has no approved material and no waiver, so the order is not issued (PU-9). The
+   * approval is of the company's material submittal, not checked item by item: a screen says so.
+   */
   materialApproval: z.enum(ORDER_MATERIALS),
 });
 export type OrderSummary = z.infer<typeof orderSummarySchema>;
@@ -165,6 +168,15 @@ export const orderDetailSchema = orderSummarySchema.extend({
       submittalId: z.uuid().nullable(),
       material: z.enum(LINE_MATERIALS),
       waiver: z.strictObject({ by: z.uuid(), at: z.iso.datetime(), reason: z.string() }).nullable(),
+    }),
+  ),
+  /** Every waiver ever given on the order, oldest first, those a return has ended included. */
+  waiverHistory: z.array(
+    z.strictObject({
+      lineNo: z.number().int(),
+      by: z.uuid(),
+      at: z.iso.datetime(),
+      reason: z.string(),
     }),
   ),
 });
