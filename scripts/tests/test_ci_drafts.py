@@ -7,6 +7,10 @@ pull request marked ready would show it passed before it had run.
 
 from __future__ import annotations
 
+import os
+import shutil
+import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -116,6 +120,33 @@ class DraftTests(unittest.TestCase):
                 if not step.get("uses", "").startswith("actions/checkout@"):
                     with self.subTest(job=job, step=step.get("name", step.get("uses"))):
                         self.assertIn(step, draft)
+
+    def test_fetching_main_leaves_a_full_clone_whole(self) -> None:
+        # The draft job clones everything for the secret scan. A fetch with a depth cuts the
+        # history below main's tip, and the scan of base..head then reads far more than the PR.
+        (step,) = [
+            s for s in self.jobs["governance"]["steps"] if s.get("name") == "Fetch main for the migration draft check"
+        ]
+        with tempfile.TemporaryDirectory() as folder:
+            origin, clone = Path(folder) / "origin", Path(folder) / "clone"
+            git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false"]
+
+            def run(*args: str, cwd: Path = origin) -> str:
+                return subprocess.run([*git, *args], cwd=cwd, check=True, capture_output=True, text=True).stdout
+
+            origin.mkdir()
+            run("init", "--initial-branch=main")
+            for message in ("one", "two"):
+                run("commit", "--allow-empty", "-m", message)
+            for depth, shallow in (([], "false"), (["--depth=1"], "true")):
+                with self.subTest(shallow=shallow):
+                    run("clone", *depth, origin.as_uri(), str(clone), cwd=Path(folder))
+                    subprocess.run(
+                        ["bash", "-e", "-c", step["run"]],
+                        cwd=clone, check=True, capture_output=True, env={**os.environ, **step["env"], "GH_TOKEN": "x"},
+                    )  # fmt: skip
+                    self.assertEqual(run("rev-parse", "--is-shallow-repository", cwd=clone).strip(), shallow)
+                    shutil.rmtree(clone)
 
 
 if __name__ == "__main__":
