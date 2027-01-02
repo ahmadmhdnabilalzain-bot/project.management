@@ -85,8 +85,8 @@ export const putBoqBuildUpRoute = defineRoute({
   },
 });
 
-export const useBoqBuildUpRoute = defineRoute({
-  operationId: 'useBoqBuildUp',
+export const applyBoqBuildUpRoute = defineRoute({
+  operationId: 'applyBoqBuildUp',
   method: 'put',
   path: `${BUILD_UP}/rate`,
   summary: 'Price the item at its built-up rate (`If-Match` of the build-up)',
