@@ -12,6 +12,12 @@ import {
 } from '@pm/contracts';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { notificationSources } from '../src/modules/notification-sources.js';
+import { notificationPlanner } from '../src/modules/platform/notifications/planner/notification-planner.js';
+import { runConsumerDelivery } from '../src/platform/events/consumers/run-consumer.js';
+import { InMemoryEventKeys } from '../src/platform/events/testing/in-memory-key-port.js';
+import { recordingLogger, signedEnvelopeFor } from './events/support.js';
+import { switchesWithOff } from './support/module-switches.js';
 import type { Database } from '../src/platform/database/database.js';
 import {
   Browser,
@@ -126,6 +132,61 @@ async function submittal(
     client.release(true);
   }
   return id;
+}
+
+/** Delivers the inspection and approval events of the outbox, as the relay and worker would. */
+async function deliverNotices(): Promise<void> {
+  const keys = new InMemoryEventKeys();
+  keys.rotateTo('k1');
+  const logger = recordingLogger();
+  const consumer = notificationPlanner({
+    ...notificationSources(switchesWithOff(), database, logger),
+    logger,
+  });
+  const { rows } = await fixture.adminPool.query<{
+    id: string;
+    event_type: string;
+    aggregate_type: string;
+    aggregate_id: string;
+    payload: Record<string, unknown>;
+    actor_type: 'user';
+    actor_id: string;
+  }>(`select * from outbox_event order by seq`);
+  for (const event of rows) {
+    if (!consumer.subscribes.includes(event.event_type)) continue;
+    const envelope = await signedEnvelopeFor(consumer.name, keys, {
+      eventId: event.id,
+      eventType: event.event_type,
+      tenantId: TENANT,
+      projectId: PROJECT,
+      aggregateType: event.aggregate_type,
+      aggregateId: event.aggregate_id,
+      payload: event.payload,
+      actor: { type: event.actor_type, id: event.actor_id },
+    });
+    await runConsumerDelivery(
+      { database, keys: keys.verifyOnly(), clock: { now: () => new Date() }, logger },
+      consumer,
+      envelope,
+    );
+  }
+}
+
+/** A later revision of a submittal, in the given state, granted as the first one is. */
+async function revise(id: string, revisionNo: number, state: string): Promise<void> {
+  await run(
+    `with made as (
+       insert into submittal_revisions (tenant_id, project_id, owner_org_id, created_by,
+         updated_by, submittal_id, revision_no, state, title_en)
+       select tenant_id, project_id, owner_org_id, created_by, updated_by, id, $2, $3, 'Stone'
+         from submittals where id = $1
+       returning tenant_id, project_id, id, owner_org_id)
+     insert into record_party_grant (tenant_id, project_id, record_type, record_id, org_id,
+       grant_role, granted_by_org_id)
+     select tenant_id, project_id, 'submittal_revision', id, owner_org_id, 'originator',
+       owner_org_id from made`,
+    [id, revisionNo, state],
+  );
 }
 
 const delivery = (extra: object = {}) => ({
@@ -302,8 +363,35 @@ describe('a material inspection', () => {
     expect(names).toContain(approved);
     expect(names).not.toContain(waiting);
     expect(names).not.toContain(others);
-    // A storekeeper raises material requests and holds no right on submittals.
-    expect(await offered(storekeeper)).toBeUndefined();
+    // A storekeeper holds the narrow right to pick one: their company's, and no more of it.
+    const [picked] = ((await offered(storekeeper)) ?? []).filter((one) => one.id === approved);
+    expect(picked).toEqual({
+      id: approved,
+      ref: null,
+      titleEn: 'Stone',
+      titleAr: null,
+      revisionNo: 1,
+    });
+    expect(await idsFor(storekeeper)).not.toContain(others);
+    // Another company's submittal the contractor is let read: viewed by the view right only.
+    const shared = await submittal('approved', rival);
+    await run(
+      `insert into record_party_grant (tenant_id, project_id, record_type, record_id, org_id,
+         grant_role, granted_by_org_id)
+       select tenant_id, project_id, record_type, record_id, $2, 'reviewer', org_id
+         from record_party_grant
+        where record_id = $1 or record_id in
+          (select id from submittal_revisions where submittal_id = $1)`,
+      [shared, engineer.organisationId],
+    );
+    expect(await idsFor(engineer)).toContain(shared);
+    expect(await idsFor(storekeeper)).not.toContain(shared);
+    // A role with neither right is offered no list, and names none by its id.
+    const manager = await seatsOn(run, TENANT).colleague(PROJECT, engineer, 'qa_qc_manager');
+    await unlimited(manager, 'qa_qc_manager');
+    expect(await offered(manager)).toBeUndefined();
+    const byId = await send(manager, 'POST', '/material-inspections', request(delivery(named)));
+    expect(byId.statusCode, byId.body).toBe(422);
     // A discipline limit narrows the list as it narrows the submittals.
     const civil = await submittal('approved', engineer, 'CIVIL');
     const electrical = await submittal('approved', engineer, 'ELEC');
@@ -337,6 +425,32 @@ describe('a material inspection', () => {
         response.statusCode,
       );
     }
+  });
+
+  it('counts a submittal only while its newest decided revision is approved', async () => {
+    const id = await submittal('approved');
+    const offered = async () =>
+      inspectionChoicesSchema
+        .parse((await get(storekeeper, '/material-inspection-choices')).json())
+        .materialSubmittals?.find((one) => one.id === id);
+    // A revision still under review decides nothing.
+    await revise(id, 2, 'in_review');
+    expect(await offered()).toMatchObject({ revisionNo: 1 });
+
+    await revise(id, 3, 'rejected');
+
+    expect(await offered()).toBeUndefined();
+    const named = delivery({ noMasReason: undefined, materialSubmittalId: id });
+    const response = await send(storekeeper, 'POST', '/material-inspections', request(named));
+    expect(response.statusCode, response.body).toBe(422);
+  });
+
+  it('is linked in a notice to a page the app has', async () => {
+    await scheduled();
+    await deliverNotices();
+    const feed = await (await as(inspector)).request('GET', '/api/v1/me/notifications');
+    expect(feed.body).toContain(`/projects/${PROJECT}/quality/materials/`);
+    expect(feed.body).not.toContain('/quality/material-inspections/');
   });
 
   it('keeps its delivery as sent', async () => {

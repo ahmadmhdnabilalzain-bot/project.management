@@ -13,7 +13,7 @@ import { visibilityOf } from './inspection.access.js';
 
 const TYPES = {
   work: { en: 'Work inspection', ar: 'معاينة أعمال', page: 'inspections' },
-  material: { en: 'Material inspection', ar: 'معاينة مواد', page: 'material-inspections' },
+  material: { en: 'Material inspection', ar: 'معاينة مواد', page: 'materials' },
 } as const;
 
 /**

@@ -18,7 +18,13 @@ import type { MoneyGuard } from '../../../platform/money-guard/index.js';
 import type { QualityNumbering } from '../quality.numbering.js';
 import type { InspectionChecklists } from './checklist.port.js';
 import { hasResult, takesNewAttempt } from './domain/rules.js';
-import { anywhereResource, may, permissionOf, recordTypeOf } from './inspection.access.js';
+import {
+  anywhereResource,
+  may,
+  offeredMaterials,
+  permissionOf,
+  recordTypeOf,
+} from './inspection.access.js';
 import {
   actionNotOpen,
   alreadyDecided,
@@ -327,23 +333,20 @@ export class InspectionService {
     return { action, actions };
   }
 
-  /** The approval named must be one the caller reads, and no text may carry a price. */
+  /** The approval named must be one the caller may pick, and no text may carry a price. */
   private async assertDelivery(
     tx: TenantTransaction,
-    { projectId }: Caller,
+    { principal, projectId }: Caller,
     material: MaterialRequest,
   ): Promise<void> {
     const { materialSubmittalId, quantity: _quantity, damageFound: _found, ...texts } = material;
     this.deps.moneyGuard.checkAll(texts);
-    if (
-      materialSubmittalId !== undefined &&
-      (
-        await this.deps.repository.approvedMaterials(tx, projectId, {
-          id: materialSubmittalId,
-          limit: 1,
-        })
-      ).length === 0
-    ) {
+    if (materialSubmittalId === undefined) return;
+    const found = await this.deps.repository.approvedMaterials(tx, projectId, {
+      id: materialSubmittalId,
+      limit: 1,
+    });
+    if ((offeredMaterials(principal, projectId, found) ?? []).length === 0) {
       throw referenceInvalid('materialSubmittalId');
     }
   }

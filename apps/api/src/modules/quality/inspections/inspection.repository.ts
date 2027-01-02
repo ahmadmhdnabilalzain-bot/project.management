@@ -487,19 +487,22 @@ export class InspectionRepository {
       created_by: string;
       discipline_code: string | null;
       location_path: string | null;
+      revision_no: number;
     }>(sql`
       select * from (
         select distinct on (s.id) s.id, s.ref, r.title_en, r.title_ar, s.owner_org_id,
-               s.created_by, r.discipline_code, l.path as location_path
+               s.created_by, r.discipline_code, l.path as location_path, r.state, r.revision_no
           from submittals s
           join submittal_revisions r on r.tenant_id = s.tenant_id and r.submittal_id = s.id
           left join location_nodes l
             on l.tenant_id = r.tenant_id and l.id = r.location_node_id
          where s.project_id = ${projectId} and s.kind = 'mas'
-           and r.state in ('approved', 'approved_with_comments')
+           and r.state in ('approved', 'approved_with_comments', 'returned', 'rejected')
            ${id === undefined ? sql`` : sql`and s.id = ${id}`}
          order by s.id, r.revision_no desc
-      ) approved
+      ) decided
+      -- The newest decision counts: a later return or rejection ends an approval.
+      where state in ('approved', 'approved_with_comments')
       order by ref desc nulls last, id
       limit ${limit}`);
     return found.rows.map((row) => ({
@@ -511,6 +514,7 @@ export class InspectionRepository {
       createdBy: row.created_by,
       disciplineCode: row.discipline_code,
       locationPath: row.location_path,
+      revisionNo: row.revision_no,
     }));
   }
 }

@@ -245,11 +245,13 @@ export interface ApprovedMaterial {
   readonly createdBy: string;
   readonly disciplineCode: string | null;
   readonly locationPath: string | null;
+  readonly revisionNo: number;
 }
 
 /**
- * The approved materials a person may be offered: those they may view as submittals, so a role
- * without `submittal:view` gets `undefined` and a limit of discipline or place narrows the list.
+ * The approved materials a person may pick, in the list and by id alike. Whoever may view the
+ * submittal may, and whoever holds the narrow right to pick one of their own company's. A person
+ * with neither right gets `undefined`; limits of discipline and place narrow both.
  * A company reads a submittal through a grant, which row security has already asked about, so for
  * reading the caller's organisation is an assigned one.
  */
@@ -258,12 +260,18 @@ export function offeredMaterials(
   projectId: string,
   materials: readonly ApprovedMaterial[],
 ): InspectionChoices['materialSubmittals'] {
-  const mayView = (resource: ResourceContext): boolean =>
-    decide({ principal, permission: 'submittal:view', resource }).effect === 'allow';
-  if (!mayView(anywhereResource(principal, projectId, 'submittal:view'))) return undefined;
+  const allows = (permission: Permission, resource: ResourceContext): boolean =>
+    decide({ principal, permission, resource }).effect === 'allow';
+  const mayPick = (resource: ResourceContext): boolean =>
+    allows('submittal:view', resource) ||
+    (resource.ownerOrgId === principal.orgId && allows('submittal:pick_approved', resource));
+  const anywhere = (['submittal:view', 'submittal:pick_approved'] as const).some((permission) =>
+    allows(permission, anywhereResource(principal, projectId, permission)),
+  );
+  if (!anywhere) return undefined;
   return materials
     .filter((one) =>
-      mayView({
+      mayPick({
         tenantId: principal.tenantId,
         projectId,
         id: one.id,
@@ -274,5 +282,11 @@ export function offeredMaterials(
         ...(one.locationPath === null ? {} : { locationPath: one.locationPath }),
       }),
     )
-    .map(({ id, ref, titleEn, titleAr }) => ({ id, ref, titleEn, titleAr }));
+    .map(({ id, ref, titleEn, titleAr, revisionNo }) => ({
+      id,
+      ref,
+      titleEn,
+      titleAr,
+      revisionNo,
+    }));
 }

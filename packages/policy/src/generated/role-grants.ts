@@ -1227,6 +1227,7 @@ export const ROLE_GRANTS: Grants = {
       'snag:verify',
       'snag:view',
       'soil_investigation:view',
+      'submittal:pick_approved',
       'wir:close',
       'wir:create',
       'wir:edit',
@@ -1680,6 +1681,7 @@ export const ROLE_GRANTS: Grants = {
       'stock:issue',
       'stock:transfer',
       'stock:view',
+      'submittal:pick_approved',
     ] as readonly Permission[],
     conditions: {
       'po:view': ['A2'],

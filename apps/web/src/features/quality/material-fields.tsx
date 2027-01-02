@@ -66,7 +66,7 @@ export function MaterialFields({
   onChange,
 }: {
   readonly values: MaterialValues;
-  /** Absent for a person whose role views no submittal. */
+  /** Absent for a person whose role may pick none. */
   readonly submittals: InspectionChoices['materialSubmittals'];
   readonly isTried: boolean;
   readonly onChange: (values: MaterialValues) => void;
@@ -106,7 +106,9 @@ export function MaterialFields({
           placeholder={t('material.noSubmittal')}
           options={submittals.map((one) => ({
             value: one.id,
-            label: [one.ref, title(one)].filter(Boolean).join(' · '),
+            label: [one.ref, t('material.revision', { number: one.revisionNo }), title(one)]
+              .filter(Boolean)
+              .join(' · '),
           }))}
           onChange={set('materialSubmittalId')}
         />

@@ -151,7 +151,7 @@ describe('a role that views no submittal', () => {
     await user.click(await screen.findByRole('button', { name: 'New request' }));
     const dialog = within(screen.getByRole('dialog'));
     expect(dialog.queryByLabelText('Approved material submittal')).not.toBeInTheDocument();
-    expect(dialog.getByText(/Your role does not open submittals/)).toBeInTheDocument();
+    expect(dialog.getByText(/Your role does not pick submittals/)).toBeInTheDocument();
   });
 });
 

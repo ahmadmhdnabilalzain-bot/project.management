@@ -169,8 +169,8 @@ export const inspectionChoicesSchema = z.object({
   ),
   workPackages: z.array(inspectionNodeSchema),
   /**
-   * Material inspections only: the approved material submittals the caller may view. Absent for a
-   * caller whose role views no submittal, which is not the same as none being approved.
+   * Material inspections only: the approved material submittals the caller may pick. Absent for a
+   * caller whose role may pick none, which is not the same as none being approved.
    */
   materialSubmittals: z
     .array(
@@ -179,6 +179,8 @@ export const inspectionChoicesSchema = z.object({
         ref: z.string().nullable(),
         titleEn: z.string().nullable(),
         titleAr: z.string().nullable(),
+        /** The approved revision, the newest one decided. */
+        revisionNo: z.number().int().positive(),
       }),
     )
     .optional(),

@@ -208,6 +208,7 @@ submittal:check	.	.	.	.	.	.	.	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 submittal:close	.	.	.	.	.	.	.	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 submittal:create	.	.	.	.	.	.	.	x	x	-	-	-	-	.	.	.	.	.	.	.	.	.
 submittal:edit	.	.	.	.	.	.	.	x	x	-	-	-	-	.	.	.	.	.	.	.	.	.
+submittal:pick_approved	.	.	.	.	.	.	.	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 submittal:reject	x	x	-	x	x	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.
 submittal:review	x	x	-	x	x	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.
 submittal:send_subcontractor	.	.	.	.	.	.	.	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.

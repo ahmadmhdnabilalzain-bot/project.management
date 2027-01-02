@@ -140,7 +140,7 @@ export const DELIVERY: NonNullable<InspectionDetail['material']> = {
 export const MATERIAL_CHOICES: InspectionChoices = {
   ...CHOICES,
   materialSubmittals: [
-    { id: id(30), ref: 'MT1-MAS-ST-0004', titleEn: 'Washed sand', titleAr: null },
+    { id: id(30), ref: 'MT1-MAS-ST-0004', titleEn: 'Washed sand', titleAr: null, revisionNo: 2 },
   ],
 };
 
