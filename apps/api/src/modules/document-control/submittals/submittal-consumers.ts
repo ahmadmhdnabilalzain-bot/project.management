@@ -5,9 +5,10 @@ import type { ConsumerDefinition } from '../../../platform/events/consumers/defi
 import type { EventLogger } from '../../../platform/events/observability/ports.js';
 import { RecordGrantService } from '../../../platform/grants/record-grant.service.js';
 import { rfiReadersOnActivationConsumer } from '../rfis/readers-on-activation.consumer.js';
+import { heldTransmittalsConsumer } from '../transmittals/send-held-on-activation.consumer.js';
 import { submittalReadersOnActivationConsumer } from './readers-on-activation.consumer.js';
 
-/** What gives a company the records it reads. None while document control is off. */
+/** What gives a company the records it reads, on its activation. None while document control is off. */
 export function submittalConsumers(
   logger: EventLogger,
   switches: ModuleSwitches,
@@ -15,5 +16,9 @@ export function submittalConsumers(
 ): readonly ConsumerDefinition[] {
   if (!switches.isEnabled('document-control')) return [];
   const deps = { database, grants: new RecordGrantService(new AuditWriter()), logger };
-  return [submittalReadersOnActivationConsumer(deps), rfiReadersOnActivationConsumer(deps)];
+  return [
+    submittalReadersOnActivationConsumer(deps),
+    rfiReadersOnActivationConsumer(deps),
+    heldTransmittalsConsumer(deps),
+  ];
 }

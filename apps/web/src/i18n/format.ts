@@ -35,8 +35,11 @@ export interface FormatterOptions {
   readonly timeZone?: string;
 }
 
-/** A date never breaks inside a sentence; a date and its time may part at the comma. */
-const whole = (text: string) => text.replace(/(?<![,،])[ \u202f]/g, '\u00a0');
+/**
+ * A date never breaks inside a sentence. A date and its time may part where the language joins
+ * them: after the comma, or before the Arabic "في", so that a narrow column can hold both.
+ */
+const whole = (text: string) => text.replace(/(?<![,،])[ \u202f](?!في[ \u202f])/g, '\u00a0');
 
 /** Locale-aware formatting. All formatting goes through here, never `toLocaleString` ad hoc. */
 export function createFormatters({

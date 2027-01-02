@@ -116,6 +116,7 @@ export const PRODUCT_MODULES = {
       'transmittal',
     ],
     recordTypes: [
+      'distribution_list',
       'drawing',
       'drawing_revision',
       'instruction_ai',

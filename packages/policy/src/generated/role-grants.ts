@@ -889,6 +889,7 @@ export const ROLE_GRANTS: Grants = {
       'submittal:view',
       'timesheet:approve',
       'timesheet:view',
+      'transmittal:view',
       'vendor:view',
       'wir:create',
       'wir:edit',

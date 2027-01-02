@@ -1,3 +1,15 @@
+import { TransmittalChoicesReader } from './transmittals/transmittal.choices.js';
+import { TransmittalSheets } from './transmittals/transmittal-sheet.js';
+import { transmittalSheetFiles } from './transmittals/transmittal.attachments.js';
+import { ConstructionIssue } from './transmittals/construction-issue.js';
+import { TransmittalIssuer } from './transmittals/transmittal.issuer.js';
+import { TransmittalSendController } from './transmittals/transmittal-send.controller.js';
+import { TransmittalSender } from './transmittals/transmittal.sender.js';
+import { DistributionListController } from './transmittals/distribution-list.controller.js';
+import { DistributionListService } from './transmittals/distribution-list.service.js';
+import { TransmittalController } from './transmittals/transmittal.controller.js';
+import { TransmittalRepository } from './transmittals/transmittal.repository.js';
+import { TransmittalService } from './transmittals/transmittal.service.js';
 import { AssistantTools } from '../../platform/assistant-tools/registry.js';
 import { rfiListTool } from './rfis/rfi.assistant-tool.js';
 import { submittalListTool } from './submittals/submittal.assistant-tool.js';
@@ -114,7 +126,10 @@ import { SHEET_READER } from './submittals/precheck/sheet-text.js';
 import { checkSlots } from './submittals/precheck/check-slots.js';
 import type { SheetTextReader } from '../../platform/documents/overlay/sandbox.js';
 import { SubmittalRepository } from './submittals/submittal.repository.js';
-import { submittalRegistration } from './submittals/submittal.registration.js';
+import {
+  buildSubmittalTransmittals,
+  submittalRegistration,
+} from './submittals/submittal.registration.js';
 import {
   MATERIAL_SAMPLES,
   type MaterialSamples,
@@ -147,6 +162,9 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
     WorkflowModule,
   ],
   controllers: [
+    TransmittalController,
+    DistributionListController,
+    TransmittalSendController,
     CloseoutController,
     DrawingController,
     DrawingNotesController,
@@ -163,6 +181,52 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
     WorkPackageController,
   ],
   providers: [
+    {
+      provide: TransmittalIssuer,
+      inject: [NumberingService, RecordGrantService, AuditWriter, CLOCK, Outbox],
+      useFactory: (
+        numbering: NumberingService,
+        grants: RecordGrantService,
+        audit: AuditWriter,
+        clock: Clock,
+        outbox: Outbox,
+      ) => {
+        const sheets = new TransmittalSheets(outbox);
+        return new TransmittalIssuer({ numbering, grants, audit, clock, sheets });
+      },
+    },
+    {
+      provide: TransmittalChoicesReader,
+      inject: [Database],
+      useFactory: (database: Database) => new TransmittalChoicesReader(database),
+    },
+    {
+      provide: TransmittalSender,
+      inject: [IdempotencyService, TransmittalIssuer, TransmittalService, CLOCK],
+      useFactory: (
+        idempotency: IdempotencyService,
+        issuer: TransmittalIssuer,
+        transmittals: TransmittalService,
+        clock: Clock,
+      ) => new TransmittalSender({ idempotency, issuer, transmittals, clock }),
+    },
+    {
+      provide: DistributionListService,
+      inject: [Database, AuditWriter, CLOCK],
+      useFactory: (database: Database, audit: AuditWriter, clock: Clock) =>
+        new DistributionListService({ database, audit, clock }),
+    },
+    {
+      provide: TransmittalService,
+      inject: [Database, AuditWriter, CLOCK],
+      useFactory: (database: Database, audit: AuditWriter, clock: Clock) =>
+        new TransmittalService({
+          database,
+          repository: new TransmittalRepository(),
+          audit,
+          clock,
+        }),
+    },
     { provide: DRAWING_APPROVAL, useValue: approvedSubmittalBehind },
     { provide: SHEET_SIZES, useValue: recordedSheets },
     {
@@ -186,6 +250,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
         DRAWING_APPROVAL,
         SHEET_SIZES,
         Outbox,
+        TransmittalIssuer,
       ],
       useFactory: (
         database: Database,
@@ -195,6 +260,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
         approval: DrawingApproval,
         sizes: SheetSizes,
         outbox: Outbox,
+        issuer: TransmittalIssuer,
       ) =>
         new DrawingService(
           database,
@@ -204,6 +270,8 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
           links,
           approval,
           pinHooks(sizes, outbox),
+          undefined,
+          new ConstructionIssue(issuer, audit),
         ),
     },
     { provide: CLOCK, useValue: systemClock },
@@ -402,6 +470,8 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
         SubmittalReviewersRepository,
         Outbox,
         CLOCK,
+        NumberingService,
+        AuditWriter,
         DEVIATION_REGISTER,
         MATERIAL_SAMPLES,
       ],
@@ -410,6 +480,8 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
         reviewers: SubmittalReviewersRepository,
         outbox: Outbox,
         clock: Clock,
+        numbering: NumberingService,
+        audit: AuditWriter,
         deviations: DeviationRegister,
         samples: MaterialSamples,
       ) => {
@@ -419,6 +491,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
           reviewers,
           reviews,
           new SubmittalReviewSheets(outbox, reviews),
+          buildSubmittalTransmittals(numbering, audit, clock, outbox),
           new MarkupSealing(deviations),
           submittalDays(clock),
           samples,
@@ -691,6 +764,7 @@ export class DocumentControlModule implements OnModuleInit, OnModuleDestroy {
     this.attachable.register(submittalRevisionFiles(this.database));
     this.attachable.register(rfiFiles(this.database));
     this.attachable.register(rfiAnswerFiles(this.database));
+    this.attachable.register(transmittalSheetFiles(this.database));
     this.workflows.register(submittalRegistration(this.submittalWorkflow));
     this.signable.register({
       ...signableSubmittalWith(submittalDays(this.clock)),

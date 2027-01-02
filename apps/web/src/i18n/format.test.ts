@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { createFormatters, DEFAULT_DIGIT_SYSTEM, localeTag } from './format';
 
+describe('an Arabic date with its time', () => {
+  it('may part before the time, and keeps the date whole', () => {
+    const shown = createFormatters({ language: 'ar' }).dateTime(Date.UTC(2027, 0, 2, 9, 18));
+
+    // One ordinary space, before "في": the only place the line may part.
+    expect(shown.split(' ')).toHaveLength(2);
+    expect(shown).toContain(' في\u00a0');
+  });
+});
+
 describe('localeTag', () => {
   it('builds_en_AE_and_ar_AE_tags_with_an_explicit_numbering_system', () => {
     expect(localeTag('en', 'latn')).toBe('en-AE-u-nu-latn');

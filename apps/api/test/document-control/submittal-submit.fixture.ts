@@ -1,3 +1,5 @@
+import { buildSubmittalTransmittals } from '../../src/modules/document-control/submittals/submittal.registration.js';
+import { systemClock } from '../../src/platform/events/clock.js';
 import { SEEDED_UNCHECKED } from '../../src/modules/document-control/submittals/precheck/checked-draft.js';
 import { randomUUID } from 'node:crypto';
 import { seedWorkPackage } from '../support/work-package.js';
@@ -172,6 +174,12 @@ async function start(publishChain: boolean): Promise<void> {
     reviewers,
     reviews,
     new SubmittalReviewSheets(new Outbox(), reviews),
+    buildSubmittalTransmittals(
+      new NumberingService({ debug: () => undefined }),
+      new AuditWriter(),
+      systemClock,
+      new Outbox(),
+    ),
   );
   const registry = new WorkflowRegistry(['submittal'], () => true);
   registry.register({ recordType: 'submittal', module: workflow, resolver: workflow });

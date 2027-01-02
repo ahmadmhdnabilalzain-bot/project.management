@@ -49,6 +49,7 @@ import type { ReviewSheetRequests } from './submittal-review-sheet.js';
 import { noReviewer, notFound, noLongerTheReviewer, ownWork } from './submittal.errors.js';
 import { type SubmittalDays, submittalDays } from './submittal-days.js';
 import type { SubmittalReviewersRepository } from './submittal-reviewers.repository.js';
+import type { SubmittalTransmittals } from './submittal-transmittals.js';
 import { SUBMITTAL_RECORD_TYPE, SUBMITTAL_REVISION_RECORD_TYPE } from './submittal.schema.js';
 
 const SAMPLE: SubmittalKind = 'material_sample';
@@ -67,6 +68,7 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
       'stepOpened' | 'stepDecided' | 'companyOfStep'
     >,
     private readonly sheets: ReviewSheetRequests,
+    private readonly transmittals: Pick<SubmittalTransmittals, 'stepOpened' | 'roundEnded'>,
     private readonly markup: Pick<MarkupSealing, 'seal' | 'assertSeen'> = new MarkupSealing(),
     private readonly days: SubmittalDays = submittalDays(),
     private readonly samples: MaterialSamples = noMaterialSamples,
@@ -172,7 +174,7 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
     const [candidate] = context.step.candidates;
     if (candidate === undefined) throw new Error(`Step ${context.step.id} opened for nobody.`);
     await this.keepReviewDue(tx, current.revisionId, context.step);
-    await this.reviews.stepOpened(tx, {
+    const opened = await this.reviews.stepOpened(tx, {
       tenantId: current.tenantId,
       projectId: current.projectId,
       revisionId: current.revisionId,
@@ -180,6 +182,16 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
       stepKey: context.step.key,
       stageIndex: context.step.stageIndex,
       organisationId: candidate.organisationId,
+    });
+    // A reassignment opens the same step again and hands nothing over.
+    if (!opened) return;
+    await this.transmittals.stepOpened(tx, {
+      revision: current,
+      cycle: context.cycle,
+      cause: context.cause,
+      stepId: context.step.id,
+      stageIndex: context.step.stageIndex,
+      toOrgId: candidate.organisationId,
     });
   }
 
@@ -279,6 +291,7 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
   }
 
   async onReturned(tx: TenantTransaction, event: ReturnedEvent): Promise<void> {
+    await this.sendBack(tx, event);
     await this.settle(
       tx,
       event,
@@ -294,6 +307,7 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
     // Its author's own withdrawal of a round under review is a recall; the module's is not.
     const recall = event.outcome === 'withdrawn' && event.closedBy === 'user';
     if (recall && (await this.backToAuthor(tx, event))) return;
+    if (event.outcome !== 'withdrawn') await this.sendBack(tx, event);
     const state = stateAfterEngine({
       status: 'closed',
       closeOutcome: event.outcome,
@@ -304,6 +318,17 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
       const { instanceId, cycle } = event;
       await this.samples.publishApproved(tx, { submittalId: event.record.id, instanceId, cycle });
     }
+  }
+
+  private async sendBack(tx: TenantTransaction, event: ReturnedEvent | ClosedEvent) {
+    const decided = event.decisions.at(-1);
+    if (decided === undefined) return;
+    await this.transmittals.roundEnded(tx, {
+      revision: await this.current(tx, event.record.id),
+      cycle: event.cycle,
+      cause: event.cause,
+      decidedStepId: decided.stepId,
+    });
   }
 
   /**
@@ -373,6 +398,7 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
     const [row] = await tx
       .select({
         revisionId: submittalRevisions.id,
+        revisionNo: submittalRevisions.revisionNo,
         kind: submittals.kind,
         ownerOrgId: submittalRevisions.ownerOrgId,
         tenantId: submittalRevisions.tenantId,

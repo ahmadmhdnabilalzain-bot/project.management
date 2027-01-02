@@ -188,6 +188,15 @@ export {
 } from '../../../modules/document-control/baselines/baseline.schema.js';
 export { reviewRoutingRules } from '../../../modules/document-control/submittals/routing/routing-rule.schema.js';
 export {
+  transmittalItems,
+  transmittalRecipients,
+  transmittals,
+} from '../../../modules/document-control/transmittals/transmittal.schema.js';
+export {
+  distributionListMembers,
+  distributionLists,
+} from '../../../modules/document-control/transmittals/distribution-list.schema.js';
+export {
   markupAnnotations,
   markupDrafts,
   markupLayers,

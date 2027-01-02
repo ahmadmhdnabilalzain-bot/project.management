@@ -6,6 +6,8 @@ import { ASSISTANT_CHAT_ROUTES, ASSISTANT_ROUTES } from './assistant/index.js';
 import { BLOCKER_ROUTES } from './blockers/index.js';
 import { EXPORT_ROUTES } from './documents/exports.js';
 import { CHAT_ROUTES } from './chat/index.js';
+import { TRANSMITTAL_ROUTES } from './documents/transmittals.js';
+import { DISTRIBUTION_LIST_ROUTES } from './documents/distribution-lists.js';
 import { RESPONSIBILITY_ROUTES } from './responsibility/index.js';
 import type { RouteContract } from './route-contract.js';
 import { SEARCH_ROUTES } from './search/index.js';
@@ -42,6 +44,8 @@ export const ALL_ROUTES: readonly RouteContract[] = [
   ...BLOCKER_ROUTES,
   ...EXPORT_ROUTES,
   ...CHAT_ROUTES,
+  ...TRANSMITTAL_ROUTES,
+  ...DISTRIBUTION_LIST_ROUTES,
   ...RESPONSIBILITY_ROUTES,
   ...SEARCH_ROUTES,
 ];

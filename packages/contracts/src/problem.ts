@@ -23,6 +23,8 @@ export const PROBLEM_CODES = {
   itemNotIssuedForTender: 'ITEM_NOT_ISSUED_FOR_TENDER',
   /** 422: an id in the request body names something that is missing or hidden for this tenant. */
   referenceInvalid: 'REFERENCE_INVALID',
+  /** A company addressed may not read a document the transmittal would list (design 02 §2.8). */
+  transmittalRecipientNotEntitled: 'TRANSMITTAL_RECIPIENT_NOT_ENTITLED',
   /** 422: the project has no code yet, so its records cannot be numbered (`NumberingService`). */
   projectCodeMissing: 'PROJECT_CODE_MISSING',
   /** 422: a number pattern is outside the closed grammar (spec 02 section 4.2). */
