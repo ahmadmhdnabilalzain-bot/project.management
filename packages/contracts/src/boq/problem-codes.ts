@@ -28,6 +28,16 @@ export const BOQ_PROBLEM_CODES = {
   boqCommentTurn: 'BOQ_COMMENT_TURN',
   /** An answer the consultant reads holds no amount. */
   boqAnswerHasAmount: 'BOQ_ANSWER_HAS_AMOUNT',
+  /** A length or an area on a page with no scale yet. */
+  boqNoScale: 'BOQ_NO_SCALE',
+  /** The points make no measurement: too few, crossing themselves, or enclosing nothing. */
+  boqBadOutline: 'BOQ_BAD_OUTLINE',
+  /** The page has no such size, or the points lie outside it. */
+  boqOffSheet: 'BOQ_OFF_SHEET',
+  /** The page holds as many measurements as it may. */
+  boqSheetFull: 'BOQ_SHEET_FULL',
+  /** The measured unit does not fit the unit of the item, or more is deducted than measured. */
+  boqUnitMismatch: 'BOQ_UNIT_MISMATCH',
   /** The contract is not one your company takes part in. */
   boqContractInvalid: 'BOQ_CONTRACT_INVALID',
 } as const;

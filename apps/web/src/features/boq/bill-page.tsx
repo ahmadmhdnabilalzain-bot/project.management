@@ -21,6 +21,8 @@ import { CommentsSection } from './comments-section';
 import { ImportDialog } from './import-dialog';
 import { ItemDialog } from './item-dialog';
 import { ItemsTable } from './items-table';
+import { useCarry, useMeasuredItems } from './measure/measure-queries';
+import { CommandError } from './command-error';
 import { REGISTER_PATH } from './paths';
 import { PriceDialog } from './price-dialog';
 import { ReviewActions } from './review-actions';
@@ -59,6 +61,8 @@ function Bill({ projectId, bill }: { readonly projectId: string; readonly bill: 
   const may = (action: BoqAction) => bill.actions.includes(action);
   const list = useBillItems(user, projectId, bill.id);
   const prices = useBillPrices(user, projectId, bill.id, may('view_price'));
+  const measuredItems = useMeasuredItems(user, projectId, bill.id);
+  const carry = useCarry(user, projectId, bill.id);
   const [open, setOpen] = useState<Open>();
   const [done, setDone] = useState('');
   const close = () => {
@@ -68,6 +72,18 @@ function Bill({ projectId, bill }: { readonly projectId: string; readonly bill: 
     ? new Map<string, BoqItemPrice>(prices.data.prices.map((price) => [price.itemId, price]))
     : undefined;
   const items = list.items ?? [];
+  const measured = measuredItems.data?.items.length
+    ? {
+        projectId,
+        byItem: new Map(measuredItems.data.items.map((each) => [each.itemId, each])),
+        isCarrying: carry.isPending,
+        onUse: may('edit')
+          ? (item: BoqItem) => {
+              carry.mutate({ itemId: item.id, ifMatch: item.rowVersion });
+            }
+          : undefined,
+      }
+    : undefined;
   const openAs = (kind: 'edit' | 'price') => (item: BoqItem) => {
     setOpen({ kind, item });
   };
@@ -110,6 +126,7 @@ function Bill({ projectId, bill }: { readonly projectId: string; readonly bill: 
           {t('comments.revision', { number: bill.revisionNo })}
         </span>
       </p>
+      {carry.error !== null && <CommandError error={carry.error} />}
       {bill.returned && <Returned returned={bill.returned} />}
       <p role="status" className="mb-2 text-sm">
         {done}
@@ -145,6 +162,7 @@ function Bill({ projectId, bill }: { readonly projectId: string; readonly bill: 
               priced={prices.data}
               onEdit={may('edit') ? openAs('edit') : undefined}
               onPrice={may('edit_price') ? openAs('price') : undefined}
+              measured={measured}
             />
           ))}
         </div>

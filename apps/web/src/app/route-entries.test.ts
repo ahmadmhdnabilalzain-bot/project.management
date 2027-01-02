@@ -93,6 +93,7 @@ describe('route entries', () => {
       'blockers',
       'boq',
       'boq-bill',
+      'boq-measure',
       'company-expiry',
       'company-papers',
       'company-people',

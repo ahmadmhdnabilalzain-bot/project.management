@@ -300,3 +300,4 @@ export {
   boqReviewComment,
   boqReviewPriceComment,
 } from '../../../modules/boq/persistence/review-schema.js';
+export { boqMeasurement, drawingScale } from '../../../modules/boq/persistence/measure-schema.js';

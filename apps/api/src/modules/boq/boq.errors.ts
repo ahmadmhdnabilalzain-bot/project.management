@@ -68,3 +68,21 @@ export const redactedPriceError = (error: unknown): Error => {
   if (code === '42501' && String(message).includes('row-level security')) return boqForbidden();
   return new Error(`A price could not be stored (${typeof code === 'string' ? code : 'unknown'}).`);
 };
+
+export const boqSheetNotFound = () => refuse(PROBLEM_CODES.notFound, 404, 'Drawing not found.');
+export const boqMeasurementNotFound = () =>
+  refuse(PROBLEM_CODES.notFound, 404, 'Measurement not found.');
+export const boqNoScale = () =>
+  refuse(BOQ_PROBLEM_CODES.boqNoScale, 422, 'Set the scale of this page first.');
+export const boqBadOutline = () =>
+  refuse(BOQ_PROBLEM_CODES.boqBadOutline, 422, 'These points make no measurement.');
+export const boqOffSheet = () =>
+  refuse(BOQ_PROBLEM_CODES.boqOffSheet, 422, 'The page or a point is not on the sheet.');
+export const boqUnitMismatch = () =>
+  refuse(
+    BOQ_PROBLEM_CODES.boqUnitMismatch,
+    422,
+    'The measurements do not add up to a quantity in the unit of the item.',
+  );
+export const boqSheetFull = () =>
+  refuse(BOQ_PROBLEM_CODES.boqSheetFull, 422, 'The page holds as many measurements as it may.');

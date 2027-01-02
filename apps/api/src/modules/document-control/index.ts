@@ -6,3 +6,10 @@ export {
   seriesOf,
 } from './document-control.numbering.js';
 export { findTenderDocuments, type TenderDocument } from './register/tender-documents.js';
+export {
+  type DrawingRevisionRef,
+  findMeasurableRevision,
+  findRevisionRefs,
+  mayOpenDrawings,
+  type MeasurableRevision,
+} from './register/measurable-sheets.js';

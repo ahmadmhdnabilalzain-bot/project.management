@@ -137,7 +137,12 @@
     "noReview": "Only a bill of your main contract is sent for review.",
     "noReviewer": "Nobody can review this bill yet. The contract needs an engineer, and the engineer and the employer each need a person who may review it. Ask the project administrator.",
     "commentsOpen": "Answer every open comment before sending again.",
-    "answerHasAmount": "Write no amount of money in this text."
+    "answerHasAmount": "Write no amount of money in this text.",
+    "noScale": "Set the scale of this page first.",
+    "badOutline": "These points make no measurement. Draw the outline again without crossing lines.",
+    "offSheet": "A point is outside the sheet.",
+    "sheetFull": "This page holds as many measurements as it may.",
+    "unitMismatch": "The measurements do not add up to a quantity in the unit of this item."
   },
   "status": {
     "draft": "Draft",
@@ -202,5 +207,74 @@
       "consultant": "Returned by the consultant",
       "employer": "Returned by the employer"
     }
+  },
+  "measure": {
+    "open": "Measure",
+    "title": "Measure {{ref}}, revision {{code}}",
+    "failed": "The measurements could not be loaded",
+    "setScale": "Set scale",
+    "correctScale": "Correct scale",
+    "tool": {
+      "length": "Length",
+      "area": "Area",
+      "count": "Count"
+    },
+    "drawing": {
+      "scale": "Click the two ends of a distance you know. Points: {{count}}.",
+      "length": "Click along the length. Points: {{count}}.",
+      "area": "Click the corners of the area. Points: {{count}}.",
+      "count": "Click each thing to count. Points: {{count}}."
+    },
+    "printedScale": "Use the printed scale",
+    "finish": "Finish",
+    "undo": "Undo point",
+    "superseded": "A newer revision of this drawing is published. These measurements are on the older one.",
+    "notReady": "This file is not ready to be measured yet. Try again in a few minutes.",
+    "scaleTitle": "Scale of this page",
+    "distance": "Real distance between the two points, in metres",
+    "ratio": "Printed scale 1 to",
+    "badNumber": "Enter a number above zero.",
+    "saveTitle": {
+      "length": "Save length",
+      "area": "Save area",
+      "count": "Save count"
+    },
+    "editTitle": "Edit measurement",
+    "label": "Name",
+    "badLabel": "Give the measurement a name.",
+    "multiplier": {
+      "length": "Height in metres, to make a wall area (optional)",
+      "area": "Depth in metres, to make a volume (optional)",
+      "count": "Number for each point (optional)"
+    },
+    "deduction": "Take this off the total",
+    "bill": "Bill",
+    "item": "Item",
+    "noItem": "Not for an item yet",
+    "chooseItem": "Choose an item",
+    "remove": "Remove measurement",
+    "onPage": "Measured on page {{page}}",
+    "noScale": "No scale is set. A count needs none.",
+    "scaleRatio": "Scale 1:{{ratio}}",
+    "scaleDistance": "Scale set from a distance of {{metres}} m",
+    "none": "Nothing is measured on this page.",
+    "deducted": "Deducted",
+    "forItem": "For item {{item}}",
+    "show": "Show",
+    "showNamed": "Show {{label}} on the sheet",
+    "editNamed": "Edit {{label}}",
+    "unit": {
+      "m": "m",
+      "m2": "m²",
+      "m3": "m³",
+      "nr": "nr"
+    },
+    "column": "From drawings",
+    "count": "Measurements: {{count}}",
+    "misfit": "The units do not fit",
+    "source": "{{number}} {{code}}",
+    "old": "Superseded",
+    "use": "Use",
+    "useNamed": "Use the measured quantity for item {{item}}"
   }
 }

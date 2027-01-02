@@ -78,7 +78,8 @@
     "askedNotOpen": "The revision you asked for is not open to your company. Ask {{originator}} for it.",
     "downloadRefused": "This file is not available to your company or your role.",
     "wip": "In progress, only your company",
-    "shared": "Shared for review"
+    "shared": "Shared for review",
+    "measure": "Measure"
   },
   "state": {
     "current": "Current",

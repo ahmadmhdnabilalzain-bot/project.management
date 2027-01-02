@@ -9,6 +9,7 @@ import { useCan } from '../../shell/permissions';
 import { useDocumentTitle } from '../../shell/use-document-title';
 import { useProjectId } from '../../shell/use-project-id';
 import { useSignedInUser } from '../auth/session-context';
+import { MEASURE_PATH } from '../boq/measure/paths';
 import { useDrawing, useDrawingFile, useRefusedFile } from './drawing-queries';
 import { Details, Revisions } from './drawing-side';
 import { PrintAction } from './print-action';
@@ -28,6 +29,9 @@ import { SheetPanel, type SheetPanelProps } from './sheet-panel';
 import { Statement } from './sheet-statement';
 
 const DRAWING_PATH = '/projects/$projectId/document-control/drawings/$drawingId';
+/** Who may measure on a sheet for a bill; the server decides again. */
+const MEASURE_PERMISSION = 'boq:edit';
+
 /** The strip that says not to build from what is on screen. */
 const WARNING =
   'flex flex-wrap items-center justify-between gap-3 rounded-card border border-critical-line bg-critical-tint p-4 font-medium text-critical';
@@ -136,6 +140,15 @@ function Drawing({
                 // What one revision's download said is not said of another.
                 <Fragment key={revision.id}>
                   <Download projectId={projectId} drawingId={drawing.id} revision={revision} />
+                  {can(MEASURE_PERMISSION) && !isUnmade && (
+                    <Link
+                      to={MEASURE_PATH}
+                      params={{ projectId, drawingId: drawing.id, revisionId: revision.id }}
+                      className={buttonStyles('secondary')}
+                    >
+                      {t('drawing.measure')}
+                    </Link>
+                  )}
                   {can(DOWNLOAD_PERMISSION) && (
                     <PrintAction projectId={projectId} drawingId={drawing.id} revision={revision} />
                   )}

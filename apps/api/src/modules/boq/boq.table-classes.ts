@@ -6,8 +6,10 @@ export const tableClasses: AreaTableClasses = {
   boq_bill: 'GRT',
   boq_item: 'GRT',
   boq_item_price: 'PRV',
+  boq_measurement: 'PRV',
   boq_review_comment: 'GRT',
   boq_review_price_comment: 'CON',
   boq_revision: 'GRT',
   boq_section: 'GRT',
+  drawing_scale: 'PRV',
 };

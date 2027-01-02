@@ -18,7 +18,7 @@ describe('the record modules of the worker', () => {
   it('knows a submittal, and refuses it once document control is switched off', () => {
     expect(registryWithout().forRecordType('submittal')).toBeInstanceOf(SubmittalWorkflow);
     expect(() =>
-      registryWithout('quality', 'document-control', 'tendering').forRecordType('submittal'),
+      registryWithout('boq', 'quality', 'document-control', 'tendering').forRecordType('submittal'),
     ).toThrow(ModuleDisabledError);
   });
 

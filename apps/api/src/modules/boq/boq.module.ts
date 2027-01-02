@@ -14,6 +14,9 @@ import { BoqPriceService } from './boq-price.service.js';
 import { BoqAccess } from './boq.access.js';
 import { BoqController } from './boq.controller.js';
 import { BoqService } from './boq.service.js';
+import { BoqMeasureController } from './measure/measure.controller.js';
+import { BoqMeasureService } from './measure/measure.service.js';
+import { BoqMeasuredService } from './measure/measured.service.js';
 import { boqRegistration, buildBoqWorkflow } from './review/boq.registration.js';
 import { BoqCommentController } from './review/boq-comment.controller.js';
 import { BoqCommentService } from './review/boq-comment.service.js';
@@ -29,7 +32,7 @@ import {
 /** The bill of quantities (`docs/design/bill-of-quantities.md`, slice BOQ-1). */
 @Module({
   imports: [IdempotencyModule, WorkflowModule],
-  controllers: [BoqController, BoqCommentController],
+  controllers: [BoqController, BoqCommentController, BoqMeasureController],
   providers: [
     {
       provide: BoqAccess,
@@ -70,6 +73,22 @@ import {
       provide: BoqImportService,
       inject: [BoqService, AuditWriter],
       useFactory: (bills: BoqService, audit: AuditWriter) => new BoqImportService(bills, audit),
+    },
+    {
+      provide: BoqMeasureService,
+      inject: [BoqAccess, BoqService, AuditWriter, { token: AUTHZ_OPTIONS, optional: true }],
+      useFactory: (
+        access: BoqAccess,
+        bills: BoqService,
+        audit: AuditWriter,
+        policy?: DecideOptions,
+      ) => new BoqMeasureService({ access, bills, audit, policy: policy ?? {} }),
+    },
+    {
+      provide: BoqMeasuredService,
+      inject: [BoqService, AuditWriter],
+      useFactory: (bills: BoqService, audit: AuditWriter) =>
+        new BoqMeasuredService({ bills, audit }),
     },
     {
       provide: BoqPriceService,

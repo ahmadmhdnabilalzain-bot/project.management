@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Button, DataTable, type DataTableColumn } from '../../components/ui';
 import { useFormatters } from '../../i18n/use-formatters';
 import { formatAmount } from '../contracts/money';
+import { measuredColumn, type MeasuredColumn } from './measure/measured-column';
 
 export interface ItemsTableProps {
   readonly caption: string;
@@ -13,9 +14,12 @@ export interface ItemsTableProps {
   readonly priced: Pick<BoqPriceList, 'basis' | 'agreedTotalMinor'> | undefined;
   readonly onEdit: ((item: BoqItem) => void) | undefined;
   readonly onPrice: ((item: BoqItem) => void) | undefined;
+  /** What the caller's company measured, by item id; `undefined` when nothing of the bill is. */
+  readonly measured?: MeasuredColumn | undefined;
 }
 
-export function ItemsTable({ caption, items, prices, priced, onEdit, onPrice }: ItemsTableProps) {
+export function ItemsTable(props: ItemsTableProps) {
+  const { caption, items, prices, priced, onEdit, onPrice, measured } = props;
   const { t, i18n } = useTranslation('boq');
   const { locale } = useFormatters();
   const isArabic = i18n.language.startsWith('ar');
@@ -48,6 +52,7 @@ export function ItemsTable({ caption, items, prices, priced, onEdit, onPrice }: 
       cell: (item) => <span className="numbers">{item.quantity}</span>,
     },
   ];
+  if (measured) columns.push(measuredColumn(measured, t('measure.column')));
   if (prices) {
     const isAsSent = priced?.basis === 'agreed';
     columns.push(
