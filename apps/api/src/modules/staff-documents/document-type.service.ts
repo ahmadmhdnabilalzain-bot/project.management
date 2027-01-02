@@ -18,7 +18,7 @@ import {
   type ListDocumentTypesQuery,
   lockedFieldsIn,
   type PatchDocumentType,
-} from './staff-documents.contract.js';
+} from '@pm/contracts';
 import { documentTypeResponse, type TypeRow } from './responses.js';
 import { notFound, typeCodeDuplicate, typeLocked } from './staff-documents.errors.js';
 import { documentRequirements, documentTypes } from './staff-documents.schema.js';

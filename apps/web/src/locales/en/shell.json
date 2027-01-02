@@ -30,8 +30,11 @@
     "siteSettings": "Site settings",
     "rfis": "Requests for information",
     "orgChart": "Organisation",
-    "risks": "Risks",
-    "setUp": "Set-up"
+    "responsibility": "Responsibilities",
+    "progress": "Progress",
+    "paymentClaims": "Payment claims",
+    "setUp": "Set-up",
+    "risks": "Risks"
   },
   "projects": {
     "none": "No project selected",
@@ -67,6 +70,9 @@
     "siteSettings": "Reporting times and who reports.",
     "rfis": "Questions on the drawings and specifications, and their answers.",
     "orgChart": "Companies, seats and who holds them.",
+    "responsibility": "Who answers for each trade and work package.",
+    "progress": "Planned against real progress.",
+    "paymentClaims": "Where each payment claim stands, and how late it is.",
     "risks": "What could go wrong, and who is watching it."
   },
   "partyType": {

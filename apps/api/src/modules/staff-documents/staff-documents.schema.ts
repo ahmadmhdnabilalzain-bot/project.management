@@ -28,7 +28,7 @@ import {
   STAFF_TIERS,
   STATUS_CATEGORIES,
   SUBJECT_KINDS,
-} from './vocabulary.js';
+} from '@pm/contracts';
 
 /**
  * Reference data of staff and company documents (design
