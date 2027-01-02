@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { isRefusal } from '../../api/errors';
 import {
   Badge,
   Button,
@@ -12,19 +13,20 @@ import {
 } from '../../components/ui';
 import type { Company } from '@pm/contracts';
 import { useCompanyCan } from '../../shell/company-permissions';
-import { useDocumentTitle } from '../../shell/use-document-title';
+import { useRefusableTitle } from '../../shell/use-refusable-title';
 import { useSignedInUser } from '../auth/session-context';
 import { CompanyDialog } from './company-dialog';
 import { useCompanyName } from './company-name';
 import { useCompanies } from './queries';
 import { SetupTabs } from './setup-tabs';
+import { NotFoundPage } from '../../routes/not-found-page';
 
 export function CompaniesPage() {
   const { t } = useTranslation(['setup', 'shell']);
-  useDocumentTitle(t('companies.title'));
   const can = useCompanyCan();
   const nameOf = useCompanyName();
   const companies = useCompanies(useSignedInUser());
+  useRefusableTitle(t('companies.title'), companies.error);
   const [isAdding, setAdding] = useState(false);
 
   const mayAdd = can('organisation:create');
@@ -62,6 +64,8 @@ export function CompaniesPage() {
       cell: (company) => t(company.canSignIn ? 'companies.canSignIn' : 'companies.recordOnly'),
     },
   ];
+
+  if (isRefusal(companies.error)) return <NotFoundPage />;
 
   return (
     <>

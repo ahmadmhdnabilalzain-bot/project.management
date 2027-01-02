@@ -14,6 +14,8 @@ import { NOTIFICATION_SOURCES, type NotificationSources } from './registration.j
  */
 @Module({
   controllers: [NotificationController, MyWorkController],
+  // The dashboard's sources of My Work and ball in court read through these.
+  exports: [MyWork, NotificationFeed],
   providers: [
     {
       provide: MyWork,

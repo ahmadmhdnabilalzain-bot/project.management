@@ -2,6 +2,7 @@ import { INSPECTION_STATUSES, type InspectionStatus } from '@pm/contracts';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { isRefusal } from '../../api/errors';
 import {
   Badge,
   Button,
@@ -11,7 +12,7 @@ import {
   Select,
   Skeleton,
 } from '../../components/ui';
-import { useDocumentTitle } from '../../shell/use-document-title';
+import { useRefusableTitle } from '../../shell/use-refusable-title';
 import { useProjectId } from '../../shell/use-project-id';
 import { useSignedInUser } from '../auth/session-context';
 import { ChoicesError } from './choices-error';
@@ -20,13 +21,13 @@ import { NodePath } from './node-path';
 import { useCreateInspection, useInspectionChoices, useInspectionList } from './queries';
 import { RequestDialog } from './request-dialog';
 import { useSlotTime } from './slot-time';
+import { NotFoundPage } from '../../routes/not-found-page';
 
 export const INSPECTION_PATH = '/projects/$projectId/quality/inspections/$inspectionId';
 
 /** The work inspection requests the caller's company may see, newest first. */
 export function InspectionsPage() {
   const { t } = useTranslation('quality');
-  useDocumentTitle(t('inspections.title'));
   const projectId = useProjectId() ?? '';
   const user = useSignedInUser();
   const navigate = useNavigate();
@@ -35,12 +36,15 @@ export function InspectionsPage() {
   const [status, setStatus] = useState<InspectionStatus>();
   const [isCreating, setCreating] = useState(false);
   const list = useInspectionList(user, projectId, status);
+  useRefusableTitle(t('inspections.title'), list.error);
   const choices = useInspectionChoices(user, projectId);
   const create = useCreateInspection(user, projectId);
   const rows = list.data?.pages.flatMap((page) => page.items) ?? [];
 
   const openRecord = (inspectionId: string) =>
     navigate({ to: INSPECTION_PATH, params: { projectId, inspectionId } });
+
+  if (isRefusal(list.error)) return <NotFoundPage />;
 
   return (
     <>
