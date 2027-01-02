@@ -81,9 +81,19 @@ per installation, with a random 256-bit key held in the keystore. No file of the
 site data. The picker's and the encoder's temporary pictures are removed once read. SQLCipher rests
 on the device build, which has not been made yet: it is not proven.
 
-**A lost phone.** The data is encrypted and behind the screen lock. An administrator ends the person's
-sessions; the phone then gets `401` at its next contact and removes what it holds once the person is
-confirmed gone. A phone that never connects again is not wiped: we do not promise remote wipe.
+**Sign-out** sends the refresh token to the sign-in server's logout endpoint, so that a copy of it is
+worth nothing. Without a signal it is kept in the keystore, up to five sign-ins and for no longer
+than a token lives, and sent at the next one; the screen says so until the server confirms. The
+sign-in always asks for the password (`prompt=login`), so a browser still signed in, by the web app
+for instance, cannot sign the next person in as the previous one.
+
+**A lost phone.** The data is encrypted and behind the screen lock. An administrator signs the person
+out in the sign-in server's console (*Users → the person → Sessions → Sign out*); that ends the
+offline sign-in of the phone too, as does a reset of the second factor, which makes the same call.
+**Resetting the password does not.** The phone is refused at its next renewal, at the latest when
+its access token ends (five minutes). The test `mobile-sign-out.keycloak` holds the console's and the
+password's behaviour against the pinned Keycloak. A phone that never connects again is not wiped: we
+do not promise remote wipe.
 
 ## 6. Unsent work
 

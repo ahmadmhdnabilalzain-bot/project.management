@@ -8,6 +8,7 @@ import { Outbox } from '../core/outbox';
 import { sealable } from '../core/sealable';
 import type { Fetch, Store } from '../core/ports';
 import { Session } from '../core/session';
+import type { SignOuts } from '../core/sign-outs';
 import { codec, toBase64 } from '../platform/codec';
 import { warn } from '../platform/log';
 import { openStore, secrets } from '../platform/store';
@@ -30,6 +31,7 @@ export interface Services {
 export async function createServices(
   installation: Installation,
   ended: () => void,
+  signOuts: SignOuts,
 ): Promise<Services> {
   // One database per installation (L-059).
   const digest = await Crypto.digestStringAsync(
@@ -45,6 +47,8 @@ export async function createServices(
     fetch: appFetch,
     now,
     ended,
+    leave: (token) =>
+      signOuts.add({ issuer: installation.issuer, clientId: installation.clientId, token }),
     report: warn,
   });
   return {

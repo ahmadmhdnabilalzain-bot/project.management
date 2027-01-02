@@ -18,6 +18,8 @@ export const LIMITS = {
   photoBytes: 10 * 1024 * 1024,
   totalBytes: 60 * 1024 * 1024,
 } as const;
+/** The refusal kept on an entry whose photo the server will not take. */
+export const PHOTO_REFUSED = 'PHOTO_REFUSED';
 /** Another person's unsent work is removed after this. */
 const OTHERS_KEPT_MS = 14 * DAY_MS;
 
@@ -253,7 +255,14 @@ export class Outbox {
       `/v1/projects/${entry.projectId}/attachments/${attachmentId}`,
       attachmentSchema,
     );
-    if (known.status !== 'pending_upload') return this.saveSent(entry, photo.id);
+    // Refused for what it is: the entry stays, shown with the reason.
+    if (known.status === 'infected' || known.status === 'rejected') {
+      throw new ApiError(422, PHOTO_REFUSED);
+    }
+    // `deleted`: the server swept the unused place, so it does not have the photo.
+    if (known.status !== 'pending_upload' && known.status !== 'deleted') {
+      return this.saveSent(entry, photo.id);
+    }
     await this.saveWith(entry, photo.id, { attempt: photo.attempt + 1 });
     throw new OfflineError();
   }

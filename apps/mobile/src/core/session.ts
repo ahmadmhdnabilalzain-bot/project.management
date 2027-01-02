@@ -55,6 +55,8 @@ export class Session {
       readonly now: Clock;
       /** Called whenever the sign-in ends, so that nothing signed in stays on screen. */
       readonly ended?: () => void;
+      /** Notes a refresh token this app drops, so that it is ended at the sign-in server too. */
+      readonly leave?: (refreshToken: string) => Promise<void>;
       readonly report?: (message: string, error: unknown) => void;
     },
   ) {}
@@ -117,11 +119,16 @@ export class Session {
       throw new SignedOutError();
     }
     const parsed = tokenSchema.safeParse(body);
-    if (asOf !== this.ended) throw new SignedOutError();
+    if (asOf !== this.ended) {
+      // Signed out while this answer was on its way: what it brought must not stay alive.
+      if (parsed.success) await this.drop(parsed.data.refresh_token);
+      throw new SignedOutError();
+    }
     // Anything else may pass: the refresh token is kept.
     if (!response.ok || !parsed.success) throw new OfflineError();
     // Before anything is kept or sent: this token must be meant for the address in use.
     if (!isFor(parsed.data.access_token, installation.origin)) {
+      await this.drop(parsed.data.refresh_token);
       await this.end();
       throw new WrongAddressError();
     }
@@ -130,6 +137,7 @@ export class Session {
     if (this.endedSince(asOf)) {
       this.unsaved = null;
       await this.deps.secrets.remove(REFRESH_KEY);
+      await this.drop(parsed.data.refresh_token);
       throw new SignedOutError();
     }
     this.access = {
@@ -152,6 +160,22 @@ export class Session {
   /** A method, so that the compiler does not assume nothing changed across an await. */
   private endedSince(asOf: number): boolean {
     return asOf !== this.ended;
+  }
+
+  /** The person leaves: the sign-in is to be ended at its server, not only forgotten here. */
+  async signOut(): Promise<void> {
+    const refreshToken = await this.refreshToken();
+    if (refreshToken !== null) await this.drop(refreshToken);
+    await this.end();
+  }
+
+  /** Never fails: nobody is kept signed in because a note could not be written. */
+  private async drop(refreshToken: string): Promise<void> {
+    try {
+      await this.deps.leave?.(refreshToken);
+    } catch (error) {
+      this.deps.report?.('The sign-in could not be noted to be ended', error);
+    }
   }
 
   /** Forgets the tokens. Unsent work is not touched: it waits for the same person. */

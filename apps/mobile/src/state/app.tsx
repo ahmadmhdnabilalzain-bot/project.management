@@ -18,12 +18,14 @@ import { secrets } from '../platform/store';
 import { discardLeftovers } from '../platform/temporary';
 import { askForCode } from '../platform/sign-in';
 import { warn } from '../platform/log';
-import { createServices, type Services } from './services';
+import { appFetch, createServices, type Services } from './services';
+import { useSignOuts } from './use-sign-outs';
 
 const INSTALLATION_KEY = 'installation';
 const COMPANY_KEY = 'company';
 
-export type Phase = 'starting' | 'connect' | 'sign-in' | 'ready';
+/** `failed`: what the app keeps could not be read. Nothing is removed; it can be tried again. */
+export type Phase = 'starting' | 'failed' | 'connect' | 'sign-in' | 'ready';
 
 interface AppState {
   readonly phase: Phase;
@@ -37,6 +39,10 @@ interface AppState {
   readonly reload: () => Promise<void>;
   /** Removes everything kept for this installation, the sign-in included. */
   readonly signOut: () => Promise<void>;
+  /** Sign-ins left here that their server has not confirmed as ended. */
+  readonly unended: number;
+  /** Starts the app again after `failed`. */
+  readonly retry: () => void;
 }
 
 const Context = createContext<AppState | null>(null);
@@ -59,6 +65,7 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
   const [me, setMe] = useState<MobileMe | null>(null);
   /** An account still being loaded when the person signs out must not bring them back. */
   const loads = useRef(latest()).current;
+  const { signOuts, unended, endLeft } = useSignOuts(appFetch);
 
   // Nobody's name or projects stay on screen once the sign-in has ended.
   const signedOut = useCallback(() => {
@@ -84,7 +91,10 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
         );
         if (!wanted()) return false;
         const { userId, organisationId } = read.value;
-        await claim(current.store, `${userId}:${organisationId ?? 'none'}`);
+        // With the drawings held still: a sheet of the earlier person is not written afterwards.
+        await current.drawings.hold(() =>
+          claim(current.store, `${userId}:${organisationId ?? 'none'}`),
+        );
         if (!wanted()) return false;
         setMe(read.value);
         setPhase('ready');
@@ -101,21 +111,28 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
 
   const start = useCallback(
     async (installation: Installation) => {
-      const created = await createServices(installation, signedOut);
+      const created = await createServices(installation, signedOut, signOuts);
       setServices(created);
       await load(created);
     },
-    [load, signedOut],
+    [load, signedOut, signOuts],
   );
 
-  useEffect(() => {
-    void (async () => {
+  const open = useCallback(async () => {
+    try {
       discardLeftovers();
       const kept = await secrets.read(INSTALLATION_KEY);
       if (kept === null) setPhase('connect');
       else await start(JSON.parse(kept) as Installation);
-    })();
+    } catch (error) {
+      warn('The app could not start', error);
+      setPhase('failed');
+    }
   }, [start]);
+
+  useEffect(() => {
+    void Promise.resolve().then(open);
+  }, [open]);
 
   const value = useMemo<AppState>(
     () => ({
@@ -129,6 +146,9 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       },
       async signIn() {
         if (services === null) return false;
+        // First, while offline nothing else could happen either: an end sent after a new sign-in
+        // could reach the sign-in server's session of that one.
+        await endLeft();
         const code = await askForCode(services.installation);
         if (code === null) return false;
         // Whoever was here before is not shown to whoever comes now, even without a signal.
@@ -148,16 +168,22 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       async signOut() {
         if (services === null) return;
         loads.cancel();
-        await services.session.end();
+        await services.session.signOut();
         await services.destroy();
         discardLeftovers();
         await secrets.remove(INSTALLATION_KEY);
         setServices(null);
         setMe(null);
         setPhase('connect');
+        void endLeft();
+      },
+      unended,
+      retry() {
+        setPhase('starting');
+        void open();
       },
     }),
-    [phase, services, me, start, load, loads],
+    [phase, services, me, start, load, loads, unended, open, endLeft],
   );
 
   return <Context.Provider value={value}>{children}</Context.Provider>;

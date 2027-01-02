@@ -11,6 +11,14 @@ import { OfflineError, SignedOutError } from './session';
 /** A sheet nobody has opened for this long is removed. */
 const UNOPENED_MS = 30 * DAY_MS;
 
+/** The server answers, but storage would not hand over this one file. */
+export class StorageRefusedError extends Error {
+  constructor(readonly status: number) {
+    super(`Storage answered ${String(status)}`);
+    this.name = 'StorageRefusedError';
+  }
+}
+
 const keptSchema = z.object({
   projectId: z.uuid(),
   drawingId: z.uuid(),
@@ -99,6 +107,11 @@ export class Drawings {
     return { sheet, owner };
   }
 
+  /** Runs `work` while no sheet is being written or removed. */
+  hold<T>(work: () => Promise<T>): Promise<T> {
+    return this.turn(work);
+  }
+
   remove(drawingId: string): Promise<void> {
     return this.turn(() => this.erase(drawingId));
   }
@@ -125,6 +138,11 @@ export class Drawings {
         await this.check(api, kept);
       } catch (error) {
         if (error instanceof OfflineError) return false;
+        // This one stays marked as it is; the others are still checked.
+        if (error instanceof StorageRefusedError) {
+          complete = false;
+          continue;
+        }
         if (!(error instanceof ApiError)) throw error;
         if (error.status === 404 || error.status === 403) await this.remove(kept.drawingId);
         else if (error.passes) complete = false;
@@ -179,14 +197,16 @@ export class Drawings {
       drawingFileSchema,
     );
     if (!isSafeUrl(new URL(file.url))) throw new ConnectError('insecure');
-    let bytes: ArrayBuffer;
-    try {
-      const response = await this.deps.fetch(file.url);
-      if (!response.ok) throw new Error(`storage answered ${String(response.status)}`);
-      bytes = await response.arrayBuffer();
-    } catch (cause) {
-      throw new OfflineError({ cause });
-    }
+    const reached = async <T>(work: () => Promise<T>): Promise<T> => {
+      try {
+        return await work();
+      } catch (cause) {
+        throw new OfflineError({ cause });
+      }
+    };
+    const response = await reached(() => this.deps.fetch(file.url));
+    if (!response.ok) throw new StorageRefusedError(response.status);
+    const bytes = await reached(() => response.arrayBuffer());
     const now = this.deps.now();
     return {
       kept: {

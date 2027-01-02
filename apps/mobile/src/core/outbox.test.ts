@@ -3,7 +3,7 @@ import { ACTING_AS_HEADER, type RaiseBlockerRequest } from '@pm/contracts';
 import { describe, expect, it } from 'vitest';
 import { Api } from './api';
 import { MemoryStore } from './memory-store';
-import { LIMITS, Outbox } from './outbox';
+import { LIMITS, PHOTO_REFUSED, Outbox } from './outbox';
 import { DAY_MS } from './ports';
 import { Session } from './session';
 import { accessTokenFor, type Call, fakeFetch, INSTALLATION, json } from './testing';
@@ -250,6 +250,43 @@ describe('unsent work when something goes wrong half way', () => {
     expect(entry?.blockerId).not.toBeNull();
     expect(entry?.photos.map((photo) => photo.sent)).toEqual([true, false]);
   });
+
+  const answering = (status: string) =>
+    server((call) => {
+      if (call.url.endsWith('/put')) return json({}, 403);
+      return call.method === 'GET' && /\/attachments\/[^/]+$/.test(call.url)
+        ? json({ ...attachment(randomUUID()), status })
+        : undefined;
+    });
+
+  it('keeps a photo whose place the server has swept, and sends it to a new one', async () => {
+    const { outbox, api, add, net, calls, store } = await setUp(answering('deleted'));
+    await add(1);
+
+    await outbox.send(api, ME);
+    expect(await store.keys('photo:')).toHaveLength(1);
+    net.answer = server();
+    await outbox.send(api, ME);
+
+    const keys = calls
+      .filter((call) => call.url.endsWith('/attachments'))
+      .map((call) => call.headers['idempotency-key']);
+    expect(new Set(keys).size).toBe(2);
+    expect(await outbox.list(ME)).toEqual([]);
+  });
+
+  it.each(['infected', 'rejected'])(
+    'keeps an entry whose photo is %s, and says so',
+    async (status) => {
+      const { outbox, api, add, store } = await setUp(answering(status));
+      await add(1);
+
+      await outbox.send(api, ME);
+
+      expect(await outbox.list(ME)).toMatchObject([{ refused: PHOTO_REFUSED }]);
+      expect(await store.keys('photo:')).toHaveLength(1);
+    },
+  );
 
   it('asks for a new address when storage refuses the one it was given', async () => {
     const { outbox, api, add, net, calls } = await setUp(

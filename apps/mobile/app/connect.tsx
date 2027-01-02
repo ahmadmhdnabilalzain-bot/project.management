@@ -5,18 +5,20 @@ import {
   discover,
   type Installation,
 } from '../src/core/installation';
+import { warn } from '../src/platform/log';
 import { useApp } from '../src/state/app';
 import { useWords } from '../src/state/language';
 import { appFetch, appVersion } from '../src/state/services';
 import { Button, Field, Notice, Screen, Words } from '../src/ui/kit';
 
 export default function Connect() {
-  const { confirm } = useApp();
+  const { confirm, unended } = useApp();
   const { t, toggle } = useWords();
   const [address, setAddress] = useState('');
   const [found, setFound] = useState<Installation | null>(null);
   const [problem, setProblem] = useState<ConnectProblem | null>(null);
   const [busy, setBusy] = useState(false);
+  const [notSaved, setNotSaved] = useState(false);
 
   const connect = async () => {
     setBusy(true);
@@ -39,14 +41,21 @@ export default function Connect() {
           kind="note"
           tone="textMuted"
         >{`${t('signInAt')} ${new URL(found.issuer).host}`}</Words>
+        {notSaved ? <Notice tone="critical">{t('connectNotSaved')}</Notice> : null}
         <Button
           label={t('confirm')}
           disabled={busy}
           onPress={() => {
             setBusy(true);
-            void confirm(found).finally(() => {
-              setBusy(false);
-            });
+            setNotSaved(false);
+            void confirm(found)
+              .catch((error: unknown) => {
+                warn('The installation could not be kept', error);
+                setNotSaved(true);
+              })
+              .finally(() => {
+                setBusy(false);
+              });
           }}
         />
         <Button
@@ -63,6 +72,7 @@ export default function Connect() {
     <Screen>
       <Words kind="title">{t('connectTitle')}</Words>
       <Words tone="textMuted">{t('connectHint')}</Words>
+      {unended > 0 ? <Notice tone="critical">{t('signOutWaiting')}</Notice> : null}
       <Field
         label={t('address')}
         value={address}

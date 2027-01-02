@@ -26,6 +26,9 @@ export async function askForCode(
     redirectUri: uri,
     scopes: ['openid', 'offline_access'],
     usePKCE: true,
+    // The password is asked every time: a browser that is still signed in must not sign the next
+    // person in as the previous one.
+    prompt: AuthSession.Prompt.Login,
   });
   const result = await request.promptAsync({
     authorizationEndpoint: `${installation.issuer}/protocol/openid-connect/auth`,
