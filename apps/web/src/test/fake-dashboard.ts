@@ -7,6 +7,7 @@ import {
   type DashboardWidget,
   type LatestMinutesWidget,
   type MeetingsWidget,
+  type NocWidget,
   type RegisterWidget,
   type RouteContract,
   type VariationsWidget,
@@ -70,6 +71,7 @@ export interface FakeDashboard {
       | ClaimStatusWidget
       | LatestMinutesWidget
       | VariationsWidget
+      | NocWidget
     >
   >;
   /** By operation id, or by widget id for one widget's data. */

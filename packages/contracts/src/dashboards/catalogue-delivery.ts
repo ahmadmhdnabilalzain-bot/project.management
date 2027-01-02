@@ -1,3 +1,4 @@
+import { nocWidgetSchema } from './oversight-widgets.js';
 import { widget } from './catalogue-builder.js';
 import type { WidgetDefinition } from './widget-definition.js';
 import { claimStatusWidgetSchema } from './oversight-widgets.js';
@@ -151,6 +152,7 @@ export const DELIVERY_WIDGETS: readonly WidgetDefinition[] = [
     { allOf: ['noc:view'] },
     { module: 'authority-approvals', port: 'NocStats' },
     { en: 'NOC and permit tracker', ar: 'متابعة شهادات عدم الممانعة والتصاريح' },
+    { version: 2, schema: nocWidgetSchema },
   ),
   // Status only: no amount (L-062), so not a money widget. The certificates of R2 are another.
   widget(

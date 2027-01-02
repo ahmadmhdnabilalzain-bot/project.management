@@ -5,6 +5,7 @@ import { AuditWriter } from '../platform/audit/audit-writer.js';
 import { CalendarService } from '../platform/calendar/index.js';
 import { Database } from '../platform/database/database.js';
 import { systemClock } from '../platform/events/clock.js';
+import { nocWidget } from './authority-approvals/register/authority.stats.js';
 import { blockersWidget } from './blockers/index.js';
 import { AUTHZ_OPTIONS } from '../platform/authz/index.js';
 import { CursorSigner } from '../platform/http/cursor/signed-cursor.js';
@@ -57,6 +58,7 @@ import { progressWidgetSources } from './progress/progress-widget-sources.js';
         latestMinutesWidget(database, systemClock),
         claimStatusWidget(database, systemClock, policy),
         variationsWidget(database, policy),
+        nocWidget(database, systemClock),
         blockersWidget(database, systemClock),
         inspectionsWidget(database, policy),
         ncrWidget(database, systemClock, policy),

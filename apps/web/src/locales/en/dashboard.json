@@ -139,6 +139,21 @@
       "returned": "Returned"
     }
   },
+  "nocCard": {
+    "empty": "Nothing is waiting",
+    "count": "{{count}} still waiting",
+    "met": "{{count}} in place",
+    "state": {
+      "failed": "Failed",
+      "expired": "Expired",
+      "reapproval_needed": "Needs approval again",
+      "open_actions": "Comments open",
+      "missing": "Missing",
+      "awaiting_acceptance": "Waiting to be accepted",
+      "in_progress": "In progress",
+      "unanswered": "Not yet known if it applies"
+    }
+  },
   "blockersCard": {
     "neededBy": "Needed by {{date}}",
     "holdsUp": "{{blocking}} is holding up {{blocked}}",

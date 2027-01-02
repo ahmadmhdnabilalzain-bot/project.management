@@ -14,6 +14,8 @@ import {
   type AuthorityRequirement,
   authorityRequirementListSchema,
   authorityRequirementSchema,
+  type NocWidget,
+  type WidgetData,
 } from '@pm/contracts';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -1176,5 +1178,74 @@ describe('a certificate uploaded through the attachment routes, by each party', 
       const got = await slot(who, row.id);
       expect([who.userId, got.statusCode], got.body).toEqual([who.userId, status]);
     }
+  });
+});
+
+describe('the NOC and permit widget (W12)', () => {
+  // A register of its own where the tests above did not derive one, so this block runs alone too.
+  beforeAll(async () => {
+    const view = (await get(host, '/authority-profile')).json<{ profile: unknown }>();
+    if (view.profile === null) await ok(send(host, 'PUT', '/authority-profile', PROFILE));
+    await ok(send(host, 'POST', '/authority-requirements/refresh'));
+    // The first two the register lists: one that may not apply, one that does not. So the card has
+    // to leave one out and move the other behind what is missing.
+    const [first, second] = (await list(host)).items;
+    for (const [one, applicability] of [
+      [first, 'unanswered'],
+      [second, 'not_applicable'],
+    ] as const) {
+      await run(
+        `update authority_requirements set applicability = $2, decision = 'open' where id = $1`,
+        [one?.id, applicability],
+      );
+    }
+    const states = (await list(host)).items.map((one) => one.state);
+    expect(states).toContain('unanswered');
+    expect(states).toContain('not_applicable');
+    expect(states.filter((state) => state === 'missing').length).toBeGreaterThan(4);
+  });
+
+  async function card(person: Person): Promise<NocWidget> {
+    const response = await get(person, '/widgets/W12/data');
+    expect(response.statusCode, response.body).toBe(200);
+    const data = response.json<WidgetData>();
+    expect(data).toMatchObject({ widgetId: 'W12', widgetVersion: 2, status: 'ready' });
+    if (data.status !== 'ready') throw new Error('W12 is not ready');
+    return data.data as unknown as NocWidget;
+  }
+
+  it.each([
+    ['the host', () => host],
+    ['the contractor', () => contractor],
+    ['the consultant', () => consultant],
+  ])('counts for %s what the register answers it with', async (_label, who) => {
+    const { items } = await list(who());
+    const inPlace = items.filter((one) => ['met', 'waived'].includes(one.state));
+    const idle = ['met', 'waived', 'not_applicable', 'withdrawn'];
+    const waiting = items.filter((one) => !idle.includes(one.state));
+
+    const shown = await card(who());
+
+    expect(shown.outstanding).toBe(waiting.length);
+    expect(shown.met).toBe(inPlace.length);
+    expect(shown.hasMore).toBe(waiting.length > 5);
+    for (const row of shown.items) {
+      expect(waiting.find((one) => one.id === row.requirementId)?.state).toBe(row.state);
+    }
+  });
+
+  it('puts the worst first', async () => {
+    const order = ['failed', 'expired', 'reapproval_needed', 'open_actions', 'missing'];
+    order.push('awaiting_acceptance', 'in_progress', 'unanswered');
+
+    const ranks = (await card(host)).items.map((row) => order.indexOf(row.state));
+
+    expect(ranks.length).toBeGreaterThan(1);
+    expect(ranks).toEqual(ranks.toSorted((a, b) => a - b));
+  });
+
+  it('is not offered to one without the right to the register', async () => {
+    expect((await get(bystander, '/widgets/W12/data')).statusCode).toBe(404);
+    expect((await get(stranger, '/widgets/W12/data')).statusCode).toBe(404);
   });
 });
