@@ -1,5 +1,6 @@
 /** Files that state something the reader must not guess at: each is read fully or refused. */
-import { describe, expect, it } from 'vitest';
+import { SaxesParser } from 'saxes';
+import { describe, expect, it, vi } from 'vitest';
 import { FILE_LIMITS } from './limits.js';
 import { readMspXml } from './msp/read.js';
 import { writeMspXml } from './msp/write.js';
@@ -199,6 +200,9 @@ describe('what Project holds and the programme cannot', () => {
 
     expect(programme.activities.map((activity) => activity.key)).toEqual(['1']);
     expect(programme.warnings).toContainEqual({ code: 'ACTIVITY_SKIPPED', ref: '2' });
+    expect(programme.warnings.filter((warning) => warning.code === 'LINK_SKIPPED')).toEqual([
+      { code: 'LINK_SKIPPED', ref: '2' },
+    ]);
     expect(writeMspXml({ original, programme }).bytes).toEqual(Buffer.from(original));
   });
 
@@ -232,6 +236,52 @@ describe('what Project holds and the programme cannot', () => {
 
     expect(again.activities[0]?.durationDays).toBe(9);
     expect(again.warnings.map((warning) => warning.code)).not.toContain('DURATION_ELAPSED');
+  });
+
+  it('writes the remaining duration of a converted task in working days too', () => {
+    const cure =
+      '<Task><UID>1</UID><Name>Cure</Name><OutlineLevel>1</OutlineLevel>' +
+      '<Duration>PT168H0M0S</Duration><DurationFormat>8</DurationFormat>' +
+      '<ActualStart>2027-01-04T08:00:00</ActualStart>' +
+      '<RemainingDuration>PT96H0M0S</RemainingDuration></Task>';
+    const original = utf8(xml({ tasks: cure }));
+    const was = readMspXml(original);
+    const programme = {
+      ...was,
+      activities: was.activities.map((activity) => ({ ...activity, durationDays: 9 })),
+    };
+
+    const again = readMspXml(writeMspXml({ original, programme }).bytes);
+
+    expect(again.activities[0]).toMatchObject({ durationDays: 9, remainingDays: 4 });
+  });
+
+  it('parses the file it writes back once, however many kinds of edit it makes', () => {
+    const original = utf8(xml({ tasks: xmlTask('1') + xmlTask('2') }));
+    const was = readMspXml(original);
+    const programme = {
+      ...was,
+      projectStart: '2027-01-11',
+      dataDate: '2027-01-12',
+      activities: was.activities.slice(0, 1),
+      calendars: was.calendars.map((calendar) => ({ ...calendar, name: 'Changed' })),
+    };
+    const parse = vi.spyOn(SaxesParser.prototype, 'write');
+
+    const { bytes } = writeMspXml({ original, programme });
+
+    const whole = parse.mock.calls.filter(
+      ([chunk]) => typeof chunk === 'string' && chunk.length > original.length / 2,
+    );
+    parse.mockRestore();
+    // Once to read what the file holds, once to find where each value stands.
+    expect(whole).toHaveLength(2);
+    expect(readMspXml(bytes)).toMatchObject({
+      projectStart: '2027-01-11',
+      dataDate: '2027-01-12',
+      activities: [{ key: '1' }],
+      calendars: [{ name: 'Changed' }],
+    });
   });
 
   it('refuses more elements than the limit before it holds them', () => {
