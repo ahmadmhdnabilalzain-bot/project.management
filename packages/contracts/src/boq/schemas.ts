@@ -162,6 +162,8 @@ export const boqItemPriceSchema = z.strictObject({
   lumpSumMinor: minor.nullable(),
   /** Quantity times rate, or the sum. Computed, never stored. */
   amountMinor: minor,
+  /** The rate came from the item's build-up and was not typed over since. */
+  fromBuildUp: z.boolean(),
   /** For `If-Match` on the next change of this price. */
   rowVersion: z.int().min(1),
   /** The price frozen when this revision was sent, beside the company's own working price. */

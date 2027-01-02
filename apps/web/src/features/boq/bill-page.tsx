@@ -16,6 +16,7 @@ import { useDocumentTitle } from '../../shell/use-document-title';
 import { useProjectId } from '../../shell/use-project-id';
 import { useSignedInUser } from '../auth/session-context';
 import { useBill, useBillItems, useBillPrices } from './boq-queries';
+import { BuildUpDialog } from './build-up-dialog';
 import { ChangesSection } from './changes-section';
 import { CommentsSection } from './comments-section';
 import { ImportDialog } from './import-dialog';
@@ -52,7 +53,7 @@ type Open =
   | { readonly kind: 'add' }
   | { readonly kind: 'items' }
   | { readonly kind: 'prices' }
-  | { readonly kind: 'edit' | 'price'; readonly item: BoqItem };
+  | { readonly kind: 'edit' | 'price' | 'rates'; readonly item: BoqItem };
 
 function Bill({ projectId, bill }: { readonly projectId: string; readonly bill: BoqBillDetail }) {
   const { t } = useTranslation('boq');
@@ -84,7 +85,7 @@ function Bill({ projectId, bill }: { readonly projectId: string; readonly bill: 
           : undefined,
       }
     : undefined;
-  const openAs = (kind: 'edit' | 'price') => (item: BoqItem) => {
+  const openAs = (kind: 'edit' | 'price' | 'rates') => (item: BoqItem) => {
     setOpen({ kind, item });
   };
 
@@ -162,6 +163,8 @@ function Bill({ projectId, bill }: { readonly projectId: string; readonly bill: 
               priced={prices.data}
               onEdit={may('edit') ? openAs('edit') : undefined}
               onPrice={may('edit_price') ? openAs('price') : undefined}
+              // The working prices are the owner's alone, and so is what they are built from.
+              onBuildUp={prices.data?.basis === 'working' ? openAs('rates') : undefined}
               measured={measured}
             />
           ))}
@@ -195,6 +198,15 @@ function Bill({ projectId, bill }: { readonly projectId: string; readonly bill: 
           billId={bill.id}
           item={open.item}
           price={byItem?.get(open.item.id)}
+          onClose={close}
+        />
+      )}
+      {open?.kind === 'rates' && (
+        <BuildUpDialog
+          projectId={projectId}
+          billId={bill.id}
+          item={open.item}
+          mayEdit={may('edit_price') && bill.status === 'draft'}
           onClose={close}
         />
       )}

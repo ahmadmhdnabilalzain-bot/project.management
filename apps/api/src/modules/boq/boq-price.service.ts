@@ -10,7 +10,7 @@ import {
   type BoqPriceList,
 } from '@pm/contracts';
 import { amountMinor, type BoqRate, parseDecimal, QUANTITY_SCALE } from '@pm/boq-sheet';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { StaleVersionError } from '../../platform/concurrency/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { Clock } from '../../platform/events/clock.js';
@@ -30,7 +30,10 @@ import { boqAgreedPrice } from './persistence/review-schema.js';
 import { boqItemPrice } from './persistence/schema.js';
 
 type StoredPrice = typeof boqItemPrice.$inferSelect;
-type PriceRow = Pick<StoredPrice, 'itemId' | 'rateMinor' | 'lumpSumMinor' | 'rowVersion'>;
+type PriceRow = Pick<
+  StoredPrice,
+  'itemId' | 'rateMinor' | 'lumpSumMinor' | 'fromBuildUp' | 'rowVersion'
+>;
 interface Amounts {
   readonly rateMinor: bigint | null;
   readonly lumpSumMinor: bigint | null;
@@ -69,6 +72,7 @@ const priceView = (
   itemId: item.id,
   currency: BOQ_CURRENCY,
   ...columnsOf(item, stored),
+  fromBuildUp: stored.fromBuildUp,
   rowVersion: stored.rowVersion,
   agreed: agreed === undefined ? null : columnsOf(item, agreed),
 });
@@ -175,13 +179,50 @@ export class BoqPriceService {
     return result;
   }
 
+  async isFromBuildUp(tx: TenantTransaction, itemId: string): Promise<boolean> {
+    const [price] = await tx
+      .select({ fromBuildUp: boqItemPrice.fromBuildUp })
+      .from(boqItemPrice)
+      .where(eq(boqItemPrice.itemId, itemId));
+    return price?.fromBuildUp ?? false;
+  }
+
+  /** The price stays; it no longer says it came from the build-up. */
+  async forgetBuildUp(tx: TenantTransaction, itemId: string): Promise<void> {
+    await tx
+      .update(boqItemPrice)
+      .set({ fromBuildUp: false })
+      .where(and(eq(boqItemPrice.itemId, itemId), eq(boqItemPrice.fromBuildUp, true)));
+  }
+
+  /** The rate of a build-up becomes the price. The caller has checked the bill and the item. */
+  async useBuiltRate(
+    tx: TenantTransaction,
+    caller: BoqCaller,
+    bill: repository.StoredBill,
+    item: repository.StoredItem,
+    rateMinor: bigint,
+  ): Promise<BoqItemPrice> {
+    const amounts = { itemId: item.id, rateMinor, lumpSumMinor: null, fromBuildUp: true };
+    const [price] = await this.write(tx, caller, bill, [amounts]);
+    if (price === undefined) throw new Error(`Price of item ${item.id} cannot be read back.`);
+    await noteBill(this.deps.audit, tx, caller, 'boq.price_set', bill.id, { itemId: item.id });
+    const sent = await this.agreedPrices(tx, item.revisionId);
+    return priceView(
+      item,
+      price,
+      sent.find((row) => row.itemId === item.id),
+    );
+  }
+
   private async agreedPrices(tx: TenantTransaction, revisionId: string): Promise<PriceRow[]> {
     const rows = await tx
       .select()
       .from(boqAgreedPrice)
       .where(eq(boqAgreedPrice.revisionId, revisionId));
     // A frozen price is never changed, so it has one version.
-    return rows.map((row) => ({ ...row, rowVersion: 1 }));
+    // How a company built its rate is not part of what it sent.
+    return rows.map((row) => ({ ...row, fromBuildUp: false, rowVersion: 1 }));
   }
 
   private pricesOfBill(tx: TenantTransaction, billId: string): Promise<StoredPrice[]> {
@@ -192,7 +233,7 @@ export class BoqPriceService {
     tx: TenantTransaction,
     caller: BoqCaller,
     bill: repository.StoredBill,
-    prices: readonly (Amounts & { itemId: string })[],
+    prices: readonly (Amounts & { itemId: string; fromBuildUp?: boolean })[],
   ): Promise<StoredPrice[]> {
     const common = {
       tenantId: bill.tenantId,
@@ -208,13 +249,19 @@ export class BoqPriceService {
       for (let at = 0; at < prices.length; at += 500) {
         const rows = await tx
           .insert(boqItemPrice)
-          .values(prices.slice(at, at + 500).map((price) => ({ ...price, ...common })))
+          .values(
+            prices
+              .slice(at, at + 500)
+              // A typed or loaded price did not come from a build-up.
+              .map((price) => ({ fromBuildUp: false, ...price, ...common })),
+          )
           .onConflictDoUpdate({
             target: boqItemPrice.itemId,
             set: {
               currency: sql`excluded.currency`,
               rateMinor: sql`excluded.rate_minor`,
               lumpSumMinor: sql`excluded.lump_sum_minor`,
+              fromBuildUp: sql`excluded.from_build_up`,
               updatedBy: sql`excluded.updated_by`,
               updatedAt: sql`excluded.updated_at`,
             },

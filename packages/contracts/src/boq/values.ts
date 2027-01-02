@@ -38,6 +38,15 @@ export const BOQ_ACTIONS = [
 ] as const;
 export type BoqAction = (typeof BOQ_ACTIONS)[number];
 
+/** What a unit of an item is built from. Wastage is a material's, burden is labour's. */
+export const BOQ_COMPONENT_KINDS = ['labour', 'material', 'plant', 'subcontract'] as const;
+export type BoqComponentKind = (typeof BOQ_COMPONENT_KINDS)[number];
+export const BOQ_COMPONENTS_WITH_UPLIFT: readonly BoqComponentKind[] = ['labour', 'material'];
+export const BOQ_COMPONENTS_MAX = 100;
+export const BOQ_COMPONENT_NAME_MAX = 200;
+/** One thousand per cent, in basis points. */
+export const BOQ_UPLIFT_MAX_BP = 100_000;
+
 /** Release 2 accepts one currency (glossary C-33). */
 export const BOQ_CURRENCY = 'AED';
 

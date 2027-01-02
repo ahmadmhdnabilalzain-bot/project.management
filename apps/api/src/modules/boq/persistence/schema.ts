@@ -9,6 +9,7 @@
 import { BOQ_ITEM_KINDS, BOQ_REVISION_STATUSES } from '@pm/contracts';
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   type AnyPgColumn,
   bigint,
   check,
@@ -254,6 +255,8 @@ export const boqItemPrice = pgTable(
     currency: text('currency').notNull(),
     rateMinor: bigint('rate_minor', { mode: 'bigint' }),
     lumpSumMinor: bigint('lump_sum_minor', { mode: 'bigint' }),
+    /** Set by "use this rate"; a typed or loaded price clears it. */
+    fromBuildUp: boolean('from_build_up').notNull().default(false),
     rowVersion: integer('row_version').notNull().default(1),
     updatedBy: uuid('updated_by').notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

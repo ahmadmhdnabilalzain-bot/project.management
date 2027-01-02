@@ -14,6 +14,9 @@ export function FormDialog(props: {
   readonly error: unknown;
   /** A second, destructive action of the dialog. */
   readonly extra?: ReactNode;
+  readonly size?: 'normal' | 'wide';
+  /** Something typed is held outside the fields, such as rows that were removed. */
+  readonly hasEntries?: boolean;
   readonly children: ReactNode;
 }) {
   const { t } = useTranslation('boq');
@@ -27,6 +30,8 @@ export function FormDialog(props: {
       isOpen
       title={props.title}
       onClose={props.onClose}
+      {...(props.size ? { size: props.size } : {})}
+      {...(props.hasEntries === undefined ? {} : { hasEntries: props.hasEntries })}
       footer={
         <>
           {props.extra}

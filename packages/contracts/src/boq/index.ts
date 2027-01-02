@@ -1,3 +1,4 @@
+export * from './build-up.js';
 export * from './comments.js';
 export * from './measure.js';
 export * from './problem-codes.js';

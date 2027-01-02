@@ -276,5 +276,38 @@
     "old": "Superseded",
     "use": "Use",
     "useNamed": "Use the measured quantity for item {{item}}"
+  },
+  "rates": {
+    "short": "Build-up",
+    "title": "Rate build-up of item {{item}}",
+    "errorTitle": "The build-up could not be loaded",
+    "empty": "Nothing yet. Add what one unit of the item takes.",
+    "add": "Add component",
+    "component": "Component {{number}}",
+    "kind": {
+      "labour": "Labour",
+      "material": "Material",
+      "plant": "Plant",
+      "subcontract": "Subcontract"
+    },
+    "name": "Name",
+    "quantity": "Quantity for one unit of the item",
+    "cost": "Unit cost in AED",
+    "wastage": "Wastage %",
+    "burden": "Labour burden %",
+    "remove": "Remove",
+    "removeNamed": "Remove component {{number}}",
+    "rate": "Built rate for each {{unit}}:",
+    "used": "this is the price",
+    "use": "Use this rate",
+    "unsaved": "Save to see the built rate.",
+    "mark": "From build-up",
+    "fault": {
+      "name": "Enter a name.",
+      "unit": "Enter a unit.",
+      "quantity": "Enter a quantity above zero, with at most six decimals.",
+      "cost": "Enter an amount with at most two decimals.",
+      "uplift": "Enter a percentage from 0 to 1000, with at most two decimals."
+    }
   }
 }
