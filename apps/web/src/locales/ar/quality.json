@@ -35,6 +35,7 @@
     "cancel": "إلغاء الطلب",
     "cancelTitle": "إلغاء هذا الطلب؟",
     "cancelReason": "سبب الإلغاء",
+    "cancelledBecause": "سبب الإلغاء",
     "inspectAgain": "طلب إعادة المعاينة",
     "failed": "لم يتم ذلك",
     "failedBody": "اقرأ السبب أدناه، ثم صحّحه وحاول مرة أخرى.",

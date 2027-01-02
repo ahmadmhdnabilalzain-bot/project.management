@@ -73,6 +73,7 @@ export function inspection(changes: Partial<InspectionDetail> = {}): InspectionD
     rowVersion: 4,
     noItpReason: 'Slab pour at level five, before the concrete.',
     notes: null,
+    cancelReason: null,
     lang: 'en',
     result: null,
     isInvolved: true,

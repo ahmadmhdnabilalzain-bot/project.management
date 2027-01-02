@@ -35,6 +35,7 @@
     "cancel": "Cancel request",
     "cancelTitle": "Cancel this request?",
     "cancelReason": "Why it is cancelled",
+    "cancelledBecause": "Why it was cancelled",
     "inspectAgain": "Ask to be inspected again",
     "failed": "That was not done",
     "failedBody": "Read the reason below, put it right and try again.",

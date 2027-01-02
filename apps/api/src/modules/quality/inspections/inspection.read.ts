@@ -312,6 +312,8 @@ export class InspectionReads {
         : [],
       noItpReason: readsDetail ? (sent ? sent.sentNoItpReason : request.noItpReason) : null,
       notes: readsAttempt ? attempt.notes : null,
+      // The requester's own words, like the reason for the request.
+      cancelReason: readsDetail ? request.cancelReason : null,
       attemptId: attempt.id,
       lang: (sent ?? attempt).lang as InspectionDetail['lang'],
       result: attempt.result as InspectionDetail['result'],

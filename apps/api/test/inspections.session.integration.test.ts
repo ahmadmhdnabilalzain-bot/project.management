@@ -338,6 +338,28 @@ describe('a work inspection, from draft to result', () => {
     });
   });
 
+  it('keeps_why_a_request_was_cancelled_for_those_who_read_it', async () => {
+    const id = await draft();
+    await ok(act(engineer, id, '/checklist', answers('yes'), 'PUT'));
+    await ok(act(engineer, id, '/submit', SLOT));
+    expect((await read(inspector, id)).cancelReason).toBeNull();
+
+    await ok(act(engineer, id, '/cancel', { reason: 'Work moved to next week.' }));
+
+    for (const person of [engineer, inspector]) {
+      expect(await read(person, id)).toMatchObject({
+        status: 'cancelled',
+        cancelReason: 'Work moved to next week.',
+      });
+    }
+    // The client side reads the status and result only, never the requester's words.
+    expect(await read(developer, id)).toMatchObject({ status: 'cancelled', cancelReason: null });
+    // A reason stands only on a cancelled request, whatever writes the row.
+    await expect(
+      run(`update inspection_requests set status = 'draft' where id = $1`, [id]),
+    ).rejects.toThrow(/inspection_requests_cancel_reason_only_cancelled/);
+  });
+
   it('offers a limited engineer only their own disciplines, and removes emptied notes', async () => {
     const limited = await company('main_contractor', 'site_engineer');
     await run(
