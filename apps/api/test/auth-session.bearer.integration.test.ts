@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { AUTH_LIMITS } from '../src/modules/auth-session/services/rate-limiter.js';
 import type { Database } from '../src/platform/database/database.js';
+import { holdClockDuringEachTest } from './support/hold-clock.js';
 import {
   Browser,
   closeAuthApps,
@@ -216,5 +218,35 @@ describe('what the phone asks first', () => {
     for (const url of ['/api/mobile/installation', '/api/v1/mobile/me']) {
       expect((await webOnly.app.inject({ method: 'GET', url })).statusCode, url).toBe(404);
     }
+  });
+});
+
+describe('how often one address may ask, before any token is read', () => {
+  holdClockDuringEachTest();
+
+  it.each([
+    [
+      'how to sign in',
+      '/api/mobile/installation',
+      AUTH_LIMITS.mobileInstallation,
+      200,
+      '192.0.2.1',
+    ],
+    ['a bad token', '/api/v1/mobile/me', AUTH_LIMITS.mobileMe, 401, '192.0.2.2'],
+  ])('answers 429 with a time to wait: %s', async (_name, url, { perIp }, until, remoteAddress) => {
+    // An address of its own: the other tests of this file share the default one.
+    const ask = () =>
+      app.app.inject({
+        method: 'GET',
+        url,
+        remoteAddress,
+        headers: { authorization: 'Bearer a.b.c' },
+      });
+    for (let call = 0; call < perIp; call += 1) expect((await ask()).statusCode).toBe(until);
+
+    const refused = await ask();
+
+    expect(refused.statusCode, refused.body).toBe(429);
+    expect(Number(refused.headers['retry-after'])).toBeGreaterThan(0);
   });
 });

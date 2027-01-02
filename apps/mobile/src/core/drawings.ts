@@ -139,13 +139,9 @@ export class Drawings {
       `/v1/projects/${kept.projectId}/drawings/${kept.drawingId}`,
       drawingDetailSchema,
     );
-    // A newer published revision that this company was not given. It reads as no current one,
-    // so it is looked at before a withdrawal.
-    if (drawing.publishedRevisionWithheld) {
-      await this.change(kept.drawingId, { superseded: true });
-      return;
-    }
-    // Withdrawn: there is no current sheet to hold.
+    // Withdrawn, or replaced by a revision this company was not given (which reads as no current
+    // one). Either way the server gives no file for the kept revision, so the right to hold it can
+    // no longer be asked: the copy goes.
     if (drawing.currentRevision === null) {
       await this.remove(kept.drawingId);
       return;

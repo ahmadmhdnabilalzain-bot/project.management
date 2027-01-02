@@ -34,6 +34,11 @@ export const AUTH_LIMITS = {
   // Every call comes from one address, the identity provider's, one per session it ends. Signing a
   // company or the realm out must not be throttled: a refused call is not sent again.
   backchannel: { perIp: 3_000, perClient: null },
+  // The phone's public questions, counted before any token is read, so per address only: a bad
+  // token costs a signature check. The first is asked when a phone is set up, the second each time
+  // the app starts.
+  mobileInstallation: { perIp: 300, perClient: null },
+  mobileMe: { perIp: 600, perClient: null },
 } as const satisfies Record<string, EndpointLimit>;
 export type LimitedEndpoint = keyof typeof AUTH_LIMITS;
 

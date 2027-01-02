@@ -138,15 +138,6 @@ describe('a drawing kept on the phone', () => {
     expect(await store.keys('')).toEqual([]);
   });
 
-  it('is marked superseded when a newer revision is withheld from the company', async () => {
-    const { server, drawings, api } = await setUp();
-    server.drawing = json({ ...detail(OLD, 'C01'), publishedRevisionWithheld: true });
-
-    await drawings.refresh(api);
-
-    expect(await drawings.list()).toMatchObject([{ superseded: true }]);
-  });
-
   it('keeps its last check time when there is no signal', async () => {
     const { server, drawings, api, clock } = await setUp();
     server.drawing = null;
@@ -170,8 +161,8 @@ describe('a drawing kept on the phone', () => {
 });
 
 describe('a kept sheet and the phone around it', () => {
-  it('stays, marked superseded, when the server shows no current revision because it is withheld', async () => {
-    const { server, drawings, api, sheet } = await setUp();
+  it('is removed when a newer revision is withheld: the right to hold it cannot be asked', async () => {
+    const { server, drawings, api, store } = await setUp();
     server.drawing = json({
       ...detail(OLD, 'C01'),
       currentRevision: null,
@@ -180,8 +171,7 @@ describe('a kept sheet and the phone around it', () => {
 
     await drawings.refresh(api);
 
-    expect(await drawings.list()).toMatchObject([{ code: 'C01', superseded: true }]);
-    expect(await sheet()).toBe('sheet C01');
+    expect(await store.keys('')).toEqual([]);
   });
 
   it('expires without a signal even when a sheet before it was opened lately', async () => {

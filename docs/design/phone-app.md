@@ -116,8 +116,9 @@ only view opens it with a signal (**View without keeping**, which stores nothing
 - The app keeps the file the server gives. For a superseded revision that is the watermarked copy only.
 - The sheet says when it was last checked. Each reconnection checks: a newer revision is fetched and
   the old one removed once the new one has arrived; until then the old one is marked **Superseded**
-  across the screen. A newer revision that is withheld from the company marks it the same way. A
-  drawing the person may no longer see is removed. A check cut short is taken up again within minutes.
+  across the screen. A drawing the person may no longer see is removed, and so is one whose newer
+  revision is withheld from the company: the server gives no file for the old one, so the right to
+  hold it can no longer be checked. A check cut short is taken up again within minutes.
 
 ## 9. Arabic and English
 

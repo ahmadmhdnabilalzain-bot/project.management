@@ -36,6 +36,7 @@ export const mobileInstallationRoute = route({
   responses: {
     200: { description: 'The installation.', schema: mobileInstallationSchema },
     404: problem('This installation offers no phone app.'),
+    429: problem('Too many requests.'),
   },
 });
 
@@ -49,6 +50,7 @@ export const mobileMeRoute = route({
     200: { description: 'The person.', schema: mobileMeSchema },
     401: problem('No usable access token.'),
     404: problem('This installation offers no phone app.'),
+    429: problem('Too many requests.'),
     503: problem('The sign-in server cannot be reached.'),
   },
 });
