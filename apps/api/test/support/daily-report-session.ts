@@ -26,7 +26,7 @@ const CAST = {
 export type Party = keyof typeof CAST | 'engineer' | 'manager' | 'stranger';
 export type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
-/** A request of one signed-in person under `/api/v1/projects/{PROJECT}/`. */
+/** A request of one signed-in person under `/api/v1/projects/{PROJECT}/`, or from the root. */
 export type Caller = (
   method: Method,
   path: string,
@@ -144,7 +144,8 @@ export async function startSessionWorld({
     return (method, path, body, version) =>
       browser.request(
         method,
-        `/api/v1/projects/${PROJECT}/${path}`,
+        // A path from the root stands on its own: the caller's notifications are not a project's.
+        path.startsWith('/') ? path : `/api/v1/projects/${PROJECT}/${path}`,
         {
           ...(method === 'GET'
             ? {}

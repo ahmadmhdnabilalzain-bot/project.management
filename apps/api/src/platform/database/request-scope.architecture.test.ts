@@ -227,7 +227,11 @@ const WITH_SCOPE_CALLERS = [
   'modules/site/meetings/my-meetings.service.ts',
   // Daily reports: tenant and project of the route with the principal's organisation; sending
   // adds its seat, which the engine's timers belong to. The lock job binds the compiling company
-  // of the report that is due; the describer binds the scope the seat factory built.
+  // of the report that is due; the describer binds the scope the seat factory built. The job for
+  // missing reports binds a tenant and a project and reads each company's days as that company;
+  // its describer binds the scope the seat factory built and writes nothing.
+  'modules/site/reports/report-gap.describe.ts',
+  'modules/site/reports/report-gap.job.ts',
   'modules/site/reports/report-lock.ts',
   'modules/site/reports/report-submit.service.ts',
   'modules/site/reports/report.attachments.ts',

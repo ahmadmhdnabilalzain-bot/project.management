@@ -25,7 +25,7 @@ export interface SiteClock {
   readonly submitDueTime: string;
 }
 
-const timeOfDay = (instant: Date, timeZone: string): string =>
+export const timeOfDay = (instant: Date, timeZone: string): string =>
   new Intl.DateTimeFormat('en-GB', {
     timeZone,
     hour: '2-digit',

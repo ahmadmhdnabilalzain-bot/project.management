@@ -13,6 +13,7 @@ import {
   sql,
   type SQL,
 } from 'drizzle-orm';
+import type { DayReport } from './report.compliance.js';
 import type { CursorList } from '../../../platform/http/cursor/signed-cursor.js';
 import { z } from 'zod';
 import {
@@ -99,6 +100,14 @@ const withPath = (orgId: string) => ({
   report: dailySiteReports,
   locationPath: locationNodes.path,
   ownSection: sql<boolean>`exists (select 1 from dsr_sections s where s.report_id = daily_site_reports.id and s.owner_org_id = ${orgId})`,
+});
+
+/** What a report says about its day: sent, waiting for a correction, or neither. */
+export const sentOf = ({ report }: ListedReport): DayReport => ({
+  date: report.reportDate,
+  sent: report.submissionNo > 0 && report.status !== 'returned',
+  returned: report.status === 'returned',
+  lateEntry: report.lateEntry,
 });
 
 /** Where a page of the list ends: its order is the newest day first, then the reference. */

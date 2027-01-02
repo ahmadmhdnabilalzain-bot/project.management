@@ -42,6 +42,7 @@ export const EVENT_SCOPE_CLASSES: Readonly<Record<string, EventScopeClass>> = {
   'progress_alert.cleared.v1': 'WSH',
   'progress_alert.raised.v1': 'WSH',
   'progress_alert_run.recorded.v1': 'WSH',
+  'dsr_gap.raised.v1': 'WSH',
   'progress.entry_recorded.v1': 'WSH',
   'progress.node_certified.v1': 'WSH',
   'progress.weight_set_activated.v1': 'WSH',

@@ -34,6 +34,7 @@ import {
   progressAlertRaisedV1,
   progressAlertRunRecordedV1,
 } from './progress/progress-alert.v1.js';
+import { dsrGapRaisedV1 } from './site/dsr-gap.v1.js';
 import { meetingChangedV1 } from './site/meeting-changed.v1.js';
 import { meetingSeriesEndedV1 } from './site/meeting-series-ended.v1.js';
 import { meetingSeriesInvitedV1 } from './site/meeting-series-invited.v1.js';
@@ -54,6 +55,7 @@ export * from './canonical-json.js';
 export * from './contract-rules.js';
 export * from './contract.js';
 export * from './envelope.js';
+export { DSR_GAP_AUDIENCES, dsrGapRaisedV1 } from './site/dsr-gap.v1.js';
 export { contractCommercialChangedV1 } from './contract/contract-commercial-changed.v1.js';
 export { contractDateAdjustedV1 } from './contract/contract-date-adjusted.v1.js';
 export { contractCreatedV1 } from './contract/contract-created.v1.js';
@@ -128,6 +130,7 @@ export const EVENT_CONTRACTS: readonly EventContract[] = [
   progressAlertClearedV1,
   progressAlertRaisedV1,
   progressAlertRunRecordedV1,
+  dsrGapRaisedV1,
   authorityRequirementRemovedFromGateV1,
   blockerRaisedV1,
   blockerStatusChangedV1,

@@ -1,4 +1,4 @@
-/** Delivers every meeting event of the outbox to the planner, as the relay and worker would. */
+/** Delivers every meeting event, or those asked for, of the outbox to the planner, as the relay and worker would. */
 import { notificationSources } from '../../src/modules/notification-sources.js';
 import { notificationPlanner } from '../../src/modules/platform/notifications/planner/notification-planner.js';
 import type { Database } from '../../src/platform/database/database.js';
@@ -13,6 +13,8 @@ export function meetingNoticeDelivery(
   database: Database,
   tenantId: string,
   projectId: string,
+  /** Which events of the outbox are delivered. */
+  eventTypes = 'meeting%',
 ) {
   const keys = new InMemoryEventKeys();
   keys.rotateTo('k1');
@@ -29,11 +31,12 @@ export function meetingNoticeDelivery(
       aggregate_type: string;
       aggregate_id: string;
       payload: Record<string, unknown>;
-      actor: { type: 'user'; id: string };
+      actor: { type: 'user'; id: string } | { type: 'system'; id: null };
     }>(
       `select id, event_type, aggregate_type, aggregate_id, payload,
           jsonb_build_object('type', actor_type, 'id', actor_id) as actor
-         from outbox_event where event_type like 'meeting%' order by seq`,
+         from outbox_event where event_type like $1 order by seq`,
+      [eventTypes],
     );
     for (const event of rows) {
       const envelope = await signedEnvelopeFor(consumer.name, keys, {

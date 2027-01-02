@@ -38,6 +38,11 @@ import { meetingNotifications } from './site/meetings/meeting.notifications.js';
 import { createNotificationTypeRegistry } from './platform/notifications/domain/notification-type.js';
 import { describeProgressAlerts } from './progress/alerts/alert.describe-record.js';
 import { progressAlertNotifications } from './progress/alerts/alert.notifications.js';
+import { describeReportGaps } from './site/reports/report-gap.describe.js';
+import {
+  dailyReportGapNotification,
+  GAP_RECORD_TYPE,
+} from './site/reports/report-gap.notifications.js';
 import { createRecordDescribers } from './platform/notifications/domain/record-describers.js';
 import { notificationPlanner } from './platform/notifications/planner/notification-planner.js';
 import {
@@ -84,12 +89,14 @@ export function notificationSources(
       ...paymentClaimNotifications(database, logger),
       ...chatNotifications(database),
       ...progressAlertNotifications(database, logger),
+      dailyReportGapNotification(),
     ]),
     describers: createRecordDescribers(
       [
         ...new Set([
           'blocker',
           'chat_conversation',
+          GAP_RECORD_TYPE,
           'meeting',
           'meeting_series',
           'organisation',
@@ -110,6 +117,7 @@ export function notificationSources(
         ['variation', describeVariations(database, logger)],
         ['payment_claim', describePaymentClaims(database, logger)],
         ['progress_alert', describeProgressAlerts(database, logger)],
+        [GAP_RECORD_TYPE, describeReportGaps(database, logger)],
         ['meeting', describeMeetings(database, logger)],
         ['meeting_series', describeMeetingSeries(database, logger)],
         ['rfi', describeRfis(database, logger)],
