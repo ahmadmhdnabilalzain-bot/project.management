@@ -9,6 +9,7 @@ import {
   dateTime,
   duration,
   ELAPSED_FORMATS,
+  LINK_ORDER,
   TASK_ORDER,
   WORKING_DAYS,
 } from './write-format.js';
@@ -251,10 +252,13 @@ function withLinks(xml: string, work: LinkWork): string {
       changes.push({ from: element.start, to: element.end, insert: '' });
     } else if (lag !== undefined) {
       const text = xml.slice(element.start, element.end);
-      const insert = setChild(text, 'LinkLag', lag);
+      const insert = setChild(text, 'LinkLag', lag, LINK_ORDER);
       changes.push({ from: element.start, to: element.end, insert });
     }
   }
-  changes.push({ from: task.innerEnd, to: task.innerEnd, insert: work.added.join('') });
+  // A new link goes before what the schema puts after the links, a baseline for one.
+  const after = new Set<string>(TASK_ORDER.slice(TASK_ORDER.indexOf('PredecessorLink') + 1));
+  const at = task.children.find((child) => after.has(child.name))?.start ?? task.innerEnd;
+  changes.push({ from: at, to: at, insert: work.added.join('') });
   return splices(xml, changes);
 }
