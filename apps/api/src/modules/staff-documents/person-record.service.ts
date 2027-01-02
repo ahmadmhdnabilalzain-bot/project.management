@@ -7,6 +7,7 @@ import { Database } from '../../platform/database/database.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { createWorker } from '../roster/index.js';
 import { type CompanyActor, companyScope, mayCompany } from './company-actor.js';
+import { assertCompanyCurrent } from './company-currency.js';
 import { decodeCursor, pageOf } from './cursor.js';
 import { afterPerson, matchesSearch, sortName } from './person-search.js';
 import { answeringRefusals } from './document-refusals.js';
@@ -118,6 +119,7 @@ export class PersonRecordService {
           .where(eq(personRecords.id, personId))
           .for('update');
         if (before === undefined) throw notFound();
+        await assertCompanyCurrent(tx, actor, before.employerOrgId);
         assertRowVersionMatches(expected, before.rowVersion);
         const [after] = await tx
           .update(personRecords)
