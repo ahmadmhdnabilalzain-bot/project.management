@@ -2,7 +2,7 @@
 
 **Status:** slice 1 built, 23 December 2026. **Basis:** L-083, L-061, RULINGS ("Documents and email"),
 ADR-0015 (D6, D7), [document jobs](document-jobs.md). This is the first narrow slice of the send of
-the accepted design *specified against submitted*, section 4 (U-104), not yet on `main`. It names
+the accepted design _specified against submitted_, section 4 (U-104), not yet on `main`. It names
 what it leaves for later. Where it says nothing, that section holds.
 
 ## 1. What a person does
@@ -14,17 +14,17 @@ server took it.
 
 ## 2. Rules
 
-| Rule | Refusal |
-| --- | --- |
+| Rule                                                                                             | Refusal                                        |
+| ------------------------------------------------------------------------------------------------ | ---------------------------------------------- |
 | The sender holds `submittal:send_subcontractor` and acts for the company that sent the submittal | `403`, or `404` for who may not see the record |
-| The answer has come back: the revision is approved, approved with comments, returned or rejected | `422 ANSWER_NOT_RETURNED` |
-| No later revision has been answered: the subcontractor may build from what is sent | `422 ANSWER_SUPERSEDED` |
-| The revision names the contact's company as its subcontractor | `422 NOT_SUBCONTRACTOR_WORK` |
-| The contact is confirmed and not retired. There is no free-text recipient | `422 CONTACT_UNCONFIRMED` |
-| Each file is the stamped file or the review sheet of this revision, and is ready | `422 FILE_NOT_SENDABLE` |
-| Together at most 15 MB (a setting) | `422 ATTACHMENTS_TOO_LARGE` |
-| At most 60 sends an hour for a company, over all its projects | `429 RATE_LIMITED` |
-| The line: at most 500 characters, no money | `422 MONEY_IN_TEXT` |
+| The answer has come back: the revision is approved, approved with comments, returned or rejected | `422 ANSWER_NOT_RETURNED`                      |
+| No later revision has been answered: the subcontractor may build from what is sent               | `422 ANSWER_SUPERSEDED`                        |
+| The revision names the contact's company as its subcontractor                                    | `422 NOT_SUBCONTRACTOR_WORK`                   |
+| The contact is confirmed and not retired. There is no free-text recipient                        | `422 CONTACT_UNCONFIRMED`                      |
+| Each file is the stamped file or the review sheet of this revision, and is ready                 | `422 FILE_NOT_SENDABLE`                        |
+| Together at most 15 MB (a setting)                                                               | `422 ATTACHMENTS_TOO_LARGE`                    |
+| At most 60 sends an hour for a company, over all its projects                                    | `429 RATE_LIMITED`                             |
+| The line: at most 500 characters, no money                                                       | `422 MONEY_IN_TEXT`                            |
 
 **Priced files.** Only the two files the product makes from a decision can be sent, so no other
 upload leaves. That does not make them free of prices: the stamped file is the contractor's own
@@ -86,8 +86,8 @@ every other company get nothing from the database: not the address, not that any
 
 ## 6. The mail port
 
-`platform/email`: `EmailTransport.send(message, signal)`, answering *accepted*, *address refused*,
-*refused*, *unavailable* (certainly not taken) or *unknown*. One adapter, SMTP, set by the worker's
+`platform/email`: `EmailTransport.send(message, signal)`, answering _accepted_, _address refused_,
+_refused_, _unavailable_ (certainly not taken) or _unknown_. One adapter, SMTP, set by the worker's
 configuration (`MAIL_SMTP_HOST` and its companions). **Off by default:** without it a send fails with
 "email is not set up on this installation". A half-set server stops nothing: the worker's readiness
 is down on `mail` and its log names the variable. Production wants TLS. Tests use a fake; no real
@@ -107,8 +107,8 @@ hourly limit, which belong to email.
 
 ## 8. Left for later
 
-One PDF to print (cover sheet, review sheet, stamped file, comment list); until then the documents
-and the transmittal sheet are opened one by one. The screen for printing. Submitted files and a price
+One PDF to print (section 10); until it is built the documents and the transmittal sheet are opened
+one by one. The screen for printing. Submitted files and a price
 mark; a secure link; a suppression list and a bounce mailbox; notification mail; the amendment of
 ADR-0015 (text in the accepted design, 4.5), which the leader adds to the ADR; a demo seed.
 
@@ -117,3 +117,24 @@ ADR-0015 (text in the accepted design, 4.5), which the leader adds to the ADR; a
 1. API and worker: this page.
 2. Web: the button on the answer, the preview, the list of what was sent, and the contacts. The
    contacts are looked after in the send dialog, for the subcontractor the revision names.
+
+## 10. The one-file print pack
+
+Design for [specified against submitted](specified-against-submitted.md) §4.4. Built so far: the
+join of step 3.
+
+| Step | What                                                                                                                                                                                               |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1    | The print route writes the transmittal, as today (section 7), and in the same transaction asks for the pack: a document job with the cover sheet's data and the ids and hashes of the chosen files |
+| 2    | The worker prints the cover sheet from a new template: transmittal number, project, subcontractor, list of files, English or Arabic                                                                |
+| 3    | The worker joins the cover sheet, the review sheet and the stamped files, in that order, into one PDF (`joinPdfs`, confined qpdf)                                                                  |
+| 4    | The pack is filed with the transmittal, not with the submittal revision, whose files the client and the consultants see (section 7); the sender opens it from the list of what was handed over                                                                   |
+
+- **Comment list.** The review sheet prints every comment under its number, so the pack holds no
+  second list. A separate list would repeat it.
+- **Only PDF files.** A chosen file that is not a PDF cannot be joined: the print is refused and
+  names the file, before a transmittal is written.
+- **Nothing changes under the reader.** Each file is read again and checked against the hash written
+  in the transmittal. A file that no longer matches fails the pack.
+- **Limits.** The files of one pack are read into memory together: their total is limited to the
+  largest file the compositor handles. Annotations on a page stay; bookmarks do not.
