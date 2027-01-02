@@ -40,6 +40,13 @@ export const revisionStateInvalid = (): DomainError =>
     'The revision cannot be moved that way from where it is now.',
   );
 
+export const notForConstruction = (): DomainError =>
+  new DomainError(
+    PROBLEM_CODES.revisionStateInvalid,
+    422,
+    'Only a design drawing that was not issued for construction yet can be issued for it.',
+  );
+
 export const approvalRequired = (): DomainError =>
   new DomainError(
     // A module code is a `code` of the problem body like a shared one (ruling R3).

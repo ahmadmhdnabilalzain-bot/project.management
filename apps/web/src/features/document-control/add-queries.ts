@@ -2,8 +2,10 @@ import {
   createDrawingRoute,
   createRevisionRoute,
   getDrawingOptionsRoute,
+  issueForConstructionRoute,
   publishRevisionRoute,
   shareRevisionRoute,
+  type DrawingDetail,
   type DrawingOptions,
   type DrawingRevision,
 } from '@pm/contracts';
@@ -60,6 +62,35 @@ export function useMoveRevision(scope: ProjectScope, projectId: string, drawingI
       });
       if (!('container' in data)) throw unexpectedAnswer(route.operationId, status);
       return data;
+    },
+    onSettled: () => queries.invalidateQueries({ queryKey: drawingsKey(scope, projectId) }),
+  });
+}
+
+/** Turns a design drawing into a contract drawing, on the version of the drawing read. */
+export function useIssueForConstruction(
+  scope: ProjectScope,
+  projectId: string,
+  drawing: Pick<DrawingDetail, 'id' | 'rowVersion'>,
+) {
+  const client = useApiClient();
+  const queries = useQueryClient();
+  const keyFor = useOperationKey();
+  return useMutation({
+    mutationFn: async (): Promise<void> => {
+      const { data, status } = await client.call(issueForConstructionRoute, {
+        params: { projectId, drawingId: drawing.id },
+        body: {},
+        ifMatch: drawing.rowVersion,
+        idempotencyKey: keyFor([
+          issueForConstructionRoute.operationId,
+          drawing.id,
+          drawing.rowVersion,
+        ]),
+      });
+      if (!('drawingType' in data)) {
+        throw unexpectedAnswer(issueForConstructionRoute.operationId, status);
+      }
     },
     onSettled: () => queries.invalidateQueries({ queryKey: drawingsKey(scope, projectId) }),
   });

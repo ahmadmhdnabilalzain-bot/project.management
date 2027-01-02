@@ -32,6 +32,8 @@ export const drawingSchema = z.object({
   originatorOrgId: z.uuid(),
   originatorName: z.string(),
   status: z.string(),
+  /** For construction, with no contract revision (C) published yet: nothing of it is to be built. */
+  contractRevisionPending: z.boolean(),
   /** The number printed on the sheet of the newest revision given to you that says one. */
   sheetNumber: z.string().nullable(),
   currentRevision: z
@@ -107,6 +109,11 @@ export const drawingDetailSchema = drawingSchema.extend({
   /** A published revision exists that your company has not been given; nothing else is said of it. */
   publishedRevisionWithheld: z.boolean(),
   revisions: z.array(drawingRevisionSchema),
+  /**
+   * When a design drawing was issued for construction, and by whom: the person is named only to
+   * their own company. `null` for a drawing that never was, or was registered as IFC.
+   */
+  constructionIssue: z.object({ at: z.iso.datetime(), byName: z.string().nullable() }).nullable(),
 });
 export type DrawingDetail = z.infer<typeof drawingDetailSchema>;
 
@@ -365,6 +372,23 @@ export const createRevisionRoute = defineRoute({
     201: { description: 'The revision.', schema: drawingRevisionSchema },
     404: hidden,
     422: problem('A revision is already in progress.'),
+  },
+});
+
+export const issueForConstructionRoute = defineRoute({
+  operationId: 'issueDrawingForConstruction',
+  method: 'post',
+  path: `${BASE}/{drawingId}/issue-for-construction`,
+  summary: 'Turn a design drawing into a contract drawing: its next revision is C01',
+  tags,
+  requestBody: z.strictObject({}).optional(),
+  responses: {
+    200: { description: 'The drawing, now IFC.', schema: drawingSchema },
+    403: problem('Only the consultant that originates a design drawing issues it.'),
+    404: hidden,
+    409: problem('The drawing changed since you read it.'),
+    422: problem('Not a design drawing, issued already, or a revision is in progress.'),
+    428: problem('Send If-Match with the rowVersion of the drawing.'),
   },
 });
 

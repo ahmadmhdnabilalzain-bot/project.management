@@ -31,6 +31,7 @@ import { revisionContext } from './drawing.resource.js';
 import * as repository from './drawing.repository.js';
 import type { RevisionRow } from './drawing.repository.js';
 import type { DrawingCaller } from './drawing.service.js';
+import { isContractRevisionPending } from './drawing-rules.js';
 import { printMark } from './print-mark.js';
 import type { PrintSlots } from './print-slots.js';
 import { DRAWING_REVISION_RECORD_TYPE } from './drawings.schema.js';
@@ -64,6 +65,7 @@ interface Source {
   readonly revision: RevisionRow;
   readonly drawingNumber: string;
   readonly voided: boolean;
+  readonly contractRevisionPending: boolean;
   readonly supersededByCode: string | null;
   readonly personName: string;
   readonly companyName: string;
@@ -130,6 +132,7 @@ export class DrawingPrintService {
         revision,
         drawingNumber: drawing.ref,
         voided: drawing.status === 'void',
+        contractRevisionPending: isContractRevisionPending(drawing),
         supersededByCode: newer?.code ?? null,
         ...(await this.names(tx, caller)),
         ...file,
@@ -216,6 +219,7 @@ export class DrawingPrintService {
       archiveReason: revision.archiveReason,
       supersededByCode: source.supersededByCode,
       voided: source.voided,
+      contractRevisionPending: source.contractRevisionPending,
       printedAt: this.deps.clock.now(),
       personName: source.personName,
       companyName: source.companyName,
