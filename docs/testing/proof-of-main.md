@@ -4,9 +4,9 @@ What the tester of `main` has walked in the running product (ledger L-107, playb
 for each slice of release 1 that `docs/product/pending-builds.md` counts as on `main`. Nothing here
 passes on the strength of reading the code.
 
-**Proven: 29 of the 174 slices of release 1.**
+**Proven: 30 of the 174 slices of release 1.**
 
-**Rows:** 31 passed, 0 failed, 31 not proven.
+**Rows:** 32 passed, 0 failed, 30 not proven.
 
 ## How the product is run
 
@@ -49,7 +49,7 @@ One project, `MT1` Marina Tower, with a structure of ten rows imported by the op
 | P-MIG | The installation was built by migrating an empty database; the migration runner tests pass. On `2b20d87c`: a set-up from empty, and an installation of `e616fd82` with data upgraded (migrations 104 to 109; 158 tables keep their row counts, 13 new and empty; the records still open) | passed | `2b20d87c` | yes |
 | P-CAT | Policy package tests pass (1538), which hold the permission and role catalogue; refusals seen per party in the walk | not proven | `6c61d5f` | - |
 | P-WEB2 | Nine people sign in through the identity provider, English and Arabic, 390 and 1440. The project picker moves between two projects. Sign-out works; a second open tab is told the session ended and offers to carry on where it was; a signed-out visit goes to the sign-in page. Expiry by time was not waited for | passed | `2b20d87c` | yes |
-| P-NUM | The main contractor document controller sets the inspection number pattern; the next request takes it, the earlier keeps its number, the sequence goes on. Client, consultant and other contractor roles are refused. Left: preview, scopes | not proven | `6c61d5f` | - |
+| P-NUM | The contractor's document controller sets patterns; the next request takes the new one, the earlier keeps its number, the sequence goes on. Preview shows the next number without taking it, also per discipline. The counter's scope cannot change once a number is issued, a pattern without its scope's tokens or with codes the record cannot supply is refused, and so is a stale version. Client, consultant, other contractor roles and a site engineer are refused | passed | 2b20d87c | yes |
 | P-NTF1 | The submittal story puts notices on the right people; the bell shows the unread count, mark one and mark all lower it; another person marking a notice gets not found; client and outsider have none; English and Arabic | passed | `2b20d87c` | yes |
 | P-NTF2 | My work shows what waits, what is coming up with its date, and opens the record; English and Arabic at 390. Submittals are the only source seen in it; other modules are covered in their own rows | passed | `2b20d87c` | yes |
 | P-DOC1 | Stamped files and review sheets are made by the renderer and open. veraPDF on the downloaded files: both review sheets pass PDF/A-2u. The two stamped files claim no PDF/A and fail 1b, as the overlay's README says (the contractor's source usually is not PDF/A) | passed | 2b20d87c | yes |
