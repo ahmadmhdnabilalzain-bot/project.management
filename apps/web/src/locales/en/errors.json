@@ -247,7 +247,7 @@
     "TOC_NOT_WITHDRAWABLE": "The certificate cannot be withdrawn as it stands.",
     "TOC_COMPLETION_DATE_INVALID": "The date of completion must not be in the future, nor before the first record of the project: no start date is recorded.",
     "HANDOVER_ATTESTATION_EXISTS": "This statement already stands.",
-    "HANDOVER_ATTESTATION_FINAL": "The works are taken over, so the attestation stands. Add an outstanding item for an error found."
+    "HANDOVER_ATTESTATION_FINAL": "The works are taken over, so nothing more is attested or taken back. Add an outstanding item."
   },
   "copy": {
     "SOURCE_UNREADABLE": "The file is not a PDF that can be read. Export it again and upload it.",
