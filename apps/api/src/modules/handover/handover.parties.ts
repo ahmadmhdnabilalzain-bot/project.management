@@ -13,6 +13,7 @@ interface Appointment {
   readonly removed: boolean;
 }
 
+const OVERSIGHT = ['developer', 'consultant'];
 const REVIEWER_ORDER = ['lead_consultant', 'supervision_consultant'];
 const CONTRACTOR_SIDE = ['contractor', 'subcontractor', 'supplier'];
 const RECORD_ONLY_NAMED = ['subcontractor', 'supplier'];
@@ -63,6 +64,17 @@ export class ProjectCompanies {
 
   isContractorSide(organisationId: string): boolean {
     return this.any(organisationId, (a) => CONTRACTOR_SIDE.includes(a.partyClass));
+  }
+
+  /**
+   * The client's side or a consultant, and nothing of the contractor's side: who reads what a
+   * decider wrote, beside the provider (design §4.4).
+   */
+  isClientOrConsultant(organisationId: string): boolean {
+    return (
+      !this.isContractorSide(organisationId) &&
+      this.any(organisationId, (a) => OVERSIGHT.includes(a.partyClass))
+    );
   }
 
   /** No appointment on the project stands any more. A suspended company has not left. */

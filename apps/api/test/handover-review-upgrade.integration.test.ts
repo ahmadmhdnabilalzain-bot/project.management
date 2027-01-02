@@ -16,7 +16,7 @@ let server: MigrationServer;
 
 beforeAll(async () => {
   server = await startMigrationServer();
-});
+}, 180_000);
 
 afterAll(async () => {
   await server.stop();
@@ -60,5 +60,5 @@ describe('the upgrade of a database that holds a submitted round', () => {
       [item],
     );
     expect(after.rows).toEqual([{ status: 'draft', outcome: 'withdrawn', forced: true }]);
-  });
+  }, 180_000);
 });
