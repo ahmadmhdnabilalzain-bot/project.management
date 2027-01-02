@@ -81,12 +81,27 @@ def client_name(checkout: Path) -> str:
     return slug
 
 
-def load_story() -> object:
-    spec = importlib.util.spec_from_file_location("story_run", HERE / "scripts/story/run.py")
+def load_story(checkout: Path = HERE) -> object:
+    spec = importlib.util.spec_from_file_location("story_run", checkout / "scripts/story/run.py")
     assert spec and spec.loader
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def upgrade_values(new_story, values: dict[str, str]) -> dict[str, str]:
+    """What the stack of the new checkout is given: everything the installation has, each setting
+    it does not have yet, and the commit that is being built."""
+    fresh = new_story.make_environment()
+    return {**fresh, **values, "STORY_COMMIT": fresh["STORY_COMMIT"]}
+
+
+def write_values(path: Path, values: dict[str, str]) -> Path:
+    """An environment file for compose. It holds passwords: its owner reads it and nobody else."""
+    path.touch(mode=0o600)
+    path.chmod(0o600)
+    path.write_text("".join(f"{name}={value}\n" for name, value in values.items()), encoding="utf-8")
+    return path
 
 
 class Stack:
@@ -227,7 +242,9 @@ def rehearse(old: Path, new: Path, work: Path, way_back: bool = True) -> None:
     print(f"{len(before)} tables, {sum(t.rows for t in before.values())} rows; backup in {dump}")
 
     say("3. upgrade")
-    upgraded = Stack(story, new, values_file)
+    # The old file stays as it is: the way back needs exactly what the installation had.
+    new_values = write_values(work / "upgrade.env", upgrade_values(load_story(new), values))
+    upgraded = Stack(story, new, new_values)
     upgraded.compose("build", "api", "web")
     upgraded.compose("run", "--rm", "-T", "migrate")
     after = upgraded.snapshot({name: table.columns for name, table in before.items()})

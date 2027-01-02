@@ -38,6 +38,8 @@ export interface SentDraft {
 
 /** In memory only, like the key: a draft leaves the device when it is sent, and this says so. */
 let sentSoFar: readonly SentDraft[] = [];
+/** Counts who has been here: a send that began before a change says nothing after it. */
+let session = 0;
 export const sentDrafts = (): readonly SentDraft[] => sentSoFar;
 /** The person is looking at this one: there is nothing left to tell them. */
 export const seenSent = (blockerId: string): void => {
@@ -48,6 +50,7 @@ holdUnsent({
   send: () => Promise.resolve(),
   // Another person, another company or a sign-out: the key goes with them.
   drop: () => {
+    session += 1;
     current = undefined;
     sentSoFar = [];
   },
@@ -129,6 +132,7 @@ function afterRaise(error: unknown): never {
  */
 export async function sendDrafts(client: ApiClient): Promise<ReadonlyMap<string, string>> {
   const made = new Map<string, string>();
+  const startedIn = session;
   const outbox = await openOutbox(client);
   const writer = { hasChanged: false };
   await outbox.send(async ({ clientId, projectId, content, photos, photoSent }) => {
@@ -147,7 +151,9 @@ export async function sendDrafts(client: ApiClient): Promise<ReadonlyMap<string,
       await uploadPhotos(client, at, photos, photoSent).catch(afterRaise);
       made.set(clientId, answer.data.blockerId);
       const title = content.titleEn || content.titleAr;
-      sentSoFar = [...sentSoFar, { projectId, blockerId: answer.data.blockerId, title }];
+      if (session === startedIn) {
+        sentSoFar = [...sentSoFar, { projectId, blockerId: answer.data.blockerId, title }];
+      }
     } catch (error) {
       writer.hasChanged ||= isWriterChanged(error);
       throw error;

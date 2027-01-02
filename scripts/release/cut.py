@@ -53,7 +53,7 @@ def cut(request: CutRequest, work: Path, publish: Publisher, gh: github.Runner) 
 
     _require_master(master, commit)
     _require_releasable(master, commit)
-    _require_released_migrations_unchanged(master, commit, [old for old in existing if old < version])
+    _require_released_migrations_unchanged(master, commit, existing, version)
     _require_one_migration_chain(master, commit, existing, version)
     carried_up_to = _carried_fixes(master, commit, existing, request, version)
     github.require_green(request.master, commit, gh, request.unchecked_ci)
@@ -86,13 +86,16 @@ def _require_releasable(master: Repository, commit: str) -> None:
 
 
 def _require_released_migrations_unchanged(
-    master: Repository, commit: str, earlier: list[Version]
+    master: Repository, commit: str, existing: list[Version], version: Version
 ) -> None:
     """A database that ran a migration never runs it again, so a released file is final."""
     now = _migration_files(master, commit)
-    for release in earlier:
+    for release in existing:
         changed = sorted(
-            path for path, blob in _migration_files(master, str(release)).items() if now.get(path) != blob
+            path
+            for path, blob in _migration_files(master, str(release)).items()
+            # An earlier release is held whole; a newer line may have more, but nothing different.
+            if (release < version or path in now) and now.get(path) != blob
         )
         if changed:
             raise ReleaseError(
@@ -141,7 +144,12 @@ def _carried_fixes(
     must hold them all, so it is refused here; a patch only records what it holds.
     """
     is_patch = version.patch != 0
-    earlier = [o for o in existing if (o.line == version.line if is_patch else o.patch == 0)]
+    # Only a release that is in this commit's history: what a later one held is not in here.
+    earlier = [
+        o
+        for o in released(master, merged_into=commit)
+        if o in existing and (o.line == version.line if is_patch else o.patch == 0)
+    ]
     checked = read_record(master, earlier[-1]).carriedUpTo if earlier else {}
     held: dict[str, str] = dict(checked)
     missing: list[str] = []

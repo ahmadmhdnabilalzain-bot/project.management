@@ -70,9 +70,11 @@ import { RetiredObjects } from './retired-objects.js';
     },
     {
       provide: BytesScan,
-      inject: [ObjectStorage, VirusScanner],
-      useFactory: (storage: ObjectStorage, scanner: VirusScanner) =>
-        new BytesScan(storage, scanner),
+      inject: [ObjectStorage, VirusScanner, PinoLogger],
+      useFactory: (storage: ObjectStorage, scanner: VirusScanner, logger: PinoLogger) => {
+        logger.setContext(BytesScan.name);
+        return new BytesScan(storage, scanner, logger);
+      },
     },
   ],
   exports: [AttachableRecordRegistry, BytesScan, RecordFileLinks, RetiredObjects],

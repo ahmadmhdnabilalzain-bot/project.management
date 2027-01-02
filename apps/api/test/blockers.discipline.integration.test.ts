@@ -304,9 +304,13 @@ describe('the words searched in the register', () => {
   });
 
   it('are characters as typed, never a pattern', async () => {
-    await raise(f.raiseInput(main, other, { titleEn: 'Wall set out wrong' }));
+    const wall = await raise(f.raiseInput(main, other, { titleEn: 'Wall set out wrong' }));
+    const tray = await raise(f.raiseInput(main, other, { titleEn: 'Cable tray 70% done' }));
 
-    await expect(found('0%')).resolves.toHaveLength(1);
+    // As a pattern, `0%` would match the reference of the wall too.
+    const percent = await found('0%');
+    expect(percent).toContain(tray.blockerId);
+    expect(percent).not.toContain(wall.blockerId);
     await expect(found('W_ll')).resolves.toEqual([]);
     await expect(found('%%')).resolves.toEqual([]);
   });

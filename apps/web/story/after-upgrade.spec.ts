@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { openFromRegisterAll, REGISTER } from './acts';
+import { openFromRegisterAll, pickParty, REGISTER } from './acts';
 
 // Reads back what the first story left behind, after an upgrade or a restore of the installation
 // (scripts/release/rehearse.py): the record, both signed answers and the stamped file, as the
@@ -11,6 +11,7 @@ async function signIn(browser: Browser, person: string): Promise<Page> {
   const context = await browser.newContext();
   const page = await context.newPage();
   await page.goto(REGISTER);
+  await pickParty(page, person === 'story.engineer' ? 'Consultant' : 'Main contractor');
   await expect(page.locator('#password')).toBeVisible();
   await page.locator('#username').fill(person);
   await page.locator('#password').fill(PASSWORD);

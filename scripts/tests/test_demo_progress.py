@@ -53,8 +53,8 @@ class PinningManager:
 class NotingConsultant:
     """Answers what note_sheet asks, and keeps what it sends."""
 
-    def __init__(self, layers: list[dict]) -> None:
-        self.layers, self.sent = layers, []
+    def __init__(self, layers: list[dict], mine: str | None = None) -> None:
+        self.layers, self.mine, self.sent = layers, mine, []
 
     def pages(self, _path: str) -> list[dict]:
         return PUBLISHED
@@ -63,7 +63,7 @@ class NotingConsultant:
         return path
 
     def get(self, _path: str) -> dict:
-        return {"data": self.layers}
+        return {"data": self.layers, "myDraftLayerId": self.mine}
 
     def call(self, method: str, path: str, body: dict | None = None, version: int | None = None):
         self.sent.append((method, path, version))
@@ -149,11 +149,34 @@ class DemoProgressTest(unittest.TestCase):
         self.assertEqual(consultant.sent, [("PUT", f"{notes}/me", None), ("POST", f"{notes}/layer/share", 7)])
 
     def test_a_sheet_that_has_a_note_is_left_alone(self) -> None:
-        consultant = NotingConsultant(layers=[{"layerId": "there"}])
+        consultant = NotingConsultant(layers=[{"layerId": "there", "state": "sealed"}])
 
         added = progress.note_sheet({"manager": PinningManager(pinned=set()), "consultant": consultant})
 
         self.assertEqual((added, consultant.sent), (0, []))
+
+    def test_a_note_that_was_saved_and_not_shared_is_shared_as_it_stands(self) -> None:
+        drawn = {"schema": 1, "annotations": [{"page": 1}]}
+        draft = {"layerId": "draft", "state": "draft", "rowVersion": 3, "document": drawn}
+        consultant = NotingConsultant(layers=[draft], mine="draft")
+
+        added = progress.note_sheet({"manager": PinningManager(pinned=set()), "consultant": consultant})
+
+        notes = "/drawings/architectural/revisions/r2/notes"
+        self.assertEqual((added, consultant.sent), (1, [("POST", f"{notes}/draft/share", 3)]))
+
+    def test_a_draft_with_nothing_drawn_is_drawn_on_before_it_is_shared(self) -> None:
+        # The server refuses to share an empty layer, and every later run would meet it again.
+        draft = {"layerId": "draft", "state": "draft", "rowVersion": 3, "document": {"annotations": []}}
+        consultant = NotingConsultant(layers=[draft], mine="draft")
+
+        added = progress.note_sheet({"manager": PinningManager(pinned=set()), "consultant": consultant})
+
+        notes = "/drawings/architectural/revisions/r2/notes"
+        self.assertEqual(
+            (added, consultant.sent),
+            (1, [("PUT", f"{notes}/draft", 3), ("POST", f"{notes}/layer/share", 7)]),
+        )
 
     def test_pinning_says_when_no_drawing_is_published(self) -> None:
         manager = PinningManager(pinned=set(), drawings=[{"id": "x", "ref": "A", "disciplineCode": "ARC"}])

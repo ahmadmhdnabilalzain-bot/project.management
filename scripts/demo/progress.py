@@ -306,11 +306,17 @@ def note_sheet(people: dict) -> int:
     consultant = people["consultant"]
     sheet = sheet_to_pin(people["manager"])
     notes = consultant.api(f"/drawings/{sheet['id']}/revisions/{sheet['currentRevision']['id']}/notes")
-    if consultant.get(notes)["data"]:
+    held = consultant.get(notes)
+    if any(layer["state"] == "sealed" for layer in held["data"]):
         return 0
-    layer = consultant.call("PUT", f"{notes}/me", {"schema": 1, "annotations": [
-        {"page": 1, "kind": "cloud", "geometry": {"rect": list(NOTE_PLACE)}},
-    ]})  # fmt: skip
+    # A run that stopped between saving and sharing left a draft: it is shared as it stands.
+    layer = next((x for x in held["data"] if x["layerId"] == held["myDraftLayerId"]), None)
+    # An empty layer cannot be shared, so one with nothing drawn on it is drawn on first.
+    if layer is None or not layer["document"]["annotations"]:
+        target, version = (layer["layerId"], layer["rowVersion"]) if layer else ("me", None)
+        layer = consultant.call("PUT", f"{notes}/{target}", {"schema": 1, "annotations": [
+            {"page": 1, "kind": "cloud", "geometry": {"rect": list(NOTE_PLACE)}},
+        ]}, version)  # fmt: skip
     consultant.call("POST", f"{notes}/{layer['layerId']}/share", version=layer["rowVersion"])
     return 1
 

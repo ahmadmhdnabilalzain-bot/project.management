@@ -6,6 +6,7 @@ import io
 import json
 import tempfile
 import unittest
+from unittest import mock
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
@@ -133,6 +134,64 @@ class UpgradeTests(Copies):
             self.assertEqual(copy.read("origin/upgrade/v1.0.1", "app/shared.txt"), "fixed")
             self.assertEqual(drifted(copy, "v1.0.1", "origin/upgrade/v1.0.1"), [])
             self.assertIsNotNone(copy.read("origin/upgrade/v1.0.1", "client/settings.json"))
+
+    def test_the_pull_request_lists_everything_since_the_release_the_copy_is_on(self) -> None:
+        copy = self.new_client("v1.0.0")
+        self.commit("feat: a table", {"apps/api/drizzle/meta/_journal.json": self.journal("0000_start", "0001_a")})
+        self.release("v1.1.0", new_settings=("FROM_1_1",))
+        self.commit("feat: more", {"app/new.txt": "x\n"})
+        self.release("v1.2.0", new_settings=("FROM_1_2",))
+
+        with mock.patch.object(upgrade.github, "open_pull_request", return_value="url") as opened:
+            self.upgrade("v1.2.0", copy)
+
+        body = opened.call_args.args[3]
+        self.assertIn("- New migrations: 0001_a\n", body)
+        self.assertIn("- New settings: FROM_1_1, FROM_1_2\n", body)
+
+    def older_line_patch(self) -> None:
+        """A 1.0 patch with a setting of its own, released after 1.1."""
+        self.on_branch("release/1.0")
+        self.commit("fix: the bug", {"app/shared.txt": "fixed\n"}, branch="release/1.0")
+        self.release("v1.0.1", new_settings=("FROM_1_0_1",))
+        self.on_branch("main")
+
+    def settings_listed(self, version: str, copy: str) -> str:
+        with mock.patch.object(upgrade.github, "open_pull_request", return_value="url") as opened:
+            self.upgrade(version, copy)
+        body = opened.call_args.args[3]
+        return body.split("- New settings: ")[1].split("\n")[0]
+
+    def minor(self, version: str, setting: str, name: str) -> None:
+        self.commit(f"feat: {name}", {f"app/{name}.txt": "x\n"})
+        self.release(version, new_settings=(setting,))
+
+    def test_a_setting_of_an_older_line_patch_merged_to_main_is_listed(self) -> None:
+        self.minor("v1.1.0", "FROM_1_1", "more")
+        copy = self.new_client("v1.1.0")
+        self.older_line_patch()
+        self.author.run("merge", "--quiet", "--no-ff", "-m", "merge: 1.0", "origin/release/1.0")
+        self.minor("v1.2.0", "FROM_1_2", "most")
+
+        self.assertEqual(self.settings_listed("v1.2.0", copy), "FROM_1_0_1, FROM_1_2")
+
+    def test_a_setting_of_an_older_line_patch_carried_by_cherry_pick_is_listed(self) -> None:
+        self.minor("v1.1.0", "FROM_1_1", "more")
+        copy = self.new_client("v1.1.0")
+        self.older_line_patch()
+        self.author.run("cherry-pick", "origin/release/1.0")
+        self.minor("v1.2.0", "FROM_1_2", "most")
+
+        self.assertEqual(self.settings_listed("v1.2.0", copy), "FROM_1_0_1, FROM_1_2")
+
+    def test_a_setting_the_copys_release_already_carries_is_not_listed_again(self) -> None:
+        self.older_line_patch()
+        self.author.run("cherry-pick", "origin/release/1.0")
+        self.minor("v1.1.0", "FROM_1_1", "more")
+        copy = self.new_client("v1.1.0")
+        self.minor("v1.2.0", "FROM_1_2", "most")
+
+        self.assertEqual(self.settings_listed("v1.2.0", copy), "FROM_1_2")
 
     def test_running_it_again_changes_nothing_before_and_after_the_merge(self) -> None:
         copy = self.new_client("v1.0.0")

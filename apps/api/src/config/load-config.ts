@@ -47,7 +47,7 @@ export function loadConfig(environment: Environment): AppConfig {
  * The client folder (L-059), read once at startup with the same full check as the web build,
  * so a bad label, colour or logo stops here too. A mistake stops the process.
  */
-function readClientFolder(environment: Environment): ClientSettings {
+export function readClientFolder(environment: Environment): ClientSettings {
   return readingClientFolder(environment, (dir) => {
     const master = readMasterBranding(
       setOr(environment['CLIENT_MASTER_DIR'], fromRepository('apps/web/src')),

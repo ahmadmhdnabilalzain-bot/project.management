@@ -46,6 +46,13 @@ administrator, connected to the application database. Its header lists the varia
 If the migrations have already failed on a missing role, run the script and then the migrations
 again. The log of the failed run names the role.
 
+## The sign-in of an existing installation
+
+A realm that already exists does not change by importing it again, so an upgrade does not bring the
+second factor by itself. Before people are let back in, do the steps under "A realm that already
+exists" in [the second factor](second-factor.md) by hand, give the worker and the API their identity
+settings, and try it with a test person. Until then nobody is asked for a second factor.
+
 ## The key store
 
 Upgrade without restarting the key store. A restarted store starts sealed, and the installation
@@ -60,7 +67,11 @@ On the proof set-up (Docker Compose, one machine), with data:
   code-identical commit.
 - 2 January 2027, `2b20d87c` to `29ebb675` (a release candidate, migrations 0109 to 0119):
   `infra/neon/01-app-roles.sql`, then the migrations; no earlier table changed its row count.
+- 2 January 2027, `449da131d` to package 5 with its review fixes (`152086d72`), by
+  `scripts/release/rehearse.py`: the product stopped, 206 tables and 553 rows backed up, upgraded
+  with no table or row lost; then the dump restored into a new database instance, all 206 tables as
+  before, and the old images read the earlier records.
 
-In both, only the API, the relay, the worker and the web were restarted. **Not proven:** stopping
-and starting Keycloak with a new image, the maintenance page, restoring from the backup, client
+In the first two, only the API, the relay, the worker and the web were restarted. **Not proven:** stopping
+and starting Keycloak with a new image, restoring the sign-in database, the maintenance page, client
 migrations, the Helm chart and a hosted database.
