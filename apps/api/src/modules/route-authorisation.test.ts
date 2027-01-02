@@ -526,6 +526,9 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   'ReportHindranceController.add',
   'ReportHindranceController.remove',
   'ReportHindranceController.update',
+  'ReportNoteController.add',
+  'ReportNoteController.remove',
+  'ReportNoteController.update',
   // Requests for information are submissions too.
   'RfiController.answer',
   'RfiController.close',

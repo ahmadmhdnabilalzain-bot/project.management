@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { canonicalJson, sha256Hex } from '../../../platform/audit/canonical-json.js';
 import { reportHash } from './report.hash.js';
 import type { ReportFamily } from './report.repository.js';
 
@@ -13,9 +14,21 @@ const machineFamily = (status: string, equipment: object): ReportFamily =>
     workLines: [],
     equipmentLines: [equipment],
     hindrances: [],
+    notes: [],
     evidence: [],
     manpower: [],
   }) as unknown as ReportFamily;
+
+const EMPTY_REPORT_HASH = sha256Hex(
+  canonicalJson({
+    report: { id: 'r' },
+    weather: null,
+    sections: [],
+    workLines: [],
+    evidence: [],
+    manpower: [],
+  }),
+);
 
 const machineHash = (status: string, equipment: object = machine) =>
   reportHash(machineFamily(status, equipment), new Map());
@@ -29,6 +42,19 @@ describe('the hash of a locked report', () => {
     const held = { ...machineFamily('locked', machine), hindrances: [{ id: 'h', hoursLost: 2 }] };
 
     expect(reportHash(held as unknown as ReportFamily, new Map())).not.toBe(machineHash('locked'));
+  });
+
+  it('holds what was noted', () => {
+    const noted = { ...machineFamily('locked', machine), notes: [{ id: 'n', text: 'Gate open.' }] };
+
+    expect(reportHash(noted as unknown as ReportFamily, new Map())).not.toBe(machineHash('locked'));
+  });
+
+  it('is what it was for a report that holds nothing of a family added later', () => {
+    const empty = { ...machineFamily('locked', machine), equipmentLines: [] };
+
+    // The value of the body without those families, computed once: it must never move.
+    expect(reportHash(empty as unknown as ReportFamily, new Map())).toBe(EMPTY_REPORT_HASH);
   });
 
   it('holds the state of a machine, which is what was seen on site', () => {
@@ -57,6 +83,7 @@ const hash = (held: object, workLines: readonly object[] = [], summary?: string)
       workLines,
       equipmentLines: [],
       hindrances: [],
+      notes: [],
       evidence: [],
       manpower: [],
     } as unknown as ReportFamily,
@@ -72,25 +99,29 @@ describe('the hash of a report that went without a company', () => {
     expect(hash(without, [line], 'Other words.')).toBe(hash(without));
   });
 
-  it.each(['evidence', 'equipmentLines', 'hindrances'])('does not cover its %s', (family) => {
-    const holding = (rows: readonly object[]) =>
-      reportHash(
-        {
-          report: { id: 'r' },
-          weather: null,
-          sections: [without],
-          workLines: [],
-          equipmentLines: [],
-          hindrances: [],
-          evidence: [],
-          manpower: [],
-          [family]: rows,
-        } as unknown as ReportFamily,
-        new Map(),
-      );
+  it.each(['evidence', 'equipmentLines', 'hindrances', 'notes'])(
+    'does not cover its %s',
+    (family) => {
+      const holding = (rows: readonly object[]) =>
+        reportHash(
+          {
+            report: { id: 'r' },
+            weather: null,
+            sections: [without],
+            workLines: [],
+            equipmentLines: [],
+            hindrances: [],
+            notes: [],
+            evidence: [],
+            manpower: [],
+            [family]: rows,
+          } as unknown as ReportFamily,
+          new Map(),
+        );
 
-    expect(holding([{ id: 'x', sectionId: 's' }])).toBe(holding([]));
-  });
+      expect(holding([{ id: 'x', sectionId: 's' }])).toBe(holding([]));
+    },
+  );
 
   it('covers that the company is missing and why', () => {
     expect(hash(without)).not.toBe(hash(section('not_reporting', 'Did not hand in.')));

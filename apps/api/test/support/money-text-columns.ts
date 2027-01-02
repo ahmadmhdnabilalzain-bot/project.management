@@ -219,6 +219,9 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
     guardedBy: 'addDsrHindranceRequestSchema.tradeCodes (moneyFreeText, and the host trade list)',
   },
   'dsr_hindrances.weather_event': { notFreeText: 'CHECK list' },
+  'dsr_notes.kind': { notFreeText: 'CHECK list' },
+  'dsr_notes.lang': { notFreeText: 'CHECK list' },
+  'dsr_notes.text': { guardedBy: 'addDsrNoteRequestSchema.text (moneyFreeText)' },
   'dsr_manpower_lines.trade_code': {
     notFreeText: "a trade code the service found in the tenant's list",
   },

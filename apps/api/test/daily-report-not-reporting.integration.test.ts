@@ -523,14 +523,17 @@ describe('machines and a section without activity', () => {
     const heldPath = `dsr-sections/${sectionOf(other).id}/hindrances`;
     dsr(await w.call('sectionWriter', 'POST', heldPath, held));
 
+    const note = { kind: 'general', text: 'Gate closed all morning.' };
+    dsr(await w.call('sectionWriter', 'POST', `dsr-sections/${sectionOf(other).id}/notes`, note));
+
     const marked = dsr(await mark(other.id));
 
     const own = sectionOf(await read('sectionWriter', other.id));
     const others = [sectionOf(marked), sectionOf(await read('engineer', other.id))];
     for (const seen of others) {
-      expect([seen.equipmentLines, seen.hindrances]).toEqual([[], []]);
+      expect([seen.equipmentLines, seen.hindrances, seen.notes]).toEqual([[], [], []]);
     }
-    expect([own.equipmentLines.length, own.hindrances.length]).toEqual([1, 1]);
+    expect([own.equipmentLines.length, own.hindrances.length, own.notes.length]).toEqual([1, 1, 1]);
   });
 });
 

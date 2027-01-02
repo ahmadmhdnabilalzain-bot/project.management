@@ -27,6 +27,8 @@ const machine = (quantity: number) => ({
   status: 'working',
 });
 
+const note = (text: string) => ({ kind: 'general', text });
+
 const hindrance = (description: string, locationId: string | null = null) => ({
   category: 'access',
   description,
@@ -101,6 +103,7 @@ beforeAll(async () => {
   dsr(await foreman('POST', `dsr-sections/${own}/equipment-lines`, machine(1)));
   dsr(await manager('POST', `dsr-sections/${own}/equipment-lines`, machine(2)));
   dsr(await foreman('POST', `dsr-sections/${own}/hindrances`, hindrance('Foreman held up.')));
+  dsr(await manager('POST', `dsr-sections/${own}/notes`, note('Manager noted.')));
   dsr(await manager('POST', `dsr-sections/${own}/hindrances`, hindrance('Manager held up.')));
 }, 300_000);
 
@@ -131,6 +134,17 @@ describe('a person limited to their own records', () => {
     expect(await onEquipment('PUT', 2)).toBe(403);
     expect(await onEquipment('DELETE', 2)).toBe(403);
     expect(await onEquipment('PUT', 1)).toBe(200);
+  });
+
+  it('changes and removes no note another person wrote', async () => {
+    const sent = dsr(await manager('GET', `daily-reports/${report.id}`));
+    const theirs = sent.sections[0]?.notes.find((one) => one.text === 'Manager noted.');
+    const path = `dsr-sections/${own}/notes/${theirs?.id ?? ''}`;
+
+    const rewritten = await foreman('PUT', path, note('Mine now.'), theirs?.rowVersion);
+    const removed = await foreman('DELETE', path, undefined, theirs?.rowVersion);
+
+    expect([rewritten.statusCode, removed.statusCode]).toEqual([403, 403]);
   });
 
   it('changes and removes no hindrance another person wrote, and their own', async () => {
@@ -228,6 +242,19 @@ describe('a person limited to their own records, once the report is locked', () 
 
     expect(await correct(2)).toBe(403);
     expect(await correct(1)).toBe(201);
+  });
+
+  it('corrects no note another person wrote', async () => {
+    const sent = dsr(await manager('GET', `daily-reports/${report.id}`));
+    const noteId = sent.sections[0]?.notes.find((one) => one.text === 'Manager noted.')?.id;
+
+    const response = await foreman('POST', `daily-reports/${report.id}/amendments`, {
+      sectionId: own,
+      reason: 'Wrong',
+      notes: [{ noteId, text: 'Mine now.' }],
+    });
+
+    expect(response.statusCode, response.body).toBe(403);
   });
 
   it('corrects their own hindrance and none another person wrote', async () => {

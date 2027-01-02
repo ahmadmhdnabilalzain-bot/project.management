@@ -7,6 +7,7 @@ import { defineRoute } from '../routes.js';
 import { LIST_CURSOR_MAX } from '../route-contract.js';
 import { WEATHER_EVENTS, WEATHER_LIMITS } from './limits.js';
 import { dsrAmendmentSchema } from './report-amendments.js';
+import { dsrNoteSchema } from './report-notes.js';
 import { dsrHindranceSchema } from './report-hindrances.js';
 import {
   DSR_EQUIPMENT_STATUSES,
@@ -95,6 +96,7 @@ export const dsrSectionSchema = z.object({
   workLines: z.array(dsrWorkLineSchema),
   equipmentLines: z.array(dsrEquipmentLineSchema),
   hindrances: z.array(dsrHindranceSchema),
+  notes: z.array(dsrNoteSchema),
   evidence: z.array(dsrEvidenceSchema),
 });
 
@@ -506,6 +508,33 @@ export const removeDsrHindranceRoute = defineRoute({
   responses: { 200: report('The report.'), 404: problem('No such report for this caller.') },
 });
 
+export const addDsrNoteRoute = defineRoute({
+  operationId: 'addDailyReportNote',
+  method: 'post',
+  path: `${SECTIONS}/notes`,
+  summary: "Add a note to one's own open section; the same clientId adds it once",
+  tags,
+  responses: { 200: report('It was there.'), 201: report('It is added.') },
+});
+
+export const updateDsrNoteRoute = defineRoute({
+  operationId: 'updateDailyReportNote',
+  method: 'put',
+  path: `${SECTIONS}/notes/{noteId}`,
+  summary: 'Rewrite a note (If-Match of the note)',
+  tags,
+  responses: { 200: report('The report.'), 404: problem('No such report for this caller.') },
+});
+
+export const removeDsrNoteRoute = defineRoute({
+  operationId: 'removeDailyReportNote',
+  method: 'delete',
+  path: `${SECTIONS}/notes/{noteId}`,
+  summary: 'Remove a note from an open section (If-Match of the note)',
+  tags,
+  responses: { 200: report('The report.'), 404: problem('No such report for this caller.') },
+});
+
 export const addDsrEvidenceRoute = defineRoute({
   operationId: 'addDailyReportEvidence',
   method: 'post',
@@ -545,6 +574,9 @@ export const DSR_ROUTES = [
   addDsrHindranceRoute,
   updateDsrHindranceRoute,
   removeDsrHindranceRoute,
+  addDsrNoteRoute,
+  updateDsrNoteRoute,
+  removeDsrNoteRoute,
   addDsrEvidenceRoute,
   submitDsrRoute,
 ] as const;
