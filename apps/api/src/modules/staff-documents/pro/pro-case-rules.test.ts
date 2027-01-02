@@ -1,5 +1,6 @@
 import { PRO_CASE_COMMANDS, PRO_CASE_STATUSES } from '@pm/contracts';
 import { describe, expect, it } from 'vitest';
+import documentTypes from '../seed/document-types.v1.json' with { type: 'json' };
 import {
   defaultAction,
   defaultTargetDate,
@@ -33,7 +34,11 @@ describe('the moves of a case', () => {
 describe('the defaults of a new case', () => {
   it.each([
     ['P-EID', 'identity', 'person', 'renew_emirates_id'],
-    ['P-PASSPORT', 'identity', 'person', 'other'],
+    ['P-PASSPORT', 'identity', 'person', 'renew_passport'],
+    ['P-HEALTHINS', 'insurance', 'person', 'renew_health_insurance'],
+    ['P-MEDFIT', 'health', 'person', 'renew_medical_fitness'],
+    ['P-DRVLIC', 'competency', 'person', 'renew_driving_licence'],
+    ['P-EMPCONTRACT', 'employment', 'person', 'renew_person_document'],
     ['P-RIGGER', 'competency', 'person', 'renew_certificate'],
     ['O-TRADE', 'registration', 'company', 'renew_trade_licence'],
     ['O-DCD', 'registration', 'company', 'renew_company_document'],
@@ -41,9 +46,17 @@ describe('the defaults of a new case', () => {
     expect(defaultAction({ code, domain, subjectKind })).toBe(action);
   });
 
+  it('never opens a case for a shipped paper as "other"', () => {
+    for (const type of documentTypes.rows) {
+      expect(needsRenewal(defaultAction(type)), type.code).toBe(true);
+    }
+  });
+
   it('wants a renewed paper for a renewal only', () => {
     expect(needsRenewal('renew_certificate')).toBe(true);
     expect(needsRenewal('other')).toBe(false);
+    expect(needsRenewal('cancel_document')).toBe(false);
+    expect(needsRenewal('correct_document')).toBe(false);
     expect(needsRenewal('new_application')).toBe(false);
   });
 

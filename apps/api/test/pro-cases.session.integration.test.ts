@@ -271,6 +271,44 @@ describe('with a PRO in the company', () => {
     expect(closed.body.code, closed.text).toBe('PRO_CASE_STATE_INVALID');
   });
 
+  const workedToTheEnd = async (row: Case) => {
+    const started = await move(pro, row, 'start');
+    expect(started.status, started.text).toBe(200);
+    return move(pro, asCase(started), 'complete');
+  };
+
+  it('opens a passport case as a renewal, which needs the renewed passport', async () => {
+    const row = await opened(await newPaper('P-PASSPORT'));
+
+    expect(row.requestedAction).toBe('renew_passport');
+    const done = await workedToTheEnd(row);
+    expect(done.body.code, done.text).toBe('PRO_RENEWAL_MISSING');
+  });
+
+  it.each(['cancel_document', 'correct_document'])(
+    'completes a %s case without a renewed paper',
+    async (requestedAction) => {
+      const row = await opened(await newPaper('P-PASSPORT'), { requestedAction });
+
+      const done = await workedToTheEnd(row);
+
+      expect([done.status, asCase(done).status], done.text).toEqual([200, 'completed']);
+    },
+  );
+
+  it('takes "other" only with a note, and keeps that note on the completed case', async () => {
+    const paper = await newPaper('P-PASSPORT');
+
+    const silent = await share(paper, { requestedAction: 'other' });
+    expect(silent.status, silent.text).toBe(400);
+
+    const row = await opened(paper, { requestedAction: 'other', note: 'Attest the translation' });
+    const done = await workedToTheEnd(row);
+    expect([done.status, asCase(done).status], done.text).toEqual([200, 'completed']);
+    const seen = (await read(hr, row.id)) as unknown as { timeline: { note: string | null }[] };
+    expect(seen.timeline.map((line) => line.note)).toContain('Attest the translation');
+  });
+
   it('asks the current version and a reason, and moves once for one key', async () => {
     const row = await opened(await newPaper());
 

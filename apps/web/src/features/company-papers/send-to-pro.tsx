@@ -1,4 +1,3 @@
-import { PRO_CASE_ACTIONS } from '@pm/contracts';
 import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -7,6 +6,9 @@ import { FormDialog } from './form-dialog';
 import { CASE_PATH } from './paths';
 import { useShareWithPro } from './pro-case-queries';
 import { useCompany, type Paper, type PaperOwner } from './queries';
+
+/** What the company may ask for besides renewing the paper it sends. */
+const INSTEAD_OF_RENEWING = ['cancel_document', 'correct_document', 'other'] as const;
 
 /** "Send to PRO": from then on the PRO reads this paper, until the case is closed. */
 export function SendToProDialog({
@@ -39,7 +41,7 @@ export function SendToProDialog({
       error={share.error}
       onClose={onClose}
       onSubmit={() => {
-        const requestedAction = PRO_CASE_ACTIONS.find((each) => each === action);
+        const requestedAction = INSTEAD_OF_RENEWING.find((each) => each === action);
         const body = {
           ...(requestedAction === undefined ? {} : { requestedAction }),
           ...(targetDate === '' ? {} : { targetDate }),
@@ -64,7 +66,7 @@ export function SendToProDialog({
         label={t('cases.action')}
         placeholder={t('cases.byType')}
         value={action}
-        options={PRO_CASE_ACTIONS.map((each) => ({
+        options={INSTEAD_OF_RENEWING.map((each) => ({
           value: each,
           label: t(`cases.actions.${each}`),
         }))}
@@ -85,6 +87,7 @@ export function SendToProDialog({
         label={t('cases.note')}
         hint={t('cases.noteHint')}
         maxLength={1000}
+        required={action === 'other'}
         value={note}
         onChange={(event) => {
           setNote(event.target.value);

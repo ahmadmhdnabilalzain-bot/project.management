@@ -19,7 +19,12 @@ export const PRO_CASE_ACTIONS = [
   'renew_certificate',
   'renew_trade_licence',
   'renew_company_document',
+  'renew_passport',
+  /** Any other paper of a person that has no renewal of its own. */
+  'renew_person_document',
   'new_application',
+  'cancel_document',
+  'correct_document',
   'other',
 ] as const;
 export type ProCaseAction = (typeof PRO_CASE_ACTIONS)[number];
@@ -77,11 +82,17 @@ export const PRO_CASE_MOVES: Readonly<Record<ProCaseCommand, ProCaseMove>> = {
 /** `note` is free text of the company: never an identity number. */
 const note = z.string().trim().min(1).max(1000);
 
-export const shareWithProSchema = z.strictObject({
-  requestedAction: z.enum(PRO_CASE_ACTIONS).optional(),
-  targetDate: z.iso.date().optional(),
-  note: note.optional(),
-});
+export const shareWithProSchema = z
+  .strictObject({
+    requestedAction: z.enum(PRO_CASE_ACTIONS).optional(),
+    targetDate: z.iso.date().optional(),
+    note: note.optional(),
+  })
+  // "Other" says nothing by itself, and such a case completes without a renewed paper.
+  .refine((body) => body.requestedAction !== 'other' || body.note !== undefined, {
+    path: ['note'],
+    error: 'Say what is needed.',
+  });
 export type ShareWithPro = z.infer<typeof shareWithProSchema>;
 
 export const proCaseCommandSchema = z.strictObject({ note: note.optional() });
