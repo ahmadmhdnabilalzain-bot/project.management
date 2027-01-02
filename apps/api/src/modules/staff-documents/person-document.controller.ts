@@ -22,9 +22,9 @@ import {
   recordParamSchema,
   type RenewPersonDocument,
   renewPersonDocumentSchema,
-} from './documents.contract.js';
+} from '@pm/contracts';
 import { companyPapers } from './documents.resources.js';
-import { personDocumentRoutes as routes } from './documents.routes.js';
+import { personDocumentRoutes as routes } from '@pm/contracts';
 import { maskDocumentNumber } from './person-document-number.js';
 import { PersonDocumentService } from './person-document.service.js';
 
@@ -171,6 +171,23 @@ export class PersonDocumentController {
       { route: routes.archive, pathParams, body: {}, status: 200 },
       (tx) => this.service.authorise(tx, actor, personId, documentId, 'edit'),
       (tx) => this.service.archiveIn(tx, actor, personId, documentId, expected),
+    );
+  }
+
+  @Route(routes.remove)
+  @CompanyRoute()
+  @RequirePermission('worker:view', companyPapers)
+  async remove(
+    @Req() request: FastifyRequest,
+    @Param('personId', record) personId: string,
+    @Param('documentId', record) documentId: string,
+    @Headers('if-match') ifMatch: string | undefined,
+  ): Promise<{ documentId: string }> {
+    return this.service.remove(
+      companyActorOf(request),
+      personId,
+      documentId,
+      parseIfMatch(ifMatch),
     );
   }
 

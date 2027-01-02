@@ -171,7 +171,7 @@ import {
   markReadRoute,
   unreadCountRoute,
 } from '@pm/contracts';
-import { DOCUMENT_ROUTES } from './modules/staff-documents/documents.routes.js';
+import { DOCUMENT_ROUTES } from '@pm/contracts';
 import {
   approveDeviceRoute,
   enrolDeviceRoute,
@@ -226,7 +226,7 @@ import {
   patchDocumentTypeRoute,
   patchRequirementRoute,
   putSettingsRoute,
-} from './modules/staff-documents/staff-documents.routes.js';
+} from '@pm/contracts';
 
 import {
   addPersonRoute,

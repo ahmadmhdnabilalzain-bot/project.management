@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { IdempotencyModule } from '../../platform/idempotency/idempotency.module.js';
 import { CompanyDocumentController } from './company-document.controller.js';
+import { CompanyWatchController } from './company-watch.controller.js';
+import { CompanyWatchService } from './company-watch.service.js';
 import { CompanyDocumentService } from './company-document.service.js';
 import { PersonDocumentController } from './person-document.controller.js';
 import { PersonDocumentService } from './person-document.service.js';
@@ -28,6 +30,7 @@ import { StaffRoleService } from './staff-role.service.js';
     PersonRecordController,
     PersonDocumentController,
     CompanyDocumentController,
+    CompanyWatchController,
   ],
   providers: [
     ComplianceSettingsService,
@@ -37,6 +40,7 @@ import { StaffRoleService } from './staff-role.service.js';
     PersonRecordService,
     PersonDocumentService,
     CompanyDocumentService,
+    CompanyWatchService,
   ],
 })
 export class StaffDocumentsModule {}
