@@ -23,7 +23,7 @@ export const CLOSEOUT_STATUSES = [
 ] as const;
 export type CloseoutStatus = (typeof CLOSEOUT_STATUSES)[number];
 
-export const CLOSEOUT_ROUND_OUTCOMES = ['pending', 'accepted', 'returned'] as const;
+export const CLOSEOUT_ROUND_OUTCOMES = ['pending', 'accepted', 'returned', 'withdrawn'] as const;
 export type CloseoutRoundOutcome = (typeof CLOSEOUT_ROUND_OUTCOMES)[number];
 
 /** What the caller may do to an item now. The screens show these and nothing else. */

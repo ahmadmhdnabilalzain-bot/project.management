@@ -89,7 +89,7 @@ describe('a certificate', () => {
     await decided(resident, id, { outcome: 'revise_and_resubmit' });
     const returned = await get(who.contractor, id);
     expect(returned).toMatchObject({ status: 'refused', roundNo: 1 });
-    expect(returned.actions).toEqual(['edit', 'request']);
+    expect(returned.actions).toEqual(['edit', 'request', 'withdraw']);
 
     const edit = (person: Person, version: number) =>
       call(person, 'PATCH', `${TOCS}/${id}`, { body: { conditions: 'Done.' }, version });

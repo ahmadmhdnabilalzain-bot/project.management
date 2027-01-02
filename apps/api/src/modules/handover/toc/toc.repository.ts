@@ -1,3 +1,4 @@
+import { projects } from '../../../platform/database/schema/index.js';
 /** Reads and locks of the certificate. Writes live with the use case that makes them. */
 import { and, asc, desc, eq } from 'drizzle-orm';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
@@ -33,4 +34,24 @@ export async function outstandingOf(
     .orderBy(asc(tocOutstandingItem.recordRef));
   const latest = Math.max(0, ...rows.map((row) => row.snapshotNo));
   return rows.filter((row) => row.snapshotNo === latest);
+}
+
+/** When the project's first record was written. Nothing of the project is older. */
+export async function firstRecordAt(tx: TenantTransaction, projectId: string): Promise<Date> {
+  const [row] = await tx
+    .select({ createdAt: projects.createdAt })
+    .from(projects)
+    .where(eq(projects.id, projectId));
+  if (row === undefined) throw new Error(`Project ${projectId} cannot be read.`);
+  return row.createdAt;
+}
+
+/** Whether the taking-over certificate of the works is issued. */
+export async function worksTakenOver(tx: TenantTransaction): Promise<boolean> {
+  const rows = await tx
+    .select({ id: toc.id })
+    .from(toc)
+    .where(eq(toc.status, 'certified'))
+    .limit(1);
+  return rows.length > 0;
 }

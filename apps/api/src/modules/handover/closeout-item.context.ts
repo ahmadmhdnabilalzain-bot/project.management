@@ -5,6 +5,7 @@ import type { DescribeContext } from './closeout-item.describe.js';
 import type { ItemViewer } from './domain/item-rules.js';
 import type { HandoverAccess, HandoverCaller } from './handover.access.js';
 import { ProjectCompanies } from './handover.parties.js';
+import { worksTakenOver } from './toc/toc.repository.js';
 
 export async function itemContext(
   tx: TenantTransaction,
@@ -18,6 +19,7 @@ export async function itemContext(
     orgId: caller.principal.orgId,
     contractorSide: companies.isContractorSide(caller.principal.orgId),
     may: (permission, item) => access.may(caller, permission, item),
+    worksTakenOver: await worksTakenOver(tx),
   };
   return { companies, viewer, now: clock.now() };
 }

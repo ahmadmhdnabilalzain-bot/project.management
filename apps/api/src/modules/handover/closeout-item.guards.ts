@@ -3,7 +3,7 @@ import type { CreateCloseoutItem, UpdateCloseoutItem } from '@pm/contracts';
 import { RequestValidationError } from '../../platform/errors/request-validation.error.js';
 import { type ItemViewer, mayWriteItem } from './domain/item-rules.js';
 import type { HandoverAccess, HandoverCaller } from './handover.access.js';
-import { handoverForbidden } from './handover.errors.js';
+import { handoverForbidden, worksTakenOver } from './handover.errors.js';
 import type { ProjectCompanies } from './handover.parties.js';
 
 type CompanyChoice = Pick<CreateCloseoutItem, 'providerOrgId' | 'namedOrgId' | 'reviewerOrgId'>;
@@ -81,6 +81,27 @@ export function mayGenerate(
   viewer: ItemViewer,
   mainContractorOrgId: string | null,
 ): boolean {
-  if (mainContractorOrgId === null || !access.may(caller, 'closeout:create')) return false;
+  if (viewer.worksTakenOver || mainContractorOrgId === null) return false;
+  if (!access.may(caller, 'closeout:create')) return false;
   return mayWriteItem(viewer, mainContractorOrgId);
+}
+
+/** The titles as the change leaves them. An item keeps a title in at least one language. */
+export function titlesAfter(
+  item: { readonly titleEn: string | null; readonly titleAr: string | null },
+  fields: Pick<UpdateCloseoutItem, 'titleEn' | 'titleAr'>,
+): { titleEn: string | null; titleAr: string | null } {
+  const titleEn = fields.titleEn === undefined ? item.titleEn : fields.titleEn;
+  const titleAr = fields.titleAr === undefined ? item.titleAr : fields.titleAr;
+  if ((titleEn ?? titleAr) === null) {
+    throw new RequestValidationError([
+      { path: 'titleEn', message: 'A title in English or in Arabic is needed.' },
+    ]);
+  }
+  return { titleEn, titleAr };
+}
+
+/** After the certificate the meter never falls: nothing new that counts is taken. */
+export function assertStillCounts(viewer: ItemViewer, required: boolean): void {
+  if (required && viewer.worksTakenOver) throw worksTakenOver();
 }

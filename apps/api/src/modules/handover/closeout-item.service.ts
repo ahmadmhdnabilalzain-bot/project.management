@@ -16,7 +16,6 @@ import { eq } from 'drizzle-orm';
 import type { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { StaleVersionError } from '../../platform/concurrency/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
-import { RequestValidationError } from '../../platform/errors/request-validation.error.js';
 import type { CursorSigner } from '../../platform/http/cursor/signed-cursor.js';
 import type { Clock } from '../../platform/events/clock.js';
 import type { MoneyGuard } from '../../platform/money-guard/index.js';
@@ -26,12 +25,14 @@ import { itemContext } from './closeout-item.context.js';
 import {
   assertCompanies,
   assertNotItsOwnJudge,
+  assertStillCounts,
   mayCreateSomewhere,
   mayGenerate,
   isRepair,
+  titlesAfter,
 } from './closeout-item.guards.js';
 import { describeDetail, describeItem, type DescribeContext } from './closeout-item.describe.js';
-import type { ReviewEngine } from './review/closeout-review.js';
+import { type ReviewEngine, withdrawPendingReview } from './review/closeout-review.js';
 import { withdrawPendingDueRequest } from './review/closeout-due-request.js';
 import { withdrawPendingWaiver } from './review/closeout-waiver.js';
 import { CLOSEOUT_ITEM_CURSOR } from './closeout-item.cursor.js';
@@ -93,6 +94,7 @@ export class CloseoutItemService {
             : this.deps.cursors.encode(CLOSEOUT_ITEM_CURSOR, bound, { ref: last.ref }),
       },
       mayCreate: mayCreateSomewhere(this.deps.access, caller),
+      worksTakenOver: context.viewer.worksTakenOver,
       mayGenerate: mayGenerate(
         this.deps.access,
         caller,
@@ -121,11 +123,21 @@ export class CloseoutItemService {
     await this.deps.access.require(tx, caller, 'closeout:create', {
       disciplineCode: input.disciplineCode,
     });
+    // Before the context: a certification under way has finished, or waits for this write.
+    await holdCertification(tx, caller);
     const context = await this.context(tx, caller);
     const providerOrgId = input.providerOrgId ?? (await this.defaultProvider(tx, caller));
     assertCompanies(context.companies, { ...input, providerOrgId });
     if (!mayWriteItem(context.viewer, providerOrgId)) throw handoverForbidden();
-    await holdCertification(tx, caller);
+    const required = input.required ?? true;
+    assertStillCounts(context.viewer, required);
+    // Whether an item counts before the taking over is the employer side's to say.
+    if (!required && !context.viewer.worksTakenOver) {
+      await this.deps.access.require(tx, caller, 'closeout:approve', {
+        ownerOrgId: providerOrgId,
+        disciplineCode: input.disciplineCode ?? null,
+      });
+    }
     assertNotItsOwnJudge(
       context.viewer,
       { reviewerOrgId: input.reviewerOrgId ?? undefined, dueOn: input.dueOn ?? undefined },
@@ -146,6 +158,7 @@ export class CloseoutItemService {
       namedOrgId: input.namedOrgId ?? null,
       reviewerOrgId: input.reviewerOrgId ?? context.companies.defaultReviewer(),
       dueOn: input.dueOn ?? null,
+      required,
     });
     await this.note(tx, caller, 'closeout_item.created', id);
     return this.reread(tx, id, context);
@@ -157,10 +170,11 @@ export class CloseoutItemService {
     caller: HandoverCaller,
   ): Promise<GenerateCloseoutItemsResult> {
     await this.deps.access.require(tx, caller, 'closeout:create');
+    await holdCertification(tx, caller);
     const context = await this.context(tx, caller);
+    assertStillCounts(context.viewer, true);
     const providerOrgId = await this.defaultProvider(tx, caller);
     if (!mayWriteItem(context.viewer, providerOrgId)) throw handoverForbidden();
-    await holdCertification(tx, caller);
     await repository.lockChecklist(tx, caller.projectId);
     const existing = await repository.existingStandardKeys(tx);
     const missing = STANDARD_ITEMS.filter((item) => !existing.has(item.key));
@@ -206,10 +220,14 @@ export class CloseoutItemService {
       });
     }
     if (!mayWriteItem(context.viewer, item.ownerOrgId)) throw handoverForbidden();
-    if (!isEditable(item.status)) throw itemNotEditable();
+    // A reviewer that can no longer review leaves the item waiting for nobody: the host's change
+    // of reviewer takes it back to its provider, who submits it again.
+    const takenBack = repair && item.status === 'in_review' && fields.reviewerOrgId !== undefined;
+    if (!isEditable(item.status) && !takenBack) throw itemNotEditable();
     assertNotItsOwnJudge(context.viewer, fields, item);
     // Whether an item counts towards handover is the employer side's to say.
     if (counts) {
+      assertStillCounts(context.viewer, required);
       await this.deps.access.require(tx, caller, 'closeout:approve', item);
     }
     if (moves) {
@@ -217,34 +235,27 @@ export class CloseoutItemService {
       if (item.currentRoundNo > 0 && !repair) throw itemNotEditable();
       if (!mayWriteItem(context.viewer, providerOrgId)) throw handoverForbidden();
     }
-    assertCompanies(context.companies, {
-      providerOrgId,
-      namedOrgId: fields.namedOrgId,
-      reviewerOrgId: fields.reviewerOrgId,
-    });
-    const titleEn = fields.titleEn === undefined ? item.titleEn : fields.titleEn;
-    const titleAr = fields.titleAr === undefined ? item.titleAr : fields.titleAr;
-    if ((titleEn ?? titleAr) === null) {
-      throw new RequestValidationError([
-        { path: 'titleEn', message: 'A title in English or in Arabic is needed.' },
-      ]);
-    }
+    assertCompanies(context.companies, { ...fields, providerOrgId });
+    const { titleEn, titleAr } = titlesAfter(item, fields);
     this.deps.moneyGuard.checkAll({
       titleEn: titleEn ?? undefined,
       titleAr: titleAr ?? undefined,
       systemLabel: fields.systemLabel ?? undefined,
     });
+    const at = this.deps.clock.now();
+    if (takenBack) await withdrawPendingReview(tx, this.deps.engine, item.id, at);
     await this.write(tx, caller, item.id, {
       ...fields,
+      ...(takenBack ? { status: 'draft' as const } : {}),
       ...(providerOrgId === undefined ? {} : { ownerOrgId: providerOrgId }),
       ...(required === undefined ? {} : { required }),
     });
     if (fields.dueOn !== undefined && fields.dueOn !== item.dueOn) {
-      await repository.recordDueMove(tx, caller, item, fields.dueOn, this.deps.clock.now());
+      await repository.recordDueMove(tx, caller, item, fields.dueOn, at);
     }
     // A date that was moved, or a provider that was changed, answers what was asked.
     if (moves || (fields.dueOn !== undefined && fields.dueOn !== item.dueOn)) {
-      await withdrawPendingDueRequest(tx, this.deps.engine, item.id, this.deps.clock.now());
+      await withdrawPendingDueRequest(tx, this.deps.engine, item.id, at);
     }
     await this.note(tx, caller, 'closeout_item.updated', item.id, {
       fields: Object.keys(input),
@@ -252,6 +263,7 @@ export class CloseoutItemService {
         ? {}
         : { discipline: { from: item.disciplineCode, to: fields.disciplineCode } }),
       ...(moves ? { provider: { from: item.ownerOrgId, to: providerOrgId } } : {}),
+      ...(takenBack ? { reviewWithdrawn: true } : {}),
     });
     return this.reread(tx, item.id, context);
   }
@@ -268,6 +280,10 @@ export class CloseoutItemService {
     await this.deps.access.require(tx, caller, 'closeout:approve', item);
     const allowed = input.applies ? item.status === 'not_applicable' : isEditable(item.status);
     if (!allowed) throw itemNotEditable();
+    if (input.applies) {
+      const { viewer } = await this.context(tx, caller);
+      assertStillCounts(viewer, item.required);
+    }
     if (!input.applies) {
       this.deps.moneyGuard.checkAll({ reason: input.reason });
       const now = this.deps.clock.now();

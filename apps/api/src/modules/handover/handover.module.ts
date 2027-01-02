@@ -1,3 +1,4 @@
+import { Outbox } from '../../platform/events/outbox.js';
 import { Inject, Module, type OnModuleInit } from '@nestjs/common';
 import type { DecideOptions } from '@pm/policy';
 import { PinoLogger } from 'nestjs-pino';
@@ -202,6 +203,7 @@ import { TocService } from './toc/toc.service.js';
           engine,
           authority,
           grants: new RecordGrantService(audit),
+          outbox: new Outbox(),
           clock: systemClock,
         }),
     },

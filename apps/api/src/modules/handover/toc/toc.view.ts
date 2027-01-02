@@ -17,11 +17,23 @@ export interface TocViewContext {
 }
 
 const EDITABLE: readonly string[] = ['draft', 'refused'];
-const WITHDRAWABLE: readonly string[] = ['draft', 'requested'];
+// A refused certificate is back with its requester, wherever in the approval it was returned.
+const WITHDRAWABLE: readonly string[] = ['draft', 'requested', 'refused'];
 const COMPLETION_OPEN: readonly string[] = ['under_inspection', 'recommended'];
 
 export const isEditableToc = (row: StoredToc): boolean => EDITABLE.includes(row.status);
 export const isWithdrawableToc = (row: StoredToc): boolean => WITHDRAWABLE.includes(row.status);
+/**
+ * The requester withdraws its certificate. So does a contractor the main contract names since,
+ * when the requester no longer takes over: otherwise nobody could go on.
+ */
+export const mayWithdrawFor = (
+  row: StoredToc,
+  organisationId: string,
+  takesOver: TocViewContext['takesOver'],
+): boolean =>
+  organisationId === row.requesterOrgId ||
+  (takesOver(organisationId) && !takesOver(row.requesterOrgId));
 export const takesCompletionDate = (row: StoredToc): boolean =>
   COMPLETION_OPEN.includes(row.status);
 
@@ -34,7 +46,12 @@ function actions(row: StoredToc, { caller, access, takesOver }: TocViewContext):
       'request',
       requester && isEditableToc(row) && takesOver(org) && access.may(caller, 'toc:submit'),
     ],
-    ['withdraw', requester && isWithdrawableToc(row) && access.may(caller, 'toc:submit')],
+    [
+      'withdraw',
+      mayWithdrawFor(row, org, takesOver) &&
+        isWithdrawableToc(row) &&
+        access.may(caller, 'toc:submit'),
+    ],
     [
       'record_completion',
       org === row.consultantOrgId && takesCompletionDate(row) && access.may(caller, 'toc:review'),
@@ -55,6 +72,7 @@ export function tocView(row: StoredToc, context: TocViewContext): Toc {
     requestedBy: context.companies.named(row.requesterOrgId),
     requestedAt: row.requestedAt?.toISOString() ?? null,
     completionDate: row.completionDate,
+    completionCorrectedAt: row.completionCorrectedAt?.toISOString() ?? null,
     conditions: row.conditions,
     certifiedAt: row.certifiedAt?.toISOString() ?? null,
     certifiedBy: named(row.certifiedOrgId),
@@ -99,14 +117,16 @@ async function openStep(
 ): Promise<TocDetail['step']> {
   if (row.reviewInstanceId === null) return null;
   const { state } = await engine.get(tx, row.reviewInstanceId);
-  // The engine keeps every candidate and refuses at the decision; offer nothing it would refuse.
+  // The engine keeps every candidate and refuses at the decision; offer nothing it would refuse:
+  // who recommended, in this round or an earlier one, does not certify.
   const recommended = state.decisions.some(
     (one) => one.stepKey === TOC_STEPS.recommend && one.actorId === caller.principal.userId,
   );
+  const issues: readonly string[] = [TOC_STEPS.issueEngineer, TOC_STEPS.issueEmployer];
   const step = state.steps.find(
     (one) =>
       one.status === 'open' &&
-      !(recommended && one.key !== TOC_STEPS.recommend) &&
+      !(recommended && issues.includes(one.key)) &&
       one.candidates.some(
         (who) =>
           who.userId === caller.principal.userId && who.organisationId === caller.principal.orgId,

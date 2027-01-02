@@ -39,6 +39,7 @@ export const toc = pgTable(
     requestedAt: timestamp('requested_at', { withTimezone: true }),
     requesterOrgId: uuid('requester_org_id').notNull(),
     completionDate: date('completion_date'),
+    completionCorrectedAt: timestamp('completion_corrected_at', { withTimezone: true }),
     conditions: text('conditions'),
     certifiedBy: uuid('certified_by'),
     certifiedOrgId: uuid('certified_org_id'),

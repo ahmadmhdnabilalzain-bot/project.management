@@ -21,6 +21,7 @@ import { describeRfis } from './document-control/rfis/rfi.describe.js';
 import { rfiNotifications } from './document-control/rfis/rfi.notifications.js';
 import { rfiWork } from './document-control/rfis/rfi.work.js';
 import { describeCloseoutItems } from './handover/closeout-item.notify-describe.js';
+import { tocCompletionCorrectedNotification } from './handover/toc/toc.notifications.js';
 import { describeTocs } from './handover/toc/toc.notify-describe.js';
 import { describePaymentClaims } from './payment-claims/payment-claim.describe-record.js';
 import { paymentClaimNotifications } from './payment-claims/payment-claim.notifications.js';
@@ -73,6 +74,7 @@ export function notificationSources(
       companyInvitationRenewedNotification,
       ...rfiNotifications(database),
       ...paymentClaimNotifications(database, logger),
+      tocCompletionCorrectedNotification(database),
     ]),
     describers: createRecordDescribers(
       [

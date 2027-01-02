@@ -88,6 +88,8 @@ export const closeoutItemListSchema = z.strictObject({
   mayCreate: z.boolean(),
   /** Whether the caller may fill the list from the standard one. */
   mayGenerate: z.boolean(),
+  /** The certificate is issued: nothing new that is required is accepted. */
+  worksTakenOver: z.boolean(),
 });
 export type CloseoutItemList = z.infer<typeof closeoutItemListSchema>;
 
@@ -192,6 +194,8 @@ export const createCloseoutItemSchema = z
   .strictObject({
     category: z.enum(CLOSEOUT_CATEGORIES),
     ...z.strictObject(itemFields).partial().shape,
+    /** False for an item that does not count, the only kind accepted after the taking over. */
+    required: z.boolean().optional(),
   })
   .refine((item) => (item.titleEn ?? item.titleAr ?? null) !== null, {
     error: 'a title in English or in Arabic is needed',

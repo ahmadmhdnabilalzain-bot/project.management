@@ -1,5 +1,6 @@
 import { complianceRequirementChangedV1 } from './compliance/requirement-changed.v1.js';
 import { blockerRaisedV1 } from './blockers/blocker-raised.v1.js';
+import { tocCompletionCorrectedV1 } from './handover/toc-completion-corrected.v1.js';
 import { blockerStatusChangedV1 } from './blockers/blocker-status-changed.v1.js';
 import type { EventContract } from './contract.js';
 import { documentCanonicalCopyRequestedV1 } from './documents/document-canonical-copy-requested.v1.js';
@@ -68,6 +69,7 @@ export { projectSeatRemovedByHostV1 } from './tenancy/project-seat-removed-by-ho
 export { companyInvitationRenewedV1 } from './tenancy/company-invitation-renewed.v1.js';
 export { paymentClaimReminderDueV1 } from './payment-claims/payment-claim-reminder-due.v1.js';
 export { paymentClaimSteppedV1 } from './payment-claims/payment-claim-stepped.v1.js';
+export { tocCompletionCorrectedV1 } from './handover/toc-completion-corrected.v1.js';
 export { blockerRaisedV1 } from './blockers/blocker-raised.v1.js';
 export { blockerStatusChangedV1 } from './blockers/blocker-status-changed.v1.js';
 export { MEETING_CHANGES, meetingChangedV1 } from './site/meeting-changed.v1.js';
@@ -99,6 +101,7 @@ export const EVENT_CONTRACTS: readonly EventContract[] = [
   progressNodeCertifiedV1,
   blockerRaisedV1,
   blockerStatusChangedV1,
+  tocCompletionCorrectedV1,
   documentCanonicalCopyRequestedV1,
   drawingRevisionSharedV1,
   documentDrawingConversionRequestedV1,
