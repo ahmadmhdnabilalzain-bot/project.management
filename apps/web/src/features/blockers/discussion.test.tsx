@@ -21,7 +21,6 @@ import { refusal, TEST_PROJECT } from '../../test/fake-api';
 import { blocker, fakeBlockers } from '../../test/fake-blockers';
 import { renderApp } from '../../test/render-app';
 
-const RECORD = `/projects/${TEST_PROJECT.projectId}/blockers/${blocker().id}`;
 const PERMISSIONS = ['blocker:view', 'chat_dm:view', 'chat_message:create'];
 const HTTP_OK = 200;
 const HTTP_CREATED = 201;
@@ -97,15 +96,17 @@ async function open(
     permissions = PERMISSIONS,
     disabledModules = [],
     language = 'en',
+    record = blocker(),
   }: {
     readonly permissions?: readonly string[];
     readonly disabledModules?: readonly string[];
     readonly language?: 'en' | 'ar';
+    readonly record?: { readonly id: string };
   } = {},
 ) {
   const fake = fakeServer(server);
   const app = await renderApp({
-    path: RECORD,
+    path: `/projects/${TEST_PROJECT.projectId}/blockers/${record.id}`,
     permissions,
     language,
     disabledModules,
@@ -202,8 +203,10 @@ describe('the discussion of a blocker', () => {
   });
 
   it('does not carry unsent text from one blocker to the box of another', async () => {
-    const other = blocker({ id: '0190c7a1-0000-7000-8000-00000000b002', ref: 'MT1-BLK-0002' });
-    const { router } = await open({ records: [blocker(), other] });
+    // Their own records: what is unsent is kept while the app runs, across the tests of this file.
+    const first = blocker({ id: '0190c7a1-0000-7000-8000-00000000b101' });
+    const other = blocker({ id: '0190c7a1-0000-7000-8000-00000000b102', ref: 'MT1-BLK-0002' });
+    const { router } = await open({ records: [first, other] }, { record: first });
     const box = async () => within(await panel()).findByRole('textbox', { name: 'Message' });
     const go = async (to: { id: string; ref: string }) => {
       await router.navigate({
@@ -216,22 +219,25 @@ describe('the discussion of a blocker', () => {
     await box();
     await go(other);
     await box();
-    await go(blocker());
+    await go(first);
 
     await userEvent.type(await box(), 'For the first blocker only');
     await go(other);
 
     expect(await box()).toHaveValue('');
-    await go(blocker());
+    await go(first);
     expect(await box()).toHaveValue('For the first blocker only');
   });
 
   it('shows no count on the open thread, and marks nothing read where nothing is unread', async () => {
-    const { sent } = await open();
+    const quiet = blocker({ id: '0190c7a1-0000-7000-8000-00000000b103' });
+    const { sent } = await open({ records: [quiet] }, { record: quiet });
     const card = within(await panel());
 
     expect(await card.findByRole('button', { name: 'Everyone' })).toBeVisible();
-    await vi.waitFor(() => { card.getByText('No messages yet.', { exact: false }); });
+    await vi.waitFor(() => {
+      card.getByText('No messages yet.', { exact: false });
+    });
     expect(card.queryByText(/unread message/)).not.toBeInTheDocument();
     expect(sent(markChatThreadReadRoute)).toEqual([]);
   });
