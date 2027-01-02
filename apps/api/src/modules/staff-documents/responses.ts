@@ -1,4 +1,4 @@
-import type { DocumentTypeResponse, RequirementResponse } from './staff-documents.contract.js';
+import type { DocumentTypeResponse, RequirementResponse } from '@pm/contracts';
 import type { documentRequirements, documentTypes } from './staff-documents.schema.js';
 
 /** Rows as the routes answer them, and as the audit log hashes them, whoever wrote the row. */

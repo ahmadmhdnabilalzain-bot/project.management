@@ -4,7 +4,7 @@ import type { PinoLogger } from 'nestjs-pino';
 import { AuthorityRequirementGenerator } from '../../src/modules/authority-approvals/authority-requirement.generator.js';
 import { AuthorityRequirementRepository } from '../../src/modules/authority-approvals/authority-requirement.repository.js';
 import { RefreshAuthorityRequirementsJob } from '../../src/modules/authority-approvals/refresh-requirements.job.js';
-import { NoEvidenceRecordedYet } from '../../src/modules/authority-approvals/requirement-evidence.js';
+import { DocumentEvidenceProbe } from '../../src/modules/authority-approvals/register/authority-evidence.probe.js';
 import { AuditWriter } from '../../src/platform/audit/audit-writer.js';
 import type { Database } from '../../src/platform/database/database.js';
 import { NumberingService } from '../../src/platform/numbering/numbering.service.js';
@@ -29,13 +29,16 @@ export function generatorHarness(
       createRuleRegistry({ packs: [DEMO_AUTHORITY_PACK], context: 'non_production' }),
       repository,
       new NumberingService(logger),
-      new NoEvidenceRecordedYet(),
+      new DocumentEvidenceProbe(),
       audit,
       () => new Date('2026-12-07T08:00:00Z'),
       logger,
     );
   const job = (generator = generatorWith()) =>
-    new RefreshAuthorityRequirementsJob(context().database, generator);
+    new RefreshAuthorityRequirementsJob(context().database, generator, {
+      // These runs file no waiver.
+      lapseMoved: () => Promise.resolve(),
+    });
 
   const input = (tenantId: string, projectId: string) => ({
     tenantId,
@@ -89,3 +92,7 @@ export function generatorHarness(
 
   return { generatorWith, job, input, columnsOf, patch, auditsOf, rowsOf };
 }
+
+/** A waiver as the register records one: the table refuses a waived row without it. */
+export const WAIVED = `decision = 'waived', waived_at = now(), waived_by = gen_random_uuid(),
+  waiver_reason = 'Waived by the developer.'`;
