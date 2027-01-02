@@ -21,7 +21,14 @@ data. Measured on 2 January 2027 with synthetic printed pages:
 | 5.5.4   | loses lines | reads                          |
 
 The reader passes that setting (`tesseract.ts`): Tesseract otherwise takes such a line for noise.
-On 5.3 the test pages came out the same with and without it. Resolution (150, 300), the other
+5.3 does the same, far more rarely. On 60 synthetic pages of three Arabic lines:
+
+| Version | Lines read as it comes | With the setting |
+| ------- | ---------------------- | ---------------- |
+| 5.3.0   | 179 of 180             | 180 of 180       |
+| 5.5.0   | 149 of 180             | 180 of 180       |
+
+`recognizer.test.ts` keeps the page that 5.3 lost a line of. Resolution (150, 300), the other
 engine and threshold settings tried did not help. Other language data sets were not tried.
 
 - **At every start** the worker reads `apps/api/ocr-check/arabic.png`. Where the words do not come
