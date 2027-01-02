@@ -95,6 +95,9 @@ describe('the places a new request offers', () => {
     // The place the new trade does not take is gone, and is no longer chosen.
     expect(places()).toHaveLength(2);
     expect(dialog.getByLabelText('Place')).toHaveValue('');
+    // It is cleared, not merely out of the list: taking the first trade again brings nothing back.
+    await user.selectOptions(dialog.getByLabelText('Discipline'), 'CIVIL');
+    expect(dialog.getByLabelText('Place')).toHaveValue('');
   });
 });
 

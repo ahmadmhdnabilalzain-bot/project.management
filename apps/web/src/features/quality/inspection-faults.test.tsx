@@ -156,6 +156,94 @@ describe('checklist answers that are not saved', () => {
   });
 });
 
+describe('an answer typed over one a colleague has since saved', () => {
+  /** The consultant types two answers; the first save finds the first one already answered. */
+  const overtaken = async () => {
+    const fake = inspectionServer(SEEN_BY.consultant);
+    const theirs = {
+      ...SEEN_BY.consultant,
+      rowVersion: SEEN_BY.consultant.rowVersion + 1,
+      checklist: SEEN_BY.consultant.checklist.map((item, index) =>
+        index === 0 ? { ...item, inspectorAnswer: 'no' as const } : item,
+      ),
+    };
+    let saves = 0;
+    const usual = present(fake.call.getMockImplementation());
+    fake.call.mockImplementation((route: RouteContract) => {
+      if (route.operationId === 'putInspectionChecklist') {
+        saves += 1;
+        return saves === 1
+          ? Promise.reject(
+              new ApiError({
+                code: 'STALE_VERSION',
+                message: 'Changed.',
+                status: 412,
+                operation: 'putInspectionChecklist',
+              }),
+            )
+          : Promise.resolve({ status: 200, data: theirs });
+      }
+      return route.operationId === 'getInspectionRequest' && saves > 0
+        ? Promise.resolve({ status: 200, data: theirs })
+        : usual(route);
+    });
+    const opened = await open(SEEN_BY.consultant, fake);
+    const [first, second] = await screen.findAllByRole('radio', { name: 'Yes' });
+    await opened.user.click(present(first));
+    await opened.user.click(present(second));
+    const save = () => opened.user.click(screen.getByRole('button', { name: 'Save answers' }));
+    await save();
+    await screen.findByText(/has since been answered/);
+    const items = (attempt: number) =>
+      (sent(opened.call, 'putInspectionChecklist')[attempt] as { body: { items: unknown[] } }).body
+        .items;
+    return { ...opened, save, items, first: present(first) };
+  };
+
+  it('is shown beside theirs and is not sent unasked', async () => {
+    const { save, items, call, first } = await overtaken();
+    expect(screen.getByText(/has since been answered/)).toHaveTextContent('No');
+    expect(first).toBeChecked();
+    await save();
+    await waitFor(() => {
+      expect(sent(call, 'putInspectionChecklist')).toHaveLength(2);
+    });
+    expect(items(1)).toEqual([{ itemKey: 'approved_materials', answer: 'yes' }]);
+    // Still typed, so the request is not taken as saved.
+    expect(first).toBeChecked();
+  });
+
+  it('is sent once the person keeps it', async () => {
+    const { user, save, items, call } = await overtaken();
+    await user.click(screen.getByRole('button', { name: 'Keep mine' }));
+    expect(screen.queryByText(/has since been answered/)).not.toBeInTheDocument();
+    await save();
+    await waitFor(() => {
+      expect(sent(call, 'putInspectionChecklist')).toHaveLength(2);
+    });
+    expect(items(1)).toContainEqual({ itemKey: 'approved_drawings', answer: 'yes' });
+  });
+
+  it('stays held back when typed again', async () => {
+    const { user, save, items, call } = await overtaken();
+    await user.click(present(screen.getAllByRole('radio', { name: 'Does not apply' })[0]));
+    expect(screen.getByText(/has since been answered/)).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Why it does not apply'), 'Covered elsewhere.');
+    await save();
+    await waitFor(() => {
+      expect(sent(call, 'putInspectionChecklist')).toHaveLength(2);
+    });
+    expect(items(1)).toEqual([{ itemKey: 'approved_materials', answer: 'yes' }]);
+  });
+
+  it('gives way once the person takes theirs', async () => {
+    const { user } = await overtaken();
+    await user.click(screen.getByRole('button', { name: 'Use theirs' }));
+    expect(screen.queryByText(/has since been answered/)).not.toBeInTheDocument();
+    expect(present(screen.getAllByRole('radio', { name: 'No' })[0])).toBeChecked();
+  });
+});
+
 describe('the close button under a dialog', () => {
   it.each([
     ['the cancellation', 'Cancel request', 'Why it is cancelled'],

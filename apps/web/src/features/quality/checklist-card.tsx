@@ -16,6 +16,12 @@ const isSame = (one: Draft, other: Draft) =>
   one.naReason.trim() === other.naReason.trim() &&
   one.comment.trim() === other.comment.trim();
 
+/** Something typed, and the saved answer it was typed over. */
+interface Typed {
+  readonly draft: Draft;
+  readonly over: Draft;
+}
+
 /** A comment typed on a question nobody answered cannot be saved alone. */
 const lacksAnswer = (draft: Draft) => draft.answer === 'unanswered' && draft.comment.trim() !== '';
 
@@ -49,15 +55,25 @@ export function ChecklistCard({
     naReason: (isInspector ? item.inspectorNaReason : item.requesterNaReason) ?? '',
     comment: item.inspectorComment ?? '',
   });
-  const [changes, setChanges] = useState<Readonly<Record<string, Draft>>>({});
+  const [changes, setChanges] = useState<Readonly<Record<string, Typed>>>({});
   const [isTried, setTried] = useState(false);
   // Typed and not what the server holds: taking an entry back makes it saved again.
   const isUnsaved =
     canAnswer &&
     record.checklist.some((item) => {
-      const draft = changes[item.itemKey];
-      return draft !== undefined && !isSame(draft, saved(item));
+      const typed = changes[item.itemKey];
+      return typed !== undefined && !isSame(typed.draft, saved(item));
     });
+  /** Somebody else saved this one since it was typed over, and saved something else. */
+  const isOvertaken = (item: Item): boolean => {
+    const typed = changes[item.itemKey];
+    return (
+      typed !== undefined && !isSame(typed.over, saved(item)) && !isSame(typed.draft, saved(item))
+    );
+  };
+  const drop = (keys: ReadonlySet<string>) => {
+    setChanges((now) => Object.fromEntries(Object.entries(now).filter(([key]) => !keys.has(key))));
+  };
   useEffect(() => {
     onUnsavedChange(isUnsaved);
   }, [isUnsaved, onUnsavedChange]);
@@ -68,7 +84,9 @@ export function ChecklistCard({
     event.preventDefault();
     setTried(true);
     const answered = record.checklist.flatMap((item) => {
-      const draft = changes[item.itemKey] ?? saved(item);
+      // Theirs is replaced only once the person says so.
+      if (isOvertaken(item)) return [];
+      const draft = changes[item.itemKey]?.draft ?? saved(item);
       if (draft.answer === 'unanswered') return [];
       return [{ item, draft }];
     });
@@ -84,9 +102,7 @@ export function ChecklistCard({
       })),
       // What was not sent stays typed.
       () => {
-        setChanges((now) =>
-          Object.fromEntries(Object.entries(now).filter(([key]) => !sent.has(key))),
-        );
+        drop(sent);
       },
     );
   };
@@ -100,9 +116,18 @@ export function ChecklistCard({
         <fieldset disabled={isBusy} className="min-w-0">
           <ol className="flex flex-col">
             {record.checklist.map((item) => {
-              const draft = changes[item.itemKey] ?? saved(item);
+              const draft = changes[item.itemKey]?.draft ?? saved(item);
               const change = (next: Partial<Draft>) => {
-                setChanges((now) => ({ ...now, [item.itemKey]: { ...draft, ...next } }));
+                setChanges((now) => ({
+                  ...now,
+                  [item.itemKey]: {
+                    draft: { ...draft, ...next },
+                    over: now[item.itemKey]?.over ?? saved(item),
+                  },
+                }));
+              };
+              const keepMine = () => {
+                setChanges((now) => ({ ...now, [item.itemKey]: { draft, over: saved(item) } }));
               };
               const question = i18n.resolvedLanguage === 'ar' ? item.textAr : item.textEn;
               return (
@@ -149,6 +174,15 @@ export function ChecklistCard({
                       </dl>
                     )}
                   </fieldset>
+                  {canAnswer && isOvertaken(item) && (
+                    <Overtaken
+                      theirs={saved(item)}
+                      onKeep={keepMine}
+                      onTake={() => {
+                        drop(new Set([item.itemKey]));
+                      }}
+                    />
+                  )}
                   {canAnswer && draft.answer === 'na' && (
                     <TextField
                       className="mt-2"
@@ -205,5 +239,39 @@ export function ChecklistCard({
         )}
       </form>
     </Card>
+  );
+}
+
+/** What a colleague saved under something still typed, and which of the two to go on with. */
+function Overtaken({
+  theirs,
+  onKeep,
+  onTake,
+}: {
+  readonly theirs: Draft;
+  readonly onKeep: () => void;
+  readonly onTake: () => void;
+}) {
+  const { t } = useTranslation('quality');
+  const words = [theirs.naReason, theirs.comment].filter((one) => one !== '');
+  return (
+    <div role="alert" className="mt-2 flex flex-col gap-2">
+      <p className="font-medium text-attention">
+        {t('inspection.overtaken', { answer: t(`inspection.answer.${theirs.answer}`) })}
+        {words.map((one) => (
+          <bdi key={one} className="block font-normal">
+            {one}
+          </bdi>
+        ))}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="secondary" onClick={onKeep}>
+          {t('inspection.keepMine')}
+        </Button>
+        <Button variant="secondary" onClick={onTake}>
+          {t('inspection.useTheirs')}
+        </Button>
+      </div>
+    </div>
   );
 }
