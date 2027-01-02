@@ -10,7 +10,17 @@ import { readOutline, writeOutline } from './outline.js';
 import { readAll } from './read.js';
 import { calendarElement, dateTime } from './write-format.js';
 import { writeTasks } from './write-tasks.js';
-import { all, find, raw, setChild, spans, splice, splices, type Span } from './xml.js';
+import {
+  all,
+  type Change,
+  childChange,
+  find,
+  innerChange,
+  raw,
+  spans,
+  splices,
+  type Span,
+} from './xml.js';
 import { ScheduleFileError } from '../errors.js';
 
 export interface CalculatedDates {
@@ -62,11 +72,14 @@ export function writeMspXml({ original, programme, calculated }: MspExport): Msp
     warnings.push({ code: 'MUST_FINISH_NOT_KEPT', ref: '' });
   }
 
-  let text = bytes.slice(bom.length);
-  const minutesPerDay = numberOf(raw(text, spans(text), 'MinutesPerDay')) ?? 480;
-  const calendars = calendarIds(text, programme);
+  const text = bytes.slice(bom.length);
+  // Parsed once: every edit is a change at an offset of this text, and all are applied together.
+  // A file of many elements costs several hundred megabytes for each parse.
+  const root = spans(text);
+  const minutesPerDay = numberOf(raw(text, root, 'MinutesPerDay')) ?? 480;
+  const calendars = calendarIds(text, root, programme);
 
-  const tasks = required(text, 'Tasks');
+  const tasks = required(root, 'Tasks');
   const outline = readOutline(text, tasks);
   const gone = writeTasks({
     outline,
@@ -78,30 +91,27 @@ export function writeMspXml({ original, programme, calculated }: MspExport): Msp
     warnings,
   });
   const written = writeOutline(outline);
-  if (written !== text.slice(tasks.innerStart, tasks.innerEnd)) {
-    text = replaceInner(text, tasks, written);
-  }
-  text = writeCalendars(text, was.calendars, programme.calendars, calendars.ids);
-  text = removeAssignments(text, gone);
-  text = writeProject(text, was, programme, original === undefined ? calendars.first : undefined);
-  return { bytes: Buffer.from(bom + text, 'latin1'), warnings };
+  const changes: Change[] = [
+    ...(written === text.slice(tasks.innerStart, tasks.innerEnd)
+      ? []
+      : [innerChange(tasks, written)]),
+    ...calendarChanges(text, root, was.calendars, programme.calendars, calendars.ids),
+    ...assignmentRemovals(text, root, gone),
+    ...projectChanges(root, was, programme, original === undefined ? calendars.first : undefined),
+  ];
+  return { bytes: Buffer.from(bom + splices(text, changes), 'latin1'), warnings };
 }
 
-function required(text: string, name: string): Span {
-  const found = find(spans(text), name);
+function required(root: Span, name: string): Span {
+  const found = find(root, name);
   if (found === undefined) {
     throw new ScheduleFileError('FILE_CANNOT_HOLD', `The file has no ${name} element.`);
   }
   return found;
 }
 
-const replaceInner = (text: string, span: Span, inner: string): string =>
-  span.selfClosing
-    ? splice(text, span.start, span.end, `<${span.name}>${inner}</${span.name}>`)
-    : splice(text, span.innerStart, span.innerEnd, inner);
-
-function calendarIds(text: string, programme: FileProgramme) {
-  const known = all(find(spans(text), 'Calendars'), 'Calendar').map((c) => raw(text, c, 'UID'));
+function calendarIds(text: string, root: Span, programme: FileProgramme) {
+  const known = all(find(root, 'Calendars'), 'Calendar').map((c) => raw(text, c, 'UID'));
   let next = highestId(known);
   const ids = new Map(
     programme.calendars.map(({ key }) => [key, known.includes(key) ? key : String((next += 1))]),
@@ -118,16 +128,17 @@ const week = (calendar: FileCalendar): string =>
   ]);
 
 /** A changed calendar is written anew, by itself; so is one that was based on it. */
-function writeCalendars(
+function calendarChanges(
   text: string,
+  root: Span,
   was: readonly FileCalendar[],
   now: readonly FileCalendar[],
   ids: ReadonlyMap<string, string>,
-): string {
+): Change[] {
   const before = new Map(was.map((calendar) => [calendar.key, week(calendar)]));
   const changed = now.filter((calendar) => before.get(calendar.key) !== week(calendar));
-  if (changed.length === 0) return text;
-  const list = required(text, 'Calendars');
+  if (changed.length === 0) return [];
+  const list = required(root, 'Calendars');
   const elements = all(list, 'Calendar');
   const dirty = new Set(changed.map((calendar) => calendar.key));
   for (let grown = true; grown;) {
@@ -155,36 +166,31 @@ function writeCalendars(
     at = element.end;
   }
   inner += [...rewritten.values()].join('') + text.slice(at, list.innerEnd);
-  return replaceInner(text, list, inner);
+  return [innerChange(list, inner)];
 }
 
-function removeAssignments(text: string, gone: ReadonlySet<string>): string {
-  const dropped = all(find(spans(text), 'Assignments'), 'Assignment').filter((a) =>
-    gone.has(raw(text, a, 'TaskUID')),
-  );
-  return splices(
-    text,
-    dropped.map((a) => ({ from: a.start, to: a.end, insert: '' })),
-  );
+function assignmentRemovals(text: string, root: Span, gone: ReadonlySet<string>): Change[] {
+  return all(find(root, 'Assignments'), 'Assignment')
+    .filter((a) => gone.has(raw(text, a, 'TaskUID')))
+    .map((a) => ({ from: a.start, to: a.end, insert: '' }));
 }
 
-function writeProject(
-  text: string,
+function projectChanges(
+  root: Span,
   was: FileProgramme,
   now: FileProgramme,
   projectCalendar: string | undefined,
-): string {
-  const root = spans(text);
-  let element = text.slice(root.start, root.end);
+): Change[] {
+  const changes: Change[] = [];
   if (now.projectStart !== was.projectStart) {
-    element = setChild(element, 'StartDate', dateTime(now.projectStart, '08:00'));
+    changes.push(childChange(root, 'StartDate', dateTime(now.projectStart, '08:00')));
   }
   if (now.dataDate !== was.dataDate) {
     const value = now.dataDate === null ? 'NA' : dateTime(now.dataDate, '08:00');
-    element = setChild(element, 'StatusDate', value, ['StatusDate', 'Calendars', 'Tasks']);
+    changes.push(childChange(root, 'StatusDate', value, ['StatusDate', 'Calendars', 'Tasks']));
   }
   if (projectCalendar !== undefined) {
-    element = setChild(element, 'CalendarUID', projectCalendar);
+    changes.push(childChange(root, 'CalendarUID', projectCalendar));
   }
-  return splice(text, root.start, root.end, element);
+  return changes;
 }
