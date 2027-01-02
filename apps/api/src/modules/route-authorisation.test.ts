@@ -410,6 +410,8 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   // Its permission (`dsr:edit`) is gated, but it writes typed weather only, which the gate exempts
   // by record type. `site-weather-entries.integration.test.ts` writes at `appointment`.
   'SiteController.putEntry',
+  // A read under `submittal:create`, as the work packages below.
+  'SubcontractorController.list',
   // Submittals are submissions: from award, or from design with early works (tender design 2.2).
   // Contacts and sends belong to the submissions of a project.
   'SubcontractorSendController.addContact',
@@ -426,7 +428,6 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   'SubmittalController.withdraw',
   // A read under `submittal:create`: at a stage that accepts no submittal there is none to prepare.
   'WorkPackageController.list',
-  'SubcontractorController.list',
 ];
 
 describe('the stage gate over the routes', () => {

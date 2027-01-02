@@ -34,10 +34,10 @@ beforeAll(async () => {
   await startStory();
   await appoint(fixture.postgres.adminPool, IDS.contractor, IDS.subcontractor);
   await join('librarian');
-  const { rows } = await run('select legal_name_en from organisations where id = $1', [
+  const { rows } = await run('select legal_name_en as name from organisations where id = $1', [
     IDS.subcontractor,
   ]);
-  name = String(rows[0]?.['legal_name_en']);
+  name = (rows as { name: string }[])[0]?.name ?? '';
 }, 300_000);
 afterAll(stopStory);
 
@@ -112,7 +112,7 @@ describe('the subcontractor of a submittal', () => {
       [id],
     );
     expect(rows.length).toBeGreaterThan(0);
-    for (const row of rows) expect(String(row['content'])).not.toContain(name);
+    for (const row of rows as { content: string }[]) expect(row.content).not.toContain(name);
   });
 
   it('is changed and taken off while a draft', async () => {
