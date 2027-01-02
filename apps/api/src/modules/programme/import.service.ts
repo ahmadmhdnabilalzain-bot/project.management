@@ -135,6 +135,8 @@ export class ProgrammeImportService {
       throw new ProgrammeError('fileUnusable', 'This import was applied already.');
     }
     await this.deps.programmes.assertNode(tx, projectId, input.defaultWbsNodeId);
+    // Also for a file that is refused: a former owner learns and records nothing.
+    await this.deps.programmes.assertCurrent(tx, caller, projectId, expectedVersion);
     const outcome = await this.take(tx, caller, projectId, row, expectedVersion, input, bytes);
     const changed = await this.deps.imports.change(tx, row, {
       status: outcome.mapping === null ? 'invalid' : 'applied',
