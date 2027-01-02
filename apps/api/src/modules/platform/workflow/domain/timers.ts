@@ -101,6 +101,21 @@ export function resumeDueMoment(
   return due;
 }
 
+/**
+ * Closes a question that still waits when its step ends, decided or cancelled: the record keeps the
+ * moment the step was due. The caller cancels the step's timers.
+ */
+export function closeQuestion(
+  step: Mutable<StepState>,
+  definition: StepDefinition,
+  deps: EngineDeps,
+): void {
+  if (step.awaitingSince !== null && definition.sla !== undefined) {
+    resumeDueMoment(step, definition.sla, deps);
+  }
+  step.awaitingSince = null;
+}
+
 /** The clock goes on from now with the business time that was left when it stopped. */
 export function resumeClock(
   state: MutableState,

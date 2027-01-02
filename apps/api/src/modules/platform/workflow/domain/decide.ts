@@ -12,7 +12,7 @@ import {
   type WorkflowState,
   draft,
 } from './state.js';
-import { cancelTimers, resumeDueMoment } from './timers.js';
+import { cancelTimers, closeQuestion } from './timers.js';
 
 export interface DecideInput {
   readonly stepId: string;
@@ -169,13 +169,8 @@ export async function decideStep(
   step.decidedBy = input.actorId;
   step.decidedAt = deps.now;
   step.rowVersion += 1;
-  // An open question does not hold back the person who asked it: deciding closes it, and the
-  // record keeps the moment the decision was due.
-  const { sla } = entryFor(run, step.key).step;
-  if (step.awaitingSince !== null && sla !== undefined) {
-    resumeDueMoment(step, sla, deps);
-  }
-  step.awaitingSince = null;
+  // An open question does not hold back the person who asked it: deciding closes it.
+  closeQuestion(step, entryFor(run, step.key).step, deps);
   cancelTimers(state, step.id);
   const decisionId = deps.newId();
   state.decisions.push({

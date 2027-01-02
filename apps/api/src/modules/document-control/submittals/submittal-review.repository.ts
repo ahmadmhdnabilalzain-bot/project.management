@@ -1,5 +1,6 @@
 import { and, type AnyColumn, eq, inArray, type SQL, sql } from 'drizzle-orm';
 import type { WorkflowStepStatus } from '@pm/contracts';
+import type { Permission } from '@pm/policy';
 import {
   grtAttachments,
   grtDocumentJobs,
@@ -7,6 +8,7 @@ import {
   organisations,
 } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import { ParticipationRepository } from '../../auth-session/index.js';
 import {
   flattenSteps,
   stepOutcomePermissions,
@@ -18,6 +20,7 @@ import type { ReviewSheetRecord, ReviewStepRecord } from './domain/review-view.j
 import type { SubmittalState } from './domain/submittal-state.js';
 import { INTERNAL_STEP_KEYS } from './domain/review-chain.js';
 import { SUBMITTAL_REVISION_RECORD_TYPE, submittalReviewSteps } from './submittal.schema.js';
+import { SubmittalReviewersRepository } from './submittal-reviewers.repository.js';
 
 export interface OpenedReviewStep {
   readonly tenantId: string;
@@ -58,9 +61,6 @@ interface RoundRow extends Record<string, unknown> {
 
 const dateOf = (value: string | null): Date | null => (value === null ? null : new Date(value));
 
-import type { Permission } from '@pm/policy';
-import { ParticipationRepository } from '../../auth-session/index.js';
-import { SubmittalReviewersRepository } from './submittal-reviewers.repository.js';
 /** A company waits for a revision when one of its steps of it is open. */
 export const waitingOnCompany = (revisionId: AnyColumn | SQL, organisationId: string): SQL => sql`
   exists (

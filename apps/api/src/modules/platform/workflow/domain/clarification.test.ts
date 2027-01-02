@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { answerClarification, requestClarification } from './clarification.js';
 import { defaultWorkingCalendar } from '../../../../platform/calendar/index.js';
 import { tenantBusinessCalendar } from '../tenant-business-calendar.js';
-import { definition, serial, step } from './fixtures.js';
+import { definition, group, serial, step } from './fixtures.js';
 import { decide, makeDeps, start, stepOf, T0 } from './testing.js';
 import { validateDefinition } from './validate-definition.js';
 import { WORKFLOW_RULES, WorkflowRuleError } from './errors.js';
@@ -182,6 +182,20 @@ describe('clarification', () => {
     // Six of the ten hours were left when the question stopped the clock.
     expect(review.dueAt).toEqual(at(106));
     expect(review.remainingBusinessMs).toBeNull();
+    expect(state.timers.every((timer) => timer.status === 'cancelled')).toBe(true);
+  });
+
+  it('gives a parallel step cancelled while its question waits the due moment it had left', async () => {
+    const either = definition([group('any', review(2), step('other'))]);
+    const paused = ask((await start(either)).state, at(4), either).state;
+
+    const { state } = await decide(paused, either, 'other', {}, { now: at(100) });
+
+    const cancelled = stepOf(state, 'review');
+    expect(cancelled.status).toBe('cancelled');
+    expect(cancelled.dueAt).toEqual(at(106));
+    expect(cancelled.remainingBusinessMs).toBeNull();
+    expect(cancelled.awaitingSince).toBeNull();
     expect(state.timers.every((timer) => timer.status === 'cancelled')).toBe(true);
   });
 
