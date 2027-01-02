@@ -2,11 +2,12 @@
  * The monthly budget (design §2.2). Every change of a period is one conditional statement, and a
  * reservation row changes state once: it decides, and the period follows only when it changed.
  */
-import { and, eq, lt, sql } from 'drizzle-orm';
+import { and, count, eq, gt, lt, sql } from 'drizzle-orm';
 import {
   aiBudgetPeriods,
   aiBudgetReservations,
   aiFeatureSettings,
+  aiProjectFeatureSettings,
 } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { type AiFeature, ASSISTANT } from '../settings/ai-feature.js';
@@ -25,18 +26,48 @@ export class AiBudgetRepository {
   constructor(readonly of: AiFeature = ASSISTANT) {}
 
   /**
-   * Whether money may be spent now. The month's row outlives a switch-off, so it is the setting
-   * that decides; the share lock makes a switch-off wait for this reservation.
+   * The monthly budget as set now, or `undefined` while nothing may be spent. The month's row
+   * outlives a change of the setting, so the setting decides; the share lock makes a switch-off or
+   * a lower budget wait for this reservation.
    */
-  async isOpen(tx: TenantTransaction): Promise<boolean> {
-    const rows = await tx
-      .select({ feature: aiFeatureSettings.feature })
+  async openBudget(tx: TenantTransaction): Promise<number | undefined> {
+    const [row] = await tx
+      .select({ budget: aiFeatureSettings.monthlyBudgetMicroUsd })
       .from(aiFeatureSettings)
       .where(
         and(
           eq(aiFeatureSettings.feature, this.of.feature),
           eq(aiFeatureSettings.enabled, true),
           eq(aiFeatureSettings.statementVersion, this.of.statementVersion),
+        ),
+      )
+      .for('share');
+    return row?.budget;
+  }
+
+  /**
+   * Whether the project still has the feature on, held until the transaction ends. Where a project
+   * without a row is on, the row is made here so that a first switch-off has something to wait for.
+   */
+  async isProjectOpen(
+    tx: TenantTransaction,
+    tenantId: string,
+    projectId: string,
+  ): Promise<boolean> {
+    if (this.of.projectDefaultOn) {
+      await tx
+        .insert(aiProjectFeatureSettings)
+        .values({ tenantId, projectId, feature: this.of.feature, enabled: true })
+        .onConflictDoNothing();
+    }
+    const rows = await tx
+      .select({ enabled: aiProjectFeatureSettings.enabled })
+      .from(aiProjectFeatureSettings)
+      .where(
+        and(
+          eq(aiProjectFeatureSettings.projectId, projectId),
+          eq(aiProjectFeatureSettings.feature, this.of.feature),
+          eq(aiProjectFeatureSettings.enabled, true),
         ),
       )
       .for('share');
@@ -67,15 +98,23 @@ export class AiBudgetRepository {
     return row?.id;
   }
 
-  /** `false`: the amount does not fit into what is left, overshoot counted. */
-  async take(tx: TenantTransaction, periodId: string, amount: number): Promise<boolean> {
+  /**
+   * `false`: the amount does not fit into what is left, overshoot counted. The period's limit can
+   * stand above the budget after a reduction, so what is released must not be spendable again.
+   */
+  async take(
+    tx: TenantTransaction,
+    periodId: string,
+    amount: number,
+    budget: number,
+  ): Promise<boolean> {
     const rows = await tx
       .update(aiBudgetPeriods)
       .set({ reservedMicroUsd: sql`${aiBudgetPeriods.reservedMicroUsd} + ${amount}` })
       .where(
         and(
           eq(aiBudgetPeriods.id, periodId),
-          sql`${aiBudgetPeriods.reservedMicroUsd} + ${aiBudgetPeriods.spentMicroUsd} + ${aiBudgetPeriods.overshootMicroUsd} + ${amount} <= ${aiBudgetPeriods.limitMicroUsd}`,
+          sql`${aiBudgetPeriods.reservedMicroUsd} + ${aiBudgetPeriods.spentMicroUsd} + ${aiBudgetPeriods.overshootMicroUsd} + ${amount} <= least(${aiBudgetPeriods.limitMicroUsd}, ${budget}::bigint)`,
         ),
       )
       .returning({ id: aiBudgetPeriods.id });
@@ -172,5 +211,33 @@ export class AiBudgetRepository {
       )
       .limit(limit);
     return rows.map((row) => row.turnId);
+  }
+
+  /**
+   * Holds every other reservation of this person until the transaction ends. The one running
+   * question is per seat, so without it several projects could each pass the hourly count.
+   */
+  async lockAsker(tx: TenantTransaction, userId: string): Promise<void> {
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${`ai.asker:${userId}`}, 0))`,
+    );
+  }
+
+  /**
+   * How many turns of this feature the person has started since `since`, whatever became of them.
+   */
+  async askedSince(tx: TenantTransaction, userId: string, since: Date): Promise<number> {
+    const [row] = await tx
+      .select({ asked: count() })
+      .from(aiBudgetReservations)
+      .innerJoin(aiBudgetPeriods, eq(aiBudgetPeriods.id, aiBudgetReservations.periodId))
+      .where(
+        and(
+          eq(aiBudgetPeriods.feature, this.of.feature),
+          eq(aiBudgetReservations.askedBy, userId),
+          gt(aiBudgetReservations.reservedAt, since),
+        ),
+      );
+    return row?.asked ?? 0;
   }
 }
