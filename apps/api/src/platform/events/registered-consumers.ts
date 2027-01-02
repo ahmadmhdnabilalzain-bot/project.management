@@ -9,7 +9,7 @@ import { pinConsumers } from '../../modules/document-control/pins/pin-consumers.
 import { submittalConsumers } from '../../modules/document-control/submittals/submittal-consumers.js';
 import { exportDatasets } from '../../modules/export-datasets.js';
 import { exportConsumers } from '../../modules/exports/register-consumers.js';
-import { progressConsumers } from '../../modules/progress/series/series.consumer.js';
+import { progressConsumers } from '../../modules/progress/progress.consumers.js';
 import { paymentClaimConsumers } from '../../modules/payment-claims/register-consumers.js';
 import { notificationConsumers } from '../../modules/notification-sources.js';
 import type { DeferredDocumentJobs } from '../documents/jobs/deferred-document-jobs.js';

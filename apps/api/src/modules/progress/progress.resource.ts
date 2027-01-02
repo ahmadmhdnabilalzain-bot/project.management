@@ -130,24 +130,35 @@ export const PROJECT_SCOPE = 'project';
  * `…/progress/nodes`: open to anyone who may see at least one leaf. The service then filters the
  * page leaf by leaf, so the guard only needs one leaf the caller can see.
  */
+const mayViewLeaf = (principal: Principal, projectId: string, leaf: LeafScope): boolean =>
+  decide({
+    principal,
+    permission: 'progress:view',
+    resource: leafResource(principal, projectId, leaf),
+  }).effect === 'allow';
+
+/** Which leaves of a project a person may see the progress of, given its configured leaves. */
+export function visibleLeavesOf(
+  principal: Principal,
+  projectId: string,
+  leaves: readonly LeafScope[],
+): LeafVisibility {
+  const configured = new Set(leaves.map((leaf) => leaf.id));
+  const seen = new Set(
+    leaves.filter((leaf) => mayViewLeaf(principal, projectId, leaf)).map((leaf) => leaf.id),
+  );
+  // Every leaf without configuration carries the same (empty) attributes: one decision for all.
+  const unconfigured = mayViewLeaf(principal, projectId, { ...NO_ATTRIBUTES, id: NO_NODE });
+  return (id) => (configured.has(id) ? seen.has(id) : unconfigured);
+}
+
 export const nodeListResource: ResourceResolver = async (request) => {
   const target = targetOf(request);
   if (target === undefined) return undefined;
   const scope = await target.loadLeaves();
   if (!scope.participates) return undefined;
-  const mayView = (leaf: LeafScope): boolean =>
-    decide({
-      principal: target.principal,
-      permission: 'progress:view',
-      resource: leafResource(target.principal, target.projectId, leaf),
-    }).effect === 'allow';
-  const configured = new Set(scope.leaves.map((leaf) => leaf.id));
-  const seen = scope.leaves.filter(mayView);
-  const seenIds = new Set(seen.map((leaf) => leaf.id));
-  // Every leaf without configuration carries the same (empty) attributes: one decision for all.
-  const unconfigured = mayView({ ...NO_ATTRIBUTES, id: NO_NODE });
-  visibility.set(request, (id) => (configured.has(id) ? seenIds.has(id) : unconfigured));
-  const first = seen[0];
+  visibility.set(request, visibleLeavesOf(target.principal, target.projectId, scope.leaves));
+  const first = scope.leaves.find((leaf) => mayViewLeaf(target.principal, target.projectId, leaf));
   return first === undefined
     ? { tenantId: target.principal.tenantId, projectId: target.projectId }
     : leafResource(target.principal, target.projectId, first);

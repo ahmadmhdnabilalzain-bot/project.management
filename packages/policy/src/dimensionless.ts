@@ -76,6 +76,10 @@ export const TYPES_WITHOUT_DIMENSIONS = {
     ],
     reason: 'The weights and the baseline programme are of the whole project, across every trade.',
   },
+  milestone: {
+    permissions: ['milestone:view', 'milestone:edit', 'milestone:certify'],
+    reason: 'A milestone is a dated point of the whole project, across every trade and area.',
+  },
   closeout_item: {
     permissions: ['closeout:view', 'attachment:view'],
     reason: 'Every party reads the whole handover package, whatever trade or place it works in.',
