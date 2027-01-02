@@ -4,9 +4,9 @@ What the tester of `main` has walked in the running product (ledger L-107, playb
 for each slice of release 1 that `docs/product/pending-builds.md` counts as on `main`. Nothing here
 passes on the strength of reading the code.
 
-**Proven: 34 of the 174 slices of release 1.**
+**Proven: 35 of the 174 slices of release 1.**
 
-**Rows:** 36 passed, 0 failed, 26 not proven.
+**Rows:** 37 passed, 0 failed, 25 not proven.
 
 ## How the product is run
 
@@ -95,7 +95,7 @@ One project, `MT1` Marina Tower, with a structure of ten rows imported by the op
 | M12-1a | Rules and a generator job with no route or screen in this build, so nothing to walk in the app. Not run | not proven | - | - |
 | M18-1 | The definition language runs in the app through the form library: lint names what is wrong in English and Arabic, publish refuses it. Package tests: 709 passed. Left: every field type published and filled | not proven | `6c61d5f` | - |
 | M18-2 | A standalone template is created and published by a company administrator; a critical form needs a second person. Others find no library. Left: fill a published form (no route yet), export, versions of the same key | not proven | `6c61d5f` | - |
-| M23-4b | Not walked: needs a submittal with required documents and dates | not proven | `6c61d5f` | - |
+| M23-4b | The record shows submitted, review due with the days left, answered and, after code C, the resubmission date; the Late tab lists an overdue submittal with its days late, for contractor, consultant and client, and refuses a quantity surveyor. English, and Arabic 390. The overdue case was made by moving one review date in the test database, which refuses that change until its guard is switched off | passed | 2b20d87c | yes |
 | M23-6b | Contact added and confirmed by a second person (own confirmation and a wrong address refused). The button shows to the contractor's document controller and project manager only, EN 1440 and AR 390. Sent: two files and one line; an amount in the line is refused; with mail off the record says Not sent and why; consultant, client and site people see neither button nor record. NOT reachable by a user: no screen can name the subcontractor of a submittal (F-12); it was set through the API | not proven | 2b20d87c | - |
 | M14-1a | Through the routes (no screen): the consultant's tender runner drafts the owner's main-contract tender with an Arabic and an English title; the runner and the employer's representative see it. Contractor roles, consultant administrator without the role and representative are refused a draft; others are answered 403 or 404. A price in a title is refused | passed | `e616fd82`, 1 January 2027 19:16 UTC | yes |
 | Discipline key (#559) | An engineer limited to MEP raises a request typed `mep`: stored `MEP` and listed. `STR` and `str` are refused. The dialog offers MEP alone (seen in Arabic; the English dialog was not opened) | passed | `e616fd82`, 1 January 2027 19:16 UTC | no |
