@@ -40,15 +40,26 @@ describe('reading the files of a paper', () => {
   });
 
   it('reads as pictures only the pages without text', async () => {
-    const pages = [{ pageNo: 2, text: 'typed page' }];
+    const pages = [
+      { pageNo: 2, text: 'a typed page with more than a few words of its own, as a text page has' },
+    ];
     const result = await read({ pageCount: 3, pages, truncated: false });
 
     expect(result.recognised).toEqual([1, 3]);
-    expect(result.text).toContain('typed page');
+    expect(result.text).toContain(
+      'a typed page with more than a few words of its own, as a text page has',
+    );
   });
 
   it('says that a scanned page further on was not read', async () => {
     const result = await read({ pageCount: 5, pages: [], truncated: false });
+
+    expect(result.recognised).toEqual([1, 2, 3]);
+    expect(result.partial).toBe(true);
+  });
+
+  it('does not take the page count of a hostile file at its word', async () => {
+    const result = await read({ pageCount: 4_000_000_000, pages: [], truncated: true });
 
     expect(result.recognised).toEqual([1, 2, 3]);
     expect(result.partial).toBe(true);

@@ -2,7 +2,9 @@ import { EffectFailure } from '../../../platform/events/consumers/effect-failure
 import type { Turns } from '../../../platform/process/turns.js';
 import { type PageRecognizer, RecogniseError } from '../../../platform/documents/ocr/index.js';
 import { readSource } from '../../../platform/documents/jobs/job-source.js';
+import { scannedPages } from '../../../platform/documents/jobs/scanned-pages.js';
 import {
+  DEFAULT_TEXT_LIMITS,
   TextReadError,
   type TextReader,
   textSourceTypeOf,
@@ -44,8 +46,6 @@ export interface FileTexts {
   readonly partial: boolean;
 }
 
-const hasWords = (text: string): boolean => /[\p{L}\p{N}]/u.test(text);
-
 /** Reads pages as pictures. A picture file is its own first page. */
 async function recognised(
   deps: FileReaderDependencies,
@@ -83,15 +83,13 @@ async function textOfFile(
     const read = await deps.reader.read(bytes, { type, signal });
     const text = read.pages.map((page) => page.text).join('\n');
     if (type !== 'pdf') return { text, partial: read.truncated };
-    // The reader lists only the pages that hold text, so a scanned page is one that is missing.
-    const typed = new Set(read.pages.filter((page) => hasWords(page.text)).map((p) => p.pageNo));
-    const scanned = Array.from({ length: read.pageCount }, (_, index) => index + 1).filter(
-      (pageNo) => !typed.has(pageNo),
-    );
-    const scans = await recognised(deps, bytes, scanned.slice(0, SCANNED_PAGES), signal);
+    // The same rule as for search, and bounded: the page count is the file's own claim.
+    const scanned = scannedPages(read, DEFAULT_TEXT_LIMITS.maxPages);
+    const pages = scanned.batches.flat();
+    const scans = await recognised(deps, bytes, pages.slice(0, SCANNED_PAGES), signal);
     return {
       text: `${text}\n${scans.text}`,
-      partial: read.truncated || scans.partial || scanned.length > SCANNED_PAGES,
+      partial: read.truncated || scanned.truncated || scans.partial || pages.length > SCANNED_PAGES,
     };
   } catch (error) {
     if (!(error instanceof TextReadError)) throw error;
