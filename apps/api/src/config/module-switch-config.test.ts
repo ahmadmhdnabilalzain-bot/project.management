@@ -25,8 +25,9 @@ describe('MODULES_DISABLED', () => {
     ['API', api],
     ['relay', relay],
   ])('is read by the %s', (_name, load) => {
-    expect(load('quality, attendance')().moduleSwitches.disabled).toEqual([
+    expect(load('quality, attendance, payroll')().moduleSwitches.disabled).toEqual([
       'attendance',
+      'payroll',
       'quality',
       'regulations',
     ]);

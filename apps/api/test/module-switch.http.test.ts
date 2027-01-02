@@ -98,7 +98,7 @@ async function enrolledThenOff() {
     1,
   );
   return {
-    off: await start('attendance'),
+    off: await start('attendance,payroll'),
     keyId: credential?.keyId ?? '',
     secret: Buffer.from(credential?.secret ?? '', 'base64url'),
   };
@@ -128,7 +128,7 @@ describe('a switched-off module over HTTP', () => {
   it.each([false, true])(
     'answers 404 MODULE_DISABLED on every route, signed in: %s',
     async (signedIn) => {
-      const app = await start('attendance', signedIn);
+      const app = await start('attendance,payroll', signedIn);
 
       for (const [method, url] of DEVICE_ROUTES) {
         const response = await app.inject({ method, url });
@@ -139,19 +139,19 @@ describe('a switched-off module over HTTP', () => {
   );
 
   it('does not build the module: no services, so no timers', async () => {
-    const app = await start('attendance');
+    const app = await start('attendance,payroll');
 
     expect(() => app.get(AttendanceDeviceService)).toThrow();
   });
 
   it('leaves the other routes alone and lists what is off', async () => {
-    const app = await start('attendance');
+    const app = await start('attendance,payroll');
 
     const health = await app.inject({ method: 'GET', url: '/api/health' });
     const listed = await app.inject({ method: 'GET', url: '/api/modules' });
 
     expect(health.statusCode).toBe(200);
-    expect(listed.json()).toEqual({ disabled: ['attendance'] });
+    expect(listed.json()).toEqual({ disabled: ['attendance', 'payroll'] });
     expect(listed.headers['cache-control']).toBe('public, max-age=60');
   });
 
