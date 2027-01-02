@@ -17,7 +17,10 @@ import {
   BASE,
   browserOf,
   command,
+  database,
   draft,
+  PROJECT,
+  TENANT,
   VARIATIONS,
   price,
   priceUrl,
@@ -29,6 +32,11 @@ import {
   WALLED,
   who,
 } from './support/variation-session.js';
+import { TemplateRepository } from '../src/modules/platform/workflow/index.js';
+import {
+  DEFAULT_VARIATION_CHAIN,
+  VARIATION_TEMPLATE_KEY,
+} from '../src/modules/variations/approval/variation.chain.js';
 import { ORIGIN } from './support/auth-session-harness.js';
 
 /** Stands in for the signing of a variation; `signed` is off until a test turns it on. */
@@ -284,6 +292,47 @@ describe('the owner’s step', () => {
         { cycleNo: 2, kind: 'revised_quotation', amountMinor: AMOUNT - 1 },
       ],
     });
+  });
+});
+
+describe('a tenant that holds the chain of revision 1', () => {
+  it('sends a returned variation again under the chain with two people', async () => {
+    const sent = await submitted();
+    await decide(who.consultantQs, sent.id, {
+      outcome: 'revise_and_resubmit',
+      comment: 'Give the basis.',
+    });
+    // The chain as it was before the owner step barred the assessor, now the latest published one.
+    const { stages, ...rest } = DEFAULT_VARIATION_CHAIN;
+    const old = {
+      ...rest,
+      revision: 1,
+      stages: stages.map(({ step }) => ({
+        step: { ...step, constraints: { actorNot: ['instance.submitter'] } },
+      })),
+    };
+    const scope = {
+      tenantId: TENANT,
+      projectId: PROJECT,
+      participantId: who.surveyor.participantId,
+    };
+    await database.withScope(scope, (tx) =>
+      new TemplateRepository().publish(tx, {
+        tenantId: TENANT,
+        templateKey: VARIATION_TEMPLATE_KEY,
+        definition: old,
+        publishedBy: null,
+      }),
+    );
+
+    const again = await command(who.surveyor, sent.id, 'submit');
+
+    expect(again.statusCode, again.body).toBe(200);
+    const { rows } = await run(
+      `select definition->>'revision' as revision from workflow_template_version
+        where template_key = '05.variation' order by version desc limit 1`,
+    );
+    expect(rows).toEqual([{ revision: String(DEFAULT_VARIATION_CHAIN.revision) }]);
   });
 });
 

@@ -101,6 +101,8 @@ export class VariationRounds {
     row: StoredVariation,
     round: Pick<Parameters<RoundEngine['submit']>[1], 'actor' | 'factsPublic'>,
   ): Promise<string> {
+    // Before either way in: a resubmission too runs on the latest published chain.
+    await ensureVariationChain(tx, row.tenantId);
     if (row.workflowInstanceId !== null) {
       const { state } = await this.engine.get(tx, row.workflowInstanceId);
       if (state.status === 'awaiting_resubmission') {
@@ -108,7 +110,6 @@ export class VariationRounds {
         return state.id;
       }
     }
-    await ensureVariationChain(tx, row.tenantId);
     const snapshot = await this.engine.submit(tx, {
       ...round,
       record: { type: VARIATION_RECORD_TYPE, id: row.id },
