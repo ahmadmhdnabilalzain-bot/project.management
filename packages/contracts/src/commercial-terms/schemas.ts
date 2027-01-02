@@ -9,7 +9,8 @@ import {
   MONEY_IN_TEXT_MESSAGE,
   moneyFreeText,
 } from '../money-guard/zod.js';
-import { INVISIBLE_MARK, letterFormsIn, normaliseForMoneyScan } from '../money-guard/normalize.js';
+import { INVISIBLE_MARK, normaliseForMoneyScan } from '../money-guard/normalize.js';
+import { readingsOf } from '../money-guard/scan.js';
 import { typedTitle } from '../typed-text.js';
 import {
   CONTRACT_EVENT_KINDS,
