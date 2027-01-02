@@ -8,6 +8,7 @@ import { contractParties, MONEY_SIDE_ROLES, type ContractCaller } from '../../co
 import type { VariationDecisions } from '../variation.decisions.js';
 import { staleVariation, variationForbidden } from '../variation.errors.js';
 import type { VariationRecords } from '../variation.records.js';
+import type { DeviationAssessmentService } from './deviation-assessment.service.js';
 import { costNotEntered, deviationAlreadyDecided, deviationNotFound } from './deviation.errors.js';
 import * as repository from './deviation.repository.js';
 import type { StoredDeviation, StoredDeviationCost } from './deviation.repository.js';
@@ -15,6 +16,7 @@ import type { StoredDeviation, StoredDeviationCost } from './deviation.repositor
 export interface DeviationCostDependencies {
   readonly decisions: VariationDecisions;
   readonly records: VariationRecords;
+  readonly assessment: Pick<DeviationAssessmentService, 'restartChain'>;
 }
 
 export interface CostAddress {
@@ -60,7 +62,10 @@ export class DeviationCostService {
     return toCost(stored);
   }
 
-  /** The contractor of the contract states it, while the deviation is still `raised`. */
+  /**
+   * The contractor of the contract states it, while the deviation is `raised` or being assessed.
+   * A first cost takes a deviation under assessment to the owner, so its chain starts again.
+   */
   async put(
     tx: TenantTransaction,
     caller: ContractCaller,
@@ -68,14 +73,18 @@ export class DeviationCostService {
     input: DeviationCostInput,
     ifMatch: number | undefined,
   ): Promise<DeviationCost> {
-    const row = await this.visible(tx, address);
+    await this.visible(tx, address);
     await this.deps.decisions.require(tx, caller, 'deviation:edit');
     const parties = await contractParties(tx, address.contractId);
     const contractor = parties.some(
       (party) => party.participantId === caller.participantId && party.role === 'contractor',
     );
     if (!contractor) throw variationForbidden();
-    if (row.status !== 'raised') throw deviationAlreadyDecided();
+    // Locked, so that a decision and a first cost are never taken side by side.
+    const row = await this.visible(tx, address, { lock: true });
+    if (row.status !== 'raised' && row.status !== 'under_assessment') {
+      throw deviationAlreadyDecided();
+    }
     const stored =
       ifMatch === undefined
         ? await repository.insertCost(tx, caller, row, input)
@@ -83,14 +92,18 @@ export class DeviationCostService {
     // Without a version a row must not exist yet; with one it must not have moved on.
     if (stored === undefined) throw staleVariation();
     await this.deps.records.note(tx, caller, 'deviation.cost_set', row.id);
+    if (row.status === 'under_assessment' && row.ownerApprovalRequired !== true) {
+      await this.deps.assessment.restartChain(tx, caller, row.id);
+    }
     return toCost(stored);
   }
 
   private async visible(
     tx: TenantTransaction,
     { contractId, deviationId }: CostAddress,
+    options?: { readonly lock: boolean },
   ): Promise<StoredDeviation> {
-    const row = await repository.findDeviation(tx, deviationId);
+    const row = await repository.findDeviation(tx, deviationId, options);
     if (row?.contractId !== contractId) throw deviationNotFound();
     return row;
   }
