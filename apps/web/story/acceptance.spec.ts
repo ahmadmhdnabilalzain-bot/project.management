@@ -223,7 +223,7 @@ for (const person of PEOPLE) {
   test(`is_answered_their_project_and_its_contracts: ${person.login}`, async ({ browser }) => {
     const page = await signIn(browser, person);
     const faults = faultsOf(page);
-    const project = await read(page, `/api/v1/projects/${person.project}`);
+    const project = await read(page, `/api/v1/auth/projects/${person.project}`);
     expect(project.status(), 'their project').toBe(OK);
     const items = await contractsOf(page, person);
     for (const name of person.project === SECOND ? NAMES : []) {
