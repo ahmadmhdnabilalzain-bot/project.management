@@ -1182,6 +1182,29 @@ describe('a certificate uploaded through the attachment routes, by each party', 
 });
 
 describe('the NOC and permit widget (W12)', () => {
+  // A register of its own where the tests above did not derive one, so this block runs alone too.
+  beforeAll(async () => {
+    const view = (await get(host, '/authority-profile')).json<{ profile: unknown }>();
+    if (view.profile === null) await ok(send(host, 'PUT', '/authority-profile', PROFILE));
+    await ok(send(host, 'POST', '/authority-requirements/refresh'));
+    // The first two the register lists: one that may not apply, one that does not. So the card has
+    // to leave one out and move the other behind what is missing.
+    const [first, second] = (await list(host)).items;
+    for (const [one, applicability] of [
+      [first, 'unanswered'],
+      [second, 'not_applicable'],
+    ] as const) {
+      await run(
+        `update authority_requirements set applicability = $2, decision = 'open' where id = $1`,
+        [one?.id, applicability],
+      );
+    }
+    const states = (await list(host)).items.map((one) => one.state);
+    expect(states).toContain('unanswered');
+    expect(states).toContain('not_applicable');
+    expect(states.filter((state) => state === 'missing').length).toBeGreaterThan(4);
+  });
+
   async function card(person: Person): Promise<NocWidget> {
     const response = await get(person, '/widgets/W12/data');
     expect(response.statusCode, response.body).toBe(200);
