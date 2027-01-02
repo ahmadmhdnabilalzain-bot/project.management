@@ -38,10 +38,10 @@ async function start(disabled: string, extra: Type<unknown>[] = []): Promise<Wor
       'deviation',
       'wir',
       'ncr',
-      'authority_requirement',
       'closeout_item',
       'closeout_waiver',
       'closeout_due_request',
+      'authority_requirement',
       'rfi',
     ])
     .compile();

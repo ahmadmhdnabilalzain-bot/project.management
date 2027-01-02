@@ -50,9 +50,9 @@ const registrations = (
   inspectionRegistration(buildInspectionWorkflow()),
   ncrRegistration(buildNcrWorkflow()),
   variationRegistration(buildVariationWorkflow(new AuditWriter())),
+  ...handoverRegistrations(),
   authorityWaiverRegistration(buildAuthorityWaiverWorkflow()),
   deviationRegistration(buildDeviationWorkflow(new AuditWriter())),
-  ...handoverRegistrations(),
 ];
 
 export const workflowRegistry: BuildWorkflowRegistry = (switches, database, logger) => {
