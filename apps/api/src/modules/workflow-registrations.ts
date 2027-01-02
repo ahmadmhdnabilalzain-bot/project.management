@@ -9,6 +9,10 @@ import { AuditWriter } from '../platform/audit/audit-writer.js';
 import type { Database } from '../platform/database/database.js';
 import type { EventLogger } from '../platform/events/observability/ports.js';
 import {
+  authorityWaiverRegistration,
+  buildAuthorityWaiverWorkflow,
+} from './authority-approvals/register/authority-waiver.registration.js';
+import {
   buildSubmittalWorkflow,
   submittalRegistration,
 } from './document-control/submittals/submittal.registration.js';
@@ -18,6 +22,10 @@ import {
   inspectionRegistration,
 } from './quality/inspections/inspection.registration.js';
 import { buildNcrWorkflow, ncrRegistration } from './quality/ncr/ncr.registration.js';
+import {
+  buildDeviationWorkflow,
+  deviationRegistration,
+} from './variations/deviation/deviation.registration.js';
 import {
   buildVariationWorkflow,
   variationRegistration,
@@ -43,6 +51,8 @@ const registrations = (
   ncrRegistration(buildNcrWorkflow()),
   variationRegistration(buildVariationWorkflow(new AuditWriter())),
   ...handoverRegistrations(),
+  authorityWaiverRegistration(buildAuthorityWaiverWorkflow()),
+  deviationRegistration(buildDeviationWorkflow(new AuditWriter())),
 ];
 
 export const workflowRegistry: BuildWorkflowRegistry = (switches, database, logger) => {

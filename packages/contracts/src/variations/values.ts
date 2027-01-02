@@ -91,7 +91,7 @@ export const RAISABLE_DEVIATION_KINDS = [
 ] as const;
 export type RaisableDeviationKind = (typeof RAISABLE_DEVIATION_KINDS)[number];
 
-export const DEVIATION_ACTIONS = ['edit', 'withdraw', 'supersede'] as const;
+export const DEVIATION_ACTIONS = ['edit', 'withdraw', 'supersede', 'start_assessment'] as const;
 export type DeviationRegisterAction = (typeof DEVIATION_ACTIONS)[number];
 
 export const DEVIATION_STATUSES = [

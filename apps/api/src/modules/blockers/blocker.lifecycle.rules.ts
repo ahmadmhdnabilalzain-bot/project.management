@@ -35,14 +35,14 @@ export interface StepRule {
 export const STEP_RULES: Readonly<Record<BlockerStep, StepRule>> = {
   acknowledge: {
     side: 'blocking',
-    permission: 'blocker:edit',
+    permission: 'blocker:acknowledge',
     from: 'open',
     to: 'open',
     kind: 'acknowledged',
   },
   resolve: {
     side: 'blocking',
-    permission: 'blocker:edit',
+    permission: 'blocker:acknowledge',
     from: 'open',
     to: 'resolved',
     kind: 'resolved',
