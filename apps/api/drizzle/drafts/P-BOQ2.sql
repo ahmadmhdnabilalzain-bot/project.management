@@ -1,6 +1,8 @@
 -- Needs the tables of P-BOQ1, which is numbered first: this slice is stacked on it.
 ALTER TABLE "boq_bill" ADD CONSTRAINT "boq_bill_contract_uq" UNIQUE("tenant_id","project_id","id","contract_id");
 --> statement-breakpoint
+ALTER TABLE "boq_item" ADD CONSTRAINT "boq_item_revision_uq" UNIQUE("tenant_id","project_id","bill_id","revision_id","id");
+--> statement-breakpoint
 ALTER TABLE "boq_revision" DROP CONSTRAINT "boq_revision_status_valid";
 --> statement-breakpoint
 ALTER TABLE "boq_revision" ADD CONSTRAINT "boq_revision_status_valid" CHECK ("boq_revision"."status" in ('draft', 'submitted', 'returned', 'approved', 'superseded'));
@@ -71,7 +73,7 @@ ALTER TABLE "boq_review_price_comment" ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint
 ALTER TABLE "boq_agreed_price" ADD CONSTRAINT "boq_agreed_price_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;
 --> statement-breakpoint
-ALTER TABLE "boq_agreed_price" ADD CONSTRAINT "boq_agreed_price_item_fk" FOREIGN KEY ("tenant_id","project_id","bill_id","item_id") REFERENCES "public"."boq_item"("tenant_id","project_id","bill_id","id") ON DELETE restrict ON UPDATE no action;
+ALTER TABLE "boq_agreed_price" ADD CONSTRAINT "boq_agreed_price_item_fk" FOREIGN KEY ("tenant_id","project_id","bill_id","revision_id","item_id") REFERENCES "public"."boq_item"("tenant_id","project_id","bill_id","revision_id","id") ON DELETE restrict ON UPDATE no action;
 --> statement-breakpoint
 ALTER TABLE "boq_agreed_price" ADD CONSTRAINT "boq_agreed_price_revision_fk" FOREIGN KEY ("tenant_id","project_id","bill_id","revision_id") REFERENCES "public"."boq_revision"("tenant_id","project_id","bill_id","id") ON DELETE restrict ON UPDATE no action;
 --> statement-breakpoint
@@ -154,6 +156,63 @@ CREATE TRIGGER "boq_item_draft_only" BEFORE INSERT OR UPDATE OR DELETE ON "boq_i
 FOR EACH ROW EXECUTE FUNCTION "boq_draft_only"();--> statement-breakpoint
 CREATE TRIGGER "boq_section_draft_only" BEFORE INSERT OR UPDATE OR DELETE ON "boq_section"
 FOR EACH ROW EXECUTE FUNCTION "boq_draft_only"();--> statement-breakpoint
+-- A revision is opened as a draft by the company that owns the bill and never becomes one again.
+-- That company sends it; the employer or the engineer of the contract returns it; only the employer
+-- approves it. Row security decides who reaches the row, this decides what each may make of it.
+CREATE FUNCTION "boq_revision_moves"() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
+DECLARE
+  caller uuid := nullif(current_setting('app.party_org_id', true), '')::uuid;
+  seat uuid := nullif(current_setting('app.participant_id', true), '')::uuid;
+  bill record;
+  roles text[];
+BEGIN
+  SELECT owner_org_id, contract_id INTO bill FROM boq_bill WHERE tenant_id = NEW.tenant_id AND id = NEW.bill_id;
+  IF TG_OP = 'INSERT' THEN
+    IF NEW.status <> 'draft' OR (caller IS NOT NULL AND caller IS DISTINCT FROM bill.owner_org_id) THEN
+      RAISE EXCEPTION 'a revision is opened as a draft by the company that owns the bill' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+  END IF;
+  IF NEW.status = OLD.status THEN RETURN NEW; END IF;
+  SELECT coalesce(array_agg(role), '{}') INTO roles FROM contract_party
+   WHERE tenant_id = NEW.tenant_id AND contract_id = bill.contract_id AND participant_id = seat;
+  IF (OLD.status = 'draft' AND NEW.status = 'submitted' AND caller = bill.owner_org_id)
+    OR (OLD.status = 'submitted' AND NEW.status = 'returned' AND caller <> bill.owner_org_id AND roles && ARRAY['employer', 'engineer'])
+    OR (OLD.status = 'submitted' AND NEW.status = 'approved' AND caller <> bill.owner_org_id AND 'employer' = ANY (roles))
+    OR (OLD.status = 'approved' AND NEW.status = 'superseded' AND 'employer' = ANY (roles))
+    OR (OLD.status = 'returned' AND NEW.status = 'superseded' AND caller = bill.owner_org_id)
+  THEN RETURN NEW; END IF;
+  RAISE EXCEPTION 'this revision does not move from % to % for this company', OLD.status, NEW.status USING ERRCODE = 'check_violation';
+END $$;--> statement-breakpoint
+CREATE TRIGGER "boq_revision_moves" BEFORE INSERT OR UPDATE OF "status" ON "boq_revision"
+FOR EACH ROW EXECUTE FUNCTION "boq_revision_moves"();--> statement-breakpoint
+-- A frozen price is the working price of an item of a draft, and it stays only if that draft is
+-- sent in the same transaction: otherwise it could be written early and left behind.
+CREATE FUNCTION "boq_agreed_price_of_draft"() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF (SELECT status FROM boq_revision WHERE tenant_id = NEW.tenant_id AND id = NEW.revision_id) IS DISTINCT FROM 'draft' THEN
+    RAISE EXCEPTION 'prices are frozen from only a draft revision' USING ERRCODE = 'check_violation';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM boq_item_price p
+     WHERE p.tenant_id = NEW.tenant_id AND p.item_id = NEW.item_id AND p.currency = NEW.currency
+       AND (p.rate_minor, p.lump_sum_minor) IS NOT DISTINCT FROM (NEW.rate_minor, NEW.lump_sum_minor)
+  ) THEN
+    RAISE EXCEPTION 'a frozen price is the working price of its item' USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NEW;
+END $$;--> statement-breakpoint
+CREATE TRIGGER "boq_agreed_price_of_draft" BEFORE INSERT ON "boq_agreed_price"
+FOR EACH ROW EXECUTE FUNCTION "boq_agreed_price_of_draft"();--> statement-breakpoint
+CREATE FUNCTION "boq_agreed_price_sent"() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF (SELECT status FROM boq_revision WHERE tenant_id = NEW.tenant_id AND id = NEW.revision_id) = 'draft' THEN
+    RAISE EXCEPTION 'a frozen price is written with the revision it belongs to, when that is sent' USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NULL;
+END $$;--> statement-breakpoint
+CREATE CONSTRAINT TRIGGER "boq_agreed_price_sent" AFTER INSERT ON "boq_agreed_price"
+DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION "boq_agreed_price_sent"();--> statement-breakpoint
 -- A comment is raised in the caller's own company's name. The company that owns the bill answers
 -- it; the company that raised it accepts the answer or sends it back. A closed one stays closed.
 CREATE FUNCTION "boq_comment_turns"() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
@@ -191,4 +250,4 @@ GRANT SELECT, INSERT ON "boq_agreed_price", "boq_review_comment", "boq_review_pr
 GRANT UPDATE ("status", "answer", "answered_by", "answered_at") ON "boq_review_comment", "boq_review_price_comment" TO "pm_app";--> statement-breakpoint
 GRANT UPDATE ("status") ON "boq_revision" TO "pm_app";
 -- Rollback: drop boq_review_price_comment, boq_review_comment and boq_agreed_price, the two draft
--- triggers and both functions, then restore boq_revision_status_valid and drop boq_bill_contract_uq.
+-- triggers and the functions above, then restore boq_revision_status_valid and drop boq_bill_contract_uq.

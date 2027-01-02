@@ -180,6 +180,13 @@ export const boqItem = pgTable(
     rowVersion: integer('row_version').notNull().default(1),
   },
   (table) => [
+    unique('boq_item_revision_uq').on(
+      table.tenantId,
+      table.projectId,
+      table.billId,
+      table.revisionId,
+      table.id,
+    ),
     unique('boq_item_no_uq').on(table.tenantId, table.revisionId, table.itemNo),
     unique('boq_item_sort_uq').on(table.tenantId, table.revisionId, table.sortNo),
     unique('boq_item_scope_uq').on(table.tenantId, table.projectId, table.billId, table.id),

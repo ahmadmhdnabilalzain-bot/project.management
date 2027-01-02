@@ -50,8 +50,14 @@ export const boqAgreedPrice = pgTable(
     index('boq_agreed_price_revision_idx').on(table.tenantId, table.projectId, table.revisionId),
     foreignKey({
       name: 'boq_agreed_price_item_fk',
-      columns: [table.tenantId, table.projectId, table.billId, table.itemId],
-      foreignColumns: [boqItem.tenantId, boqItem.projectId, boqItem.billId, boqItem.id],
+      columns: [table.tenantId, table.projectId, table.billId, table.revisionId, table.itemId],
+      foreignColumns: [
+        boqItem.tenantId,
+        boqItem.projectId,
+        boqItem.billId,
+        boqItem.revisionId,
+        boqItem.id,
+      ],
     }).onDelete('restrict'),
     foreignKey({
       name: 'boq_agreed_price_revision_fk',

@@ -44,9 +44,27 @@ const refusal = async (attempt: Promise<unknown>): Promise<string> => {
   return `${error?.message ?? ''} ${(error?.cause as Error | undefined)?.message ?? ''}`;
 };
 
-const agreedPrice = sql`insert into boq_agreed_price
+const agreedPrice = (rateMinor = 38500, revisionId = REVISION) => sql`insert into boq_agreed_price
   (item_id, tenant_id, project_id, contract_id, bill_id, revision_id, currency, rate_minor)
-  values (${ITEM}, ${TENANT}, ${PROJECT}, ${CONTRACT}, ${BILL}, ${REVISION}, 'AED', 38500)`;
+  values (${ITEM}, ${TENANT}, ${PROJECT}, ${CONTRACT}, ${BILL}, ${revisionId}, 'AED', ${rateMinor})`;
+
+const moveTo = (status: string) =>
+  sql`update boq_revision set status = ${status} where id = ${REVISION} returning id`;
+
+/** The submit of a revision: its prices are frozen and it leaves draft, in one transaction. */
+const submit = (person: Person, price: SQL = agreedPrice()) =>
+  database.withScope(
+    {
+      tenantId: TENANT,
+      projectId: PROJECT,
+      participantId: person.participantId,
+      partyOrgId: person.organisationId,
+    },
+    async (tx) => {
+      await tx.execute(price);
+      await tx.execute(moveTo('submitted'));
+    },
+  );
 
 beforeAll(async () => {
   fixture = await startWorkflowPostgres();
@@ -82,6 +100,12 @@ beforeAll(async () => {
                            description_en, unit, quantity, kind, lineage_id)
      values ($1, $2, $3, $4, $5, 1, 'A.1', 'Blinding', 'm3', 10, 'measured', $1)`,
     [ITEM, TENANT, PROJECT, BILL, REVISION],
+  );
+  await admin(
+    `insert into boq_item_price (item_id, tenant_id, project_id, bill_id, owner_org_id, currency,
+                                 rate_minor, updated_by)
+     values ($1, $2, $3, $4, $5, 'AED', 38500, $6)`,
+    [ITEM, TENANT, PROJECT, BILL, who.owner.organisationId, who.owner.userId],
   );
 }, 180_000);
 
@@ -151,12 +175,26 @@ async function seedBill(): Promise<void> {
 }
 
 describe('a frozen price', () => {
-  it('is not written by the employer, who may only read it', async () => {
-    expect(await refusal(as(who.employer, agreedPrice))).toContain('row-level security');
+  it('is written only as part of sending the revision', async () => {
+    expect(await refusal(as(who.owner, agreedPrice()))).toContain(
+      'with the revision it belongs to',
+    );
   });
 
-  it('is written by the company that owns the bill', async () => {
-    await as(who.owner, agreedPrice);
+  it('is the working price, of the revision the item is in', async () => {
+    expect(await refusal(submit(who.owner, agreedPrice(1)))).toContain('the working price');
+    expect(await refusal(submit(who.owner, agreedPrice(38500, randomUUID())))).toContain(
+      'only a draft',
+    );
+  });
+
+  it('is not written by the employer, who may only read it', async () => {
+    // The employer cannot read the working price it would have to repeat.
+    expect(await refusal(as(who.employer, agreedPrice()))).toContain('the working price');
+  });
+
+  it('is written by the company that owns the bill when it sends the revision', async () => {
+    await submit(who.owner);
   });
 
   it('is read by the two contracting parties and nobody else', async () => {
@@ -231,7 +269,6 @@ describe('a comment of the review', () => {
 
 describe('a revision that was sent', () => {
   it('takes no new item, change or removal', async () => {
-    await as(who.owner, sql`update boq_revision set status = 'submitted' where id = ${REVISION}`);
     for (const statement of [
       sql`update boq_item set quantity = 11 where id = ${ITEM}`,
       sql`delete from boq_item where id = ${ITEM}`,
@@ -242,5 +279,30 @@ describe('a revision that was sent', () => {
     ]) {
       expect(await refusal(as(who.owner, statement))).toContain('only a draft revision');
     }
+  });
+
+  it('never goes back to draft, whoever asks', async () => {
+    for (const person of [who.owner, who.employer, who.consultant]) {
+      expect(await refusal(as(person, moveTo('draft')))).toContain('does not move');
+    }
+  });
+
+  it('is not approved by its own company or by the consultant', async () => {
+    for (const person of [who.owner, who.consultant]) {
+      expect(await refusal(as(person, moveTo('approved')))).toContain('does not move');
+    }
+  });
+
+  it('is approved by the employer of the contract', async () => {
+    expect(await as(who.employer, moveTo('approved'))).toHaveLength(1);
+  });
+
+  it('is opened only by the company that owns the bill, and as a draft', async () => {
+    const open = (status: string) =>
+      sql`insert into boq_revision (id, tenant_id, project_id, bill_id, revision_no, status)
+          values (${randomUUID()}, ${TENANT}, ${PROJECT}, ${BILL}, 2, ${status})`;
+    expect(await refusal(as(who.consultant, open('draft')))).toContain('opened as a draft');
+    expect(await refusal(as(who.owner, open('approved')))).toContain('opened as a draft');
+    await as(who.owner, open('draft'));
   });
 });
