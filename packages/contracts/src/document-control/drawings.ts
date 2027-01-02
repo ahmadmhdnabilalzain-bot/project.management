@@ -315,10 +315,20 @@ export const createDrawingRequestSchema = z
   });
 export type CreateDrawingRequest = z.infer<typeof createDrawingRequestSchema>;
 
+/** The suitability code of a revision issued for tender (tender design 4.4). */
+export const ISSUED_FOR_TENDER = 'IFT';
+
 export const createRevisionRequestSchema = z.strictObject({
   reasonForIssue: text(1000),
   /** The suitability code, for example `IFC`. */
-  statusCode: moneyFreeText(z.string().max(32).regex(CODE)).optional(),
+  statusCode: moneyFreeText(
+    z
+      .string()
+      .max(32)
+      .regex(CODE)
+      // Who may publish sets it, by publishing for tender; a draft cannot bring it along.
+      .refine((code) => code !== ISSUED_FOR_TENDER, 'Set by publishing for tender.'),
+  ).optional(),
   /** The number and revision printed on the sheet, confirmed by the person. Information only. */
   sheetNumber: moneyFreeText(z.string().trim().min(1).max(60)).optional(),
   sheetRevision: moneyFreeText(z.string().trim().min(1).max(20)).optional(),
@@ -336,9 +346,6 @@ export const issueRequestSchema = z.strictObject({
   recipientOrgIds: z.array(z.uuid()).min(1).max(20),
 });
 export type IssueRequest = z.infer<typeof issueRequestSchema>;
-/** The suitability code of a revision issued for tender (tender design 4.4). */
-export const ISSUED_FOR_TENDER = 'IFT';
-
 /**
  * A shop or as-built drawing answers a design: it is published once approved, and is never what a
  * tender asks a price for.

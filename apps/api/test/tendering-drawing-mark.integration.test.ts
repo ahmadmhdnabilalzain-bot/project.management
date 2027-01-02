@@ -139,3 +139,33 @@ describe('publishing a design drawing as issued for tender', () => {
     expect(refused.json()).toMatchObject({ code: 'DRAWING_NOT_FOR_TENDER' });
   });
 });
+
+describe('the tender code is set by publishing alone', () => {
+  it.each(['detailed_design', 'shop_drawing'])(
+    'is refused when a revision of a %s is created with it',
+    async (drawingType) => {
+      const created = await post(consultant, drawings, {
+        titleEn: 'Sections',
+        disciplineCode: 'ARC',
+        drawingType,
+      });
+      const drawingId = created.json<{ id: string }>().id;
+
+      const refused = await post(consultant, `${drawings}/${drawingId}/revisions`, {
+        reasonForIssue: 'For tender',
+        statusCode: 'IFT',
+      });
+
+      expect(refused.statusCode, refused.body).toBe(400);
+    },
+  );
+
+  it('does not publish a shop drawing that already carries it', async () => {
+    const { at, revisionId } = await shared('shop_drawing');
+    await world.run(`update drawing_revisions set status_code = 'IFT' where id = $1`, [revisionId]);
+
+    const refused = await publish(consultant, at, {});
+
+    expect(refused.json()).toMatchObject({ code: 'DRAWING_NOT_FOR_TENDER' });
+  });
+});

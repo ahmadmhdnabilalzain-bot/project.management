@@ -476,7 +476,11 @@ export class DrawingService {
           await repository.updateRevision(tx, revisionId, { container }, caller.userId);
           break;
         case 'publish':
-          if (body.issueForTender === true && needsApproval(drawing.drawingType)) {
+          // A revision from before the code was reserved may carry it already.
+          if (
+            needsApproval(drawing.drawingType) &&
+            (body.issueForTender === true || revision.statusCode === ISSUED_FOR_TENDER)
+          ) {
             throw notForTender();
           }
           await this.publish(tx, caller, drawing.drawingType, revision, revisions, others, {
