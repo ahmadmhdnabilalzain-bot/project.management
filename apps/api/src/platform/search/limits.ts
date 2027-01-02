@@ -2,9 +2,18 @@
 export const SEARCH_LIMITS = {
   /** Records of one kind that a search reads: the most recently changed of those that match. */
   candidatesPerKind: 2_000,
+  /**
+   * Records of one kind that one search reads at most, matching or not: the bound of its work when
+   * the caller may open few of them, or the full match drops most.
+   */
+  candidatesReadPerKind: 10_000,
   perPersonPerMinute: 30,
   /** Searches of one tenant that run at the same moment, across every instance of the API. */
   perTenantAtOnce: 4,
-  /** PostgreSQL refuses a tsvector of 1 MB; this keeps far below it. */
+  /**
+   * The text of a record is matched in parts of this length, each far below the 1 MB PostgreSQL
+   * allows a search vector. Past `indexedParts` of them the middle of the text is not searched.
+   */
   indexedCharacters: 200_000,
+  indexedParts: 10,
 };

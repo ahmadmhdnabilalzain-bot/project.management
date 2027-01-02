@@ -21,6 +21,7 @@ export interface ResponsibilityRow {
   readonly responsibleOrgId: string;
   readonly note: string | null;
   readonly status: ResponsibilityStatus;
+  readonly retiredReason: string | null;
   readonly createdAt: Date;
   readonly updatedAt: Date;
   readonly rowVersion: number;
