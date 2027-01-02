@@ -39,14 +39,7 @@ const submittal = (
  * compares the two and names the ones left out.
  */
 export const DEMO_SUBMITTALS: readonly DemoSubmittal[] = [
-  submittal(
-    'sub-002',
-    'mas',
-    'Fire-rated cable trays',
-    'MEP',
-    'dom-amberfield-boards',
-    'contractor_check',
-  ),
+  submittal('sub-002', 'mas', 'Fire-rated cable trays', 'MEP', null, 'contractor_check'),
   submittal(
     'sub-003',
     'shop_drawing',
@@ -55,21 +48,14 @@ export const DEMO_SUBMITTALS: readonly DemoSubmittal[] = [
     'dom-meadowlark-ceilings',
     'contractor_check',
   ),
-  submittal(
-    'sub-005',
-    'mas',
-    'Chilled water pipe insulation',
-    'MEP',
-    'dom-quillon-hvac',
-    'in_review',
-  ),
+  submittal('sub-005', 'mas', 'Chilled water pipe insulation', 'MEP', null, 'in_review'),
   submittal('sub-006', 'mas', 'Apartment door hardware', 'ARC', null, 'A'),
   submittal(
     'sub-007',
     'mas',
     'CCTV cameras and network video recorder',
     'MEP',
-    'nsc-sentinel-vision',
+    null,
     'B',
     'Confirm the camera mounting height against ARC-RCP-210 revision D, and send the ceiling void clearance and power supply details for the L7 to L9 corridors.',
   ),
@@ -93,7 +79,7 @@ export const DEMO_SUBMITTALS: readonly DemoSubmittal[] = [
   ),
   submittal('sub-012', 'mas', 'Reinforcement steel, grade and origin', 'STR', null, 'A'),
   submittal('sub-013', 'mas', 'Apartment door frames, steel', 'ARC', null, 'A'),
-  submittal('sub-014', 'mas', 'Chilled water pipe DN100', 'MEP', 'mep-palmcool', 'A'),
+  submittal('sub-014', 'mas', 'Chilled water pipe DN100', 'MEP', null, 'A'),
   submittal(
     'sub-015',
     'mas',

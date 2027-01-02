@@ -351,7 +351,8 @@
       "wbsNodeId": "Work package",
       "title": "Title",
       "activityNodeId": "Activity",
-      "locationNodeId": "Location"
+      "locationNodeId": "Location",
+      "subcontractorOrganisationId": "Subcontractor"
     },
     "formError": {
       "packageGone": "This work package can no longer be chosen. Choose another.",
@@ -458,7 +459,8 @@
       "discard": "Discard my changes",
       "empty": "(empty)",
       "otherPackage": "Another work package",
-      "otherLocation": "Another location"
+      "otherLocation": "Another location",
+      "otherSubcontractor": "a different subcontractor"
     },
     "stage": {
       "none": "No file yet.",
@@ -698,6 +700,12 @@
       "all": "Every location",
       "current": "The one already chosen",
       "loadFailed": "The locations could not be loaded"
+    },
+    "subcontractor": {
+      "none": "No subcontractor",
+      "loading": "Loading subcontractors…",
+      "current": "The subcontractor chosen before",
+      "loadFailed": "The subcontractors could not be loaded"
     }
   },
   "points": {

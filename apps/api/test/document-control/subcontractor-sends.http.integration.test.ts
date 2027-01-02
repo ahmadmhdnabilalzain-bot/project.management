@@ -20,6 +20,7 @@ import { runConsumerDelivery } from '../../src/platform/events/consumers/run-con
 import { InMemoryEventKeys } from '../../src/platform/events/testing/in-memory-key-port.js';
 import { recordingLogger, signedEnvelopeFor } from '../events/support.js';
 import { IDS } from '../grants/grants-fixture.js';
+import { appoint } from '../support/appoint.js';
 import {
   BASE,
   call,
@@ -64,6 +65,8 @@ beforeAll(async () => {
      values ($1, $2, $3, 'domestic_subcontractor', 'active', 'record_only')`,
     [IDS.tenantA, IDS.projectA1, SUBCONTRACTOR],
   );
+  // Only a company the sender appointed can be named on its submittal.
+  await appoint(fixture.postgres.adminPool, IDS.contractor, SUBCONTRACTOR);
 });
 afterAll(stopWorld);
 

@@ -371,7 +371,8 @@
       "wbsNodeId": "حزمة العمل",
       "title": "العنوان",
       "activityNodeId": "النشاط",
-      "locationNodeId": "الموقع"
+      "locationNodeId": "الموقع",
+      "subcontractorOrganisationId": "مقاول الباطن"
     },
     "formError": {
       "packageGone": "لم يعد من الممكن اختيار حزمة العمل هذه. اختاروا غيرها.",
@@ -472,7 +473,8 @@
       "discard": "تجاهل تعديلاتي",
       "empty": "(فارغ)",
       "otherPackage": "حزمة عمل أخرى",
-      "otherLocation": "موقع آخر"
+      "otherLocation": "موقع آخر",
+      "otherSubcontractor": "مقاول باطن آخر"
     },
     "stage": {
       "none": "لا يوجد ملف بعد.",
@@ -738,6 +740,12 @@
       "all": "كل المواقع",
       "current": "الموقع المختار سابقًا",
       "loadFailed": "تعذّر تحميل المواقع"
+    },
+    "subcontractor": {
+      "none": "بلا مقاول باطن",
+      "loading": "جارٍ تحميل مقاولي الباطن…",
+      "current": "مقاول الباطن المختار سابقًا",
+      "loadFailed": "تعذّر تحميل مقاولي الباطن"
     }
   },
   "points": {

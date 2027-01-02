@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { DemoSheet } from '../../src/modules/document-control/demo-sheets.js';
+import { appoint } from '../support/appoint.js';
 import { makeCopyIn } from '../support/made-copies.js';
 import { readFileSync } from 'node:fs';
 import { sql } from 'drizzle-orm';
@@ -44,6 +45,14 @@ const yaml = parse(
   ),
 ) as { submittals: YamlSubmittal[] };
 
+/** Appointed by the demo's main contractor, which submits: it names no other (L-061). */
+const OWN_SUBCONTRACTORS = [
+  'dom-glasswing-facade',
+  'dom-meadowlark-ceilings',
+  'dom-tidemark-wp',
+  'nsc-skyhollow-lifts',
+];
+
 /**
  * What the module cannot produce yet: method statements, the incomplete return, the developer's
  * approval and the acknowledgement of code B.
@@ -65,6 +74,7 @@ let wbsNode: string;
 
 beforeAll(async () => {
   await startSubmitFixtureWithoutChain();
+  await appoint(fixture.postgres.adminPool, IDS.contractor, IDS.subcontractor);
   wbsNode = await seedWorkPackage(
     (text, values) => fixture.postgres.adminPool.query(text, values),
     { tenantId: IDS.tenantA, projectId: IDS.projectA1, userId: actors.engineer.userId },
@@ -183,7 +193,9 @@ describe('the demo submittals', () => {
         key: id,
         kind: kind === 'MAS' ? 'mas' : kind,
         titleEn: title,
-        subcontractorCompany: subcontractor_company,
+        subcontractorCompany: OWN_SUBCONTRACTORS.includes(subcontractor_company ?? '')
+          ? subcontractor_company
+          : null,
         target: TARGETS[status],
       }));
     const fromCode = DEMO_SUBMITTALS.map(
@@ -191,8 +203,7 @@ describe('the demo submittals', () => {
         key,
         kind,
         titleEn,
-        // The main contractor submits for its subcontractor, itself on record only.
-        subcontractorCompany: subcontractorCompany === 'mep-palmcool' ? null : subcontractorCompany,
+        subcontractorCompany,
         target,
       }),
     );
@@ -211,6 +222,15 @@ describe('the demo submittals', () => {
     ]);
     const materials = DEMO_SUBMITTALS.filter(({ kind }) => kind === 'mas').length;
     expect(attached.filter((file) => file === null)).toHaveLength(2 * materials);
+    const named = await fixture.postgres.adminPool.query<{ title_en: string }>(
+      `select title_en from submittal_revisions where subcontractor_org_id = $1 order by title_en`,
+      [IDS.subcontractor],
+    );
+    expect(named.rows.map((row) => row.title_en)).toEqual(
+      DEMO_SUBMITTALS.filter((demo) => demo.subcontractorCompany !== null)
+        .map((demo) => demo.titleEn)
+        .sort((left, right) => left.localeCompare(right)),
+    );
     const first = await stored();
     await seed();
 

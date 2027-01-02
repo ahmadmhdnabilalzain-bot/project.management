@@ -108,6 +108,7 @@ export function submittals(language: 'en' | 'ar'): readonly SubmittalDetail[] {
       parents: [{ code: 'P7', nameEn: 'Plot 7', nameAr: 'القطعة ٧' }],
     },
     subcontractorOrganisationId: null,
+    subcontractorOrganisationName: null,
     ownerOrganisationId: id('0000a'),
     ownerOrganisationName: contractor,
     handlerUserId: null,

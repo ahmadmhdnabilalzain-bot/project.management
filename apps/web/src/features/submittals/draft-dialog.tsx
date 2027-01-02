@@ -23,6 +23,7 @@ import {
 import { changesMeanwhile, merged } from './draft-merge';
 import { useCreateSubmittal, useUpdateSubmittal } from './submittal-queries';
 import { LocationPicker } from './location-picker';
+import { SubcontractorPicker } from './subcontractor-picker';
 import { WorkPackagePicker } from './work-package-picker';
 import { useReloadWorkPackages } from './work-packages';
 
@@ -240,6 +241,18 @@ function DraftForm({
               noneText={t('submittals.location.none')}
               value={values[field]}
               current={submittal?.location ?? null}
+              error={message(field)}
+              onChange={set}
+            />
+          );
+        }
+        if (field === 'subcontractorOrganisationId') {
+          return (
+            <SubcontractorPicker
+              key={field}
+              projectId={projectId}
+              value={values[field]}
+              currentName={submittal?.subcontractorOrganisationName ?? null}
               error={message(field)}
               onChange={set}
             />

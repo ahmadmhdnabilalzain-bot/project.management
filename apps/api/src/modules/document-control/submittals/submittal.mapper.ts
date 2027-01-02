@@ -56,6 +56,15 @@ function actionsOf(submittal: Submittal, { caller, access }: SubmittalViewer): S
   });
 }
 
+/** Who does the work is the submitting company's own business: nobody else is told. */
+function subcontractorOf(submittal: Submittal, { caller }: SubmittalViewer) {
+  const isOwn = submittal.ownerOrgId === caller.orgId;
+  return {
+    subcontractorOrganisationId: isOwn ? submittal.subcontractorOrgId : null,
+    subcontractorOrganisationName: isOwn ? submittal.subcontractorOrgName : null,
+  };
+}
+
 export function toSubmittalResponse(
   submittal: Submittal,
   viewer: SubmittalViewer,
@@ -80,7 +89,7 @@ export function toSubmittalResponse(
     wbsNodeId: submittal.wbsNodeId,
     locationNodeId: submittal.locationNodeId,
     location: submittal.location,
-    subcontractorOrganisationId: submittal.subcontractorOrgId,
+    ...subcontractorOf(submittal, viewer),
     ownerOrganisationId: submittal.ownerOrgId,
     ownerOrganisationName: submittal.ownerOrgName,
     handlerUserId: submittal.ownerOrgId === viewer.caller.orgId ? submittal.handlerUserId : null,
@@ -191,7 +200,7 @@ export function toRevisionDetail(
     disciplineCode: submittal.disciplineCode,
     wbsNodeId: submittal.wbsNodeId,
     locationNodeId: submittal.locationNodeId,
-    subcontractorOrganisationId: submittal.subcontractorOrgId,
+    subcontractorOrganisationId: subcontractorOf(submittal, viewer).subcontractorOrganisationId,
     files: filesFor(submittal, viewer),
     reviewSteps: reviewOf(submittal, viewer),
   };

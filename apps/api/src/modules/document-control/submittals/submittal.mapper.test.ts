@@ -31,6 +31,7 @@ const submittal = (change: Partial<Submittal> = {}): Submittal => ({
   locationNodeId: null,
   locationPath: null,
   subcontractorOrgId: null,
+  subcontractorOrgName: null,
   ownerOrgId: OWNER,
   ownerOrgName: 'Builder LLC',
   revisions: [

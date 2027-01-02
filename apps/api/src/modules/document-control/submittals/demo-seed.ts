@@ -262,7 +262,9 @@ async function raise(
       kind: demo.kind,
       titleEn: demo.titleEn,
       disciplineCode: demo.disciplineCode,
-      ...(subcontractorOrgId === undefined ? {} : { subcontractorOrgId }),
+      ...(subcontractorOrgId === undefined
+        ? {}
+        : { subcontractorOrganisationId: subcontractorOrgId }),
       ...(demo.kind === 'mas'
         ? { specSection: 'See project specification', countryOfOrigin: 'AE' }
         : {

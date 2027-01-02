@@ -1,4 +1,3 @@
-import type { PartyClass } from '@pm/contracts';
 import {
   and,
   type AnyColumn,
@@ -13,10 +12,10 @@ import {
   sql,
   lt,
 } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import {
   locationNodes,
   organisations,
-  participants,
   submittalRevisions,
   submittals,
   wbsNodes,
@@ -42,7 +41,7 @@ import { locationParentsOf, parentsOf } from './work-package-parents.js';
 import { inDisciplines } from '../../../platform/database/discipline-key.sql.js';
 
 /** Who can be named as doing the work of a submittal (party catalogue classes). */
-const WORKING_CLASSES: readonly PartyClass[] = ['contractor', 'subcontractor', 'supplier'];
+const subcontractors = alias(organisations, 'submittal_subcontractor');
 
 /** The editable fields of a revision; a new revision starts from the one before. */
 export interface RevisionFields {
@@ -432,6 +431,7 @@ export class SubmittalRepository {
           nameAr: locationNodes.nameAr,
         },
         ownerOrgName: organisations.legalNameEn,
+        subcontractorOrgName: subcontractors.legalNameEn,
         workPackage: {
           code: wbsNodes.code,
           nameEn: wbsNodes.nameEn,
@@ -441,6 +441,7 @@ export class SubmittalRepository {
       .from(submittals)
       .innerJoin(organisations, eq(organisations.id, submittals.ownerOrgId))
       .innerJoin(latest, eq(latest.submittalId, submittals.id))
+      .leftJoin(subcontractors, eq(subcontractors.id, latest.subcontractorOrgId))
       .leftJoin(locationNodes, eq(locationNodes.id, latest.locationNodeId))
       // Named also once archived: the record still points at it.
       .leftJoin(wbsNodes, eq(wbsNodes.id, latest.wbsNodeId))
@@ -517,10 +518,12 @@ export class SubmittalRepository {
         locationPath,
         location,
         ownerOrgName,
+        subcontractorOrgName,
         workPackage,
       }) => ({
         ...revision,
         ownerOrgName,
+        subcontractorOrgName,
         location: location && {
           ...location,
           parents: [...(places.get(revision.locationNodeId ?? '') ?? [])],
@@ -602,22 +605,5 @@ export class SubmittalRepository {
       )
       .where(inArray(submittalRevisions.id, [...revisionIds]));
     return new Set(rows.map((row) => row.id));
-  }
-
-  /** True when the organisation is an active party of a class that can do work on the project. */
-  async isWorkingParty(tx: TenantTransaction, projectId: string, orgId: string): Promise<boolean> {
-    const rows = await tx
-      .select({ id: participants.id })
-      .from(participants)
-      .where(
-        and(
-          eq(participants.projectId, projectId),
-          eq(participants.organisationId, orgId),
-          eq(participants.status, 'active'),
-          isNull(participants.deletedAt),
-          inArray(participants.partyClass, [...WORKING_CLASSES]),
-        ),
-      );
-    return rows.length > 0;
   }
 }

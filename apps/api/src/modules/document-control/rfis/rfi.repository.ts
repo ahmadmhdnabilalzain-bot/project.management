@@ -15,7 +15,6 @@ import {
 } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import {
-  contractParty,
   grtAttachments,
   locationNodes,
   organisations,
@@ -24,6 +23,7 @@ import {
   rfiEntries,
   rfis,
 } from '../../../platform/database/schema/index.js';
+import { appointedSubcontractors } from '../appointed-subcontractors.js';
 import { RFI_ANSWER_RECORD_TYPE, RFI_RECORD_TYPE } from './rfi.schema.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import {
@@ -243,29 +243,7 @@ export class RfiRepository {
     projectId: string,
     employerOrgId: string,
   ): Promise<ReadonlySet<string>> {
-    const employed = alias(contractParty, 'employed');
-    const employing = alias(contractParty, 'employing');
-    const appointee = alias(participants, 'appointee');
-    const employer = alias(participants, 'employer');
-    const rows = await tx
-      .selectDistinct({ organisationId: appointee.organisationId })
-      .from(employed)
-      .innerJoin(
-        employing,
-        and(eq(employing.contractId, employed.contractId), eq(employing.role, 'employer')),
-      )
-      .innerJoin(appointee, eq(appointee.id, employed.participantId))
-      .innerJoin(employer, eq(employer.id, employing.participantId))
-      .where(
-        and(
-          eq(employed.role, 'contractor'),
-          eq(appointee.projectId, projectId),
-          eq(appointee.status, 'active'),
-          inArray(appointee.partyType, ['nominated_subcontractor', 'domestic_subcontractor']),
-          sql`${appointee.deletedAt} is null`,
-          eq(employer.organisationId, employerOrgId),
-        ),
-      );
+    const rows = await appointedSubcontractors(tx, projectId, employerOrgId);
     return new Set(rows.map((row) => row.organisationId));
   }
 
