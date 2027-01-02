@@ -629,6 +629,12 @@
       "code": "Code {{code}}",
       "alreadyHere": "This answer was already sent to this contact on {{date}}.",
       "alreadyElsewhere": "This answer was already sent on {{date}}, to {{name}}."
+    },
+    "closed": {
+      "body": "Submittals open when the project is awarded. The client’s representative, or the lead consultant that hosts the project, moves the stage.",
+      "appointment": "The project is at appointment.",
+      "design": "The project is at the design stage.",
+      "tender": "The project is at the tender stage."
     }
   },
   "points": {
@@ -1056,5 +1062,39 @@
     "noneMatch": "No record matches these filters",
     "anyState": "Any state",
     "anyEffect": "Any effect"
+  },
+  "pins": {
+    "replaced": "This revision was replaced or the drawing withdrawn, so the pin cannot be saved here.",
+    "saved": "The pin was saved.",
+    "removed": "The pin was removed.",
+    "title": "Pins",
+    "add": "Add a pin",
+    "blocker": "Blocker",
+    "choose": "Choose a blocker",
+    "place": "Choose its place",
+    "cancel": "Cancel",
+    "save": "Save the pin",
+    "move": "Move",
+    "confirmPlace": "The place is right",
+    "remove": "Remove",
+    "removeTitle": "Remove this pin?",
+    "removeBody": "The blocker stays. Only its place on this drawing is taken off.",
+    "removeConfirm": "Remove the pin",
+    "openBlocker": "Open the blocker",
+    "deselect": "Close",
+    "markerName": "Pin on {{ref}}: {{title}}",
+    "needsReview": "Check the place",
+    "closed": "Closed",
+    "empty": "No open pins on this drawing.",
+    "emptyAll": "No pins on this drawing.",
+    "showClosed": "Show closed ones too",
+    "placing": "Tap the sheet where {{ref}} is, or move with the arrow keys and press Enter.",
+    "page": "Page {{page}}",
+    "saveFailed": "The pin was not saved",
+    "loadFailed": "The pins could not be loaded",
+    "nothingToPin": "There is no open blocker of your company left to pin here.",
+    "blockersFailed": "The blockers could not be loaded",
+    "cut": "There are more pins than this list shows.",
+    "selected": "Chosen pin"
   }
 }
