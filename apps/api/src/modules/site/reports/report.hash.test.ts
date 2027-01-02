@@ -15,6 +15,7 @@ const machineFamily = (status: string, equipment: object): ReportFamily =>
     equipmentLines: [equipment],
     hindrances: [],
     notes: [],
+    visitors: [],
     evidence: [],
     manpower: [],
   }) as unknown as ReportFamily;
@@ -48,6 +49,14 @@ describe('the hash of a locked report', () => {
     const noted = { ...machineFamily('locked', machine), notes: [{ id: 'n', text: 'Gate open.' }] };
 
     expect(reportHash(noted as unknown as ReportFamily, new Map())).not.toBe(machineHash('locked'));
+  });
+
+  it('holds who visited', () => {
+    const visited = { ...machineFamily('locked', machine), visitors: [{ id: 'v', headcount: 2 }] };
+
+    expect(reportHash(visited as unknown as ReportFamily, new Map())).not.toBe(
+      machineHash('locked'),
+    );
   });
 
   it('is what it was for a report that holds nothing of a family added later', () => {
@@ -84,6 +93,7 @@ const hash = (held: object, workLines: readonly object[] = [], summary?: string)
       equipmentLines: [],
       hindrances: [],
       notes: [],
+      visitors: [],
       evidence: [],
       manpower: [],
     } as unknown as ReportFamily,
@@ -99,7 +109,7 @@ describe('the hash of a report that went without a company', () => {
     expect(hash(without, [line], 'Other words.')).toBe(hash(without));
   });
 
-  it.each(['evidence', 'equipmentLines', 'hindrances', 'notes'])(
+  it.each(['evidence', 'equipmentLines', 'hindrances', 'notes', 'visitors'])(
     'does not cover its %s',
     (family) => {
       const holding = (rows: readonly object[]) =>
@@ -112,6 +122,7 @@ describe('the hash of a report that went without a company', () => {
             equipmentLines: [],
             hindrances: [],
             notes: [],
+            visitors: [],
             evidence: [],
             manpower: [],
             [family]: rows,

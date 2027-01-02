@@ -1,5 +1,11 @@
 import type { AmendDsrRequest, DsrAmendmentChange } from '@pm/contracts';
-import { HOURS_OVER_DAY, hindranceFault, isWithinDay, scanForMoney } from '@pm/contracts';
+import {
+  HOURS_OVER_DAY,
+  hindranceFault,
+  isWithinDay,
+  scanForMoney,
+  visitorFault,
+} from '@pm/contracts';
 import { RequestValidationError } from '../../../platform/errors/request-validation.error.js';
 import type {
   EquipmentLineRow,
@@ -7,6 +13,7 @@ import type {
   NoteRow,
   ReportFamily,
   SectionRow,
+  VisitorRow,
   WorkLineRow,
 } from './report.repository.js';
 import { ReportNotFoundError } from './report.errors.js';
@@ -150,6 +157,32 @@ function noteChanges(
   return differing(family, 'note', row, given);
 }
 
+function visitorChanges(
+  family: ReportFamily,
+  row: VisitorRow,
+  { visitorId: _one, ...given }: NonNullable<AmendDsrRequest['visitors']>[number],
+) {
+  // Compared and recorded as the text a reader sees.
+  const record = {
+    ...row,
+    timeIn: row.timeIn.toISOString(),
+    timeOut: row.timeOut?.toISOString() ?? null,
+  };
+  const changes = differing(family, 'visitor', record, {
+    ...given,
+    timeIn: asRead(given.timeIn),
+    // `null` takes the time of leaving away.
+    timeOut: given.timeOut === null ? null : asRead(given.timeOut),
+  });
+  const now = standing(family, 'visitor', record, changes);
+  const fault = visitorFault({
+    timeIn: String(now('timeIn')),
+    timeOut: now('timeOut') as string | null,
+  });
+  if (fault !== null) refuse(`body.visitors.${fault.field}`, fault.message);
+  return changes;
+}
+
 /** The line of this section the amendment names. */
 function lineOf<L extends { id: string; sectionId: string }>(
   lines: readonly L[],
@@ -184,6 +217,9 @@ export function amendmentChanges(
     ),
     ...(rest.notes ?? []).flatMap((given) =>
       noteChanges(family, lineOf(family.notes, section, given.noteId), given),
+    ),
+    ...(rest.visitors ?? []).flatMap((given) =>
+      visitorChanges(family, lineOf(family.visitors, section, given.visitorId), given),
     ),
   ];
   if (changes.length === 0) refuse('body', 'nothing differs from what stands');

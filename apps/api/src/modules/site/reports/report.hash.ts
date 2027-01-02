@@ -56,7 +56,8 @@ const held = (name: string, rows: readonly Value[]): Record<string, Value> =>
  * count, and what is recorded of every evidence file. A verifier gets the same value from the rows.
  */
 export function reportHash(family: ReportFamily, files: ReadonlyMap<string, EvidenceFile>): string {
-  const { report, weather, sections, workLines, equipmentLines, hindrances, notes } = family;
+  const { report, weather, sections, workLines, equipmentLines, hindrances, notes, visitors } =
+    family;
   const { evidence, manpower } = family;
   // A section the report goes without is named with its reason; what is in it was not sent.
   const without = new Set(
@@ -87,6 +88,10 @@ export function reportHash(family: ReportFamily, files: ReadonlyMap<string, Evid
     ...held(
       'notes',
       sent(notes).map((one) => content(one)),
+    ),
+    ...held(
+      'visitors',
+      sent(visitors).map((one) => content(one)),
     ),
     evidence: sent(evidence).map((item) => ({
       ...(content(item) as Record<string, Value>),
