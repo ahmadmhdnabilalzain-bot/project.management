@@ -26,7 +26,11 @@ export function loadConfig(environment: Environment): AppConfig {
       ...config,
       ...installationFor(result.data, config.deploymentProfile, clientFolder.client?.slug),
       clientFolder,
-      moduleSwitches: moduleSwitchesFor(result.data.MODULES_DISABLED, clientFolder.disabledModules),
+      moduleSwitches: moduleSwitchesFor(
+        result.data.MODULES_DISABLED,
+        clientFolder.disabledModules,
+        result.data.MODULES_ENABLED,
+      ),
     };
   }
   const issues = result.error.issues.map((issue): ConfigIssue => {
