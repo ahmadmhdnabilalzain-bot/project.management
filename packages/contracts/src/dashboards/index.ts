@@ -10,3 +10,4 @@ export * from './sensitivity.js';
 export * from './templates.js';
 export * from './widget-definition.js';
 export * from './work-widgets.js';
+export * from './progress-widgets.js';

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { documentDrawingConversionRequestedV1 } from '@pm/contracts';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { currentTenantId } from '../../database/schema/current-tenant.js';
 import type { TenantTransaction } from '../../database/tenant-transaction.js';
 import type { Outbox } from '../../events/outbox.js';
@@ -62,6 +62,27 @@ export async function requestDrawingConversion(
 }
 
 /** The state of a file's conversion as the caller's company may see it. */
+/** The converted file of each of `attachmentIds` whose conversion succeeded, by source file. */
+export async function convertedFilesOf(
+  tx: TenantTransaction,
+  attachmentIds: readonly string[],
+): Promise<ReadonlyMap<string, string>> {
+  if (attachmentIds.length === 0) return new Map();
+  const jobs = await tx
+    .select({
+      source: grtConversionJobs.attachmentId,
+      result: grtConversionJobs.resultAttachmentId,
+    })
+    .from(grtConversionJobs)
+    .where(
+      and(
+        inArray(grtConversionJobs.attachmentId, [...attachmentIds]),
+        eq(grtConversionJobs.status, 'succeeded'),
+      ),
+    );
+  return new Map(jobs.flatMap(({ source, result }) => (result === null ? [] : [[source, result]])));
+}
+
 export async function readDrawingConversion(tx: TenantTransaction, attachmentId: string) {
   const [job] = await tx
     .select({

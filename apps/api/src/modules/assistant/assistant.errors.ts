@@ -58,3 +58,45 @@ export class AssistantProjectNotFoundError extends DomainError {
     super(PROBLEM_CODES.notFound, 404, 'No such project.');
   }
 }
+
+export class AssistantTurnInProgressError extends DomainError {
+  constructor() {
+    super(
+      PROBLEM_CODES.assistantTurnInProgress,
+      422,
+      'Your previous question is still being answered.',
+    );
+  }
+}
+
+/** 429 with how long to wait; the controller turns `retryAfterSeconds` into the header. */
+export class AssistantRateLimitedError extends DomainError {
+  readonly retryAfterSeconds = 600;
+
+  constructor() {
+    super(PROBLEM_CODES.rateLimited, 429, 'Too many questions in the last hour. Try again later.');
+  }
+}
+
+export class AssistantKeyReusedError extends DomainError {
+  constructor() {
+    super(
+      PROBLEM_CODES.idempotencyKeyReused,
+      409,
+      'This Idempotency-Key was used for another question.',
+    );
+  }
+}
+
+/** A conversation or turn that is missing or is somebody else's: the two look the same. */
+export class AssistantConversationNotFoundError extends DomainError {
+  constructor() {
+    super(PROBLEM_CODES.notFound, 404, 'No such conversation.');
+  }
+}
+
+export class AssistantReferenceError extends DomainError {
+  constructor() {
+    super(PROBLEM_CODES.referenceInvalid, 422, 'No such conversation.');
+  }
+}

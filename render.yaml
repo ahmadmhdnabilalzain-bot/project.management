@@ -67,6 +67,9 @@ projects:
                 value: /api
               - key: VITE_DEPLOYMENT_PROFILE
                 value: demo
+              # The demo's sign-in service shows one card per person: no party page before it.
+              - key: VITE_SIGN_IN_CARDS
+                value: 'true'
               # Runtime values for Caddy.
               - key: API_UPSTREAM
                 fromService:

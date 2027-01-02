@@ -7,11 +7,13 @@ import {
   paymentClaimListSchema,
 } from './schemas.js';
 
-const problem = (description: string): ResponseContract => ({
-  description,
-  schema: problemDetailsSchema,
-  contentType: PROBLEM_CONTENT_TYPE,
-});
+// `satisfies`, not an annotation: the clients type each answer from its own schema.
+const problem = (description: string) =>
+  ({
+    description,
+    schema: problemDetailsSchema,
+    contentType: PROBLEM_CONTENT_TYPE,
+  }) satisfies ResponseContract;
 
 const readProblems = {
   401: problem('Authentication required.'),
