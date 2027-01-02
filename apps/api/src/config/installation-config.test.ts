@@ -37,7 +37,7 @@ const worker = {
   EVENTS_VERIFY_PUBLIC_KEYS: 'k1:a2V5',
   // These tests are about who the installation is: no store and no timer login needed.
   ATTACHMENT_ORPHAN_SWEEP: 'off',
-  MODULES_DISABLED: 'quality,document-control',
+  MODULES_DISABLED: 'quality,document-control,tendering',
   WORKFLOW_TIMERS: 'off',
   AUDIT_VERIFY_DATABASE_URL: 'postgres://pm_auditor:pw@localhost:5432/pm?sslmode=verify-full',
 };
