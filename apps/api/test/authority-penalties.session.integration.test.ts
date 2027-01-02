@@ -1128,6 +1128,88 @@ describe('an amount typed by a company that is then removed', () => {
     await makeHost(consultant, false);
   });
 
+  it('is given to a company appointed only as a developer or as a main contractor', async () => {
+    const connection = await fixture.adminPool.connect();
+    const mayHold = async (appointment: PartyType) => {
+      const { accessModes, defaultAccessMode } = PARTY_TYPE_CATALOGUE[appointment];
+      const login = (accessModes as readonly string[]).includes('user');
+      const organisationId = randomUUID();
+      await connection.query('begin');
+      try {
+        await connection.query(
+          `insert into organisations (id, tenant_id, legal_name_en, party_types)
+           values ($1, $2, 'Alone', array[$3]::text[])`,
+          [organisationId, TENANT, appointment],
+        );
+        await connection.query(
+          `insert into participants
+             (id, tenant_id, project_id, organisation_id, party_type, access_mode, status)
+           values ($1, $2, $3, $4, $5, $6, 'active')`,
+          [
+            randomUUID(),
+            TENANT,
+            PROJECT,
+            organisationId,
+            appointment,
+            login ? 'user' : defaultAccessMode,
+          ],
+        );
+        await connection.query(
+          `select set_config('app.tenant_id', $1, true), set_config('app.project_id', $2, true)`,
+          [TENANT, PROJECT],
+        );
+        const { rows } = await connection.query(
+          `select pm_grants.may_receive('authority_penalty_amount', $1, $2) as may`,
+          [randomUUID(), organisationId],
+        );
+        return (rows[0] as { may: boolean }).may;
+      } finally {
+        await connection.query('rollback');
+      }
+    };
+    const allowed: PartyType[] = [];
+    try {
+      for (const type of PARTY_TYPES) if (await mayHold(type)) allowed.push(type);
+    } finally {
+      connection.release();
+    }
+    expect(allowed).toEqual(['developer', 'main_contractor']);
+  });
+
+  it('does not go to a main contractor host as well, when another company is named', async () => {
+    await makeHost(client, true);
+    const hostContractor = await company('main_contractor', 'permits_liaison');
+    const receiver = await company('main_contractor', 'permits_liaison');
+    const { leaving, penaltyId } = await typedByOneThatLeaves();
+
+    const heirsUnder = async (host: Person) => {
+      const connection = await fixture.adminPool.connect();
+      try {
+        await connection.query('begin');
+        await connection.query(
+          `select set_config('app.tenant_id', $1, true), set_config('app.project_id', $2, true)`,
+          [TENANT, PROJECT],
+        );
+        const { rows } = await connection.query(
+          `select h.org_id from pm_grants.heirs($1, $2, $3) h
+             join authority_penalty_amounts a on a.id = h.record_id
+            where a.penalty_id = $4`,
+          [leaving.organisationId, receiver.organisationId, host.organisationId, penaltyId],
+        );
+        return (rows as { org_id: string }[]).map((row) => row.org_id).sort();
+      } finally {
+        await connection.query('rollback');
+        connection.release();
+      }
+    };
+
+    expect(await heirsUnder(hostContractor)).toEqual([receiver.organisationId]);
+    expect(await heirsUnder(client)).toEqual(
+      [client.organisationId, receiver.organisationId].sort(),
+    );
+    await makeHost(client, false);
+  });
+
   it('goes to the main contractor named as receiver and, as well, to the developer host', async () => {
     await makeHost(client, true);
     const director = await seatsOn(run, TENANT).colleague(PROJECT, client, 'project_director');
