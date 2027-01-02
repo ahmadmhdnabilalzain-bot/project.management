@@ -18,12 +18,12 @@ The chain is: a **requisition** from the site, **quotations** that the buyer rec
 | PU-1 | Every table of this module is class **PRV**: the buying company owns the row and nobody else reads it, not the client side, a consultant, another contractor or the host. Requisitions too. | Prices stay inside the buying company. One class for the whole chain means no row derived from a price sits in a shared table (R7, R9). The others follow the material through the delivery log, which holds quantities only. |
 | PU-2 | A **supplier** is a record of the buying company: name, trade licence number and expiry, tax number, contact, status (`proposed`, `approved`, `conditional`, `suspended`). It starts as `proposed`; new details or a new licence date ask for a new approval; who the supplier is (name, licence and tax number) is fixed once one of its orders has left draft. It has no login and receives nothing from the platform by itself. It is not the project's directory of organisations. | L-061. Who a contractor buys from is commercially its own. |
 | PU-3 | **Quotations are recorded by the buyer**, with the supplier's document attached. There is no bidding portal and no sealed period. | Suppliers have no login, so the buyer types every quote and a sealing rule would seal nothing. This departs from spec 06 section 5.4, which assumed the RFQ engine of spec 05. That engine is not built; if it is, a quotation gains a reference to it. |
-| PU-4 | **Two people** approve what commits money, suppliers included: whoever approves never wrote or sent any of the record. The database keeps the list of authors itself and refuses the approval. | Spec 06 R-20, and the standard maker-checker pair. Keeping only the last editor would let an earlier one approve their own figures. |
-| PU-5 | **Viewing an order does not show its prices.** Prices, line amounts and totals are sent only to a caller who may create or approve orders (`po:create` or `po:approve`). Everybody else with `po:view` sees items and quantities. | A site engineer and a storekeeper need to know what is coming, not what it costs. |
+| PU-4 | **Two people** approve what commits money, suppliers included: whoever approves never wrote, edited or sent any of the record, before or after a return. The database keeps the list of authors itself and refuses the approval. | Spec 06 R-20, and the standard maker-checker pair. Keeping only the last editor would let an earlier one approve their own figures. |
+| PU-5 | **One price rule, for every record and file.** Unit prices, amounts, totals, VAT and every file a supplier sent (quotation, invoice) are read and downloaded only by a caller of the owning company who holds `po:create`, `po:approve`, `vendorinvoice:capture` or `vendorinvoice:approve`. The rule covers orders, quotations, the comparison, invoices and the match. A capturer of invoices without `po:view` reads the prices of the issued orders they match, through the invoice routes only. Everybody else with `po:view` sees items and quantities. | A site engineer and a storekeeper need to know what is coming, not what it costs. A rule per screen would leave a file or a download open. |
 | PU-6 | Money is an integer in fils (`*_minor`) with one currency per order, `AED` by default. Line amount is quantity times unit price, rounded half up to the fils, computed by the database. The order total is the sum of its lines. No tax calculation in this release beyond a recorded VAT amount on the supplier invoice. | No floating point, one place for the arithmetic. VAT rules need verified data (RULINGS, rule packs). |
 | PU-7 | **Receipt is the delivery log's job.** An order line is linked to a delivery line by a row this module owns; the delivery keeps only its free-text `po_ref`. Accepted quantity is what the delivery log accepted after its material inspection. | One record of what arrived (DS-4, DS-9). The link is private, so nothing tells another company which order a delivery belongs to. |
 | PU-8 | **Stock stays the ledger of the delivery log**, quantity only. "Stock by place" is a sibling table there, not a second ledger here. A return to the supplier is the log's `returned` disposition or its `returned_to_supplier` adjustment; this module records the return against the order line so the match sees it. | No number of stock exists twice. |
-| PU-9 | A material that needs approval names its **material submittal** on the requisition line and the order line. The line is marked **held** while that submittal has no approving code (A or B). A held line can be saved and submitted, and the order that holds it **cannot be issued**. | Spec 06 R-19. The gate is at the point money leaves, as the delivery design puts its gate at stock, not at the record. |
+| PU-9 | Every requisition and order line carries **needs material approval**, on by default. Such a line is **held** until it names a material submittal with an approving code (A or B). A held line can be saved and submitted, and the order that holds it **cannot be issued**. Only the approver of the order can switch the flag off for a line, with a reason that is kept. The code of the submittal is read again at the moment of issue. | Spec 06 R-19. The gate is at the point money leaves, as the delivery design puts its gate at stock. A gate that needs the link would be passed by leaving the link out, and a code can change after approval of the order. |
 | PU-10 | A line may name an **approved sample** of the sample register, once that register is merged. | The sample is what the delivered goods are compared with (L-050). |
 | PU-11 | No link to a bill of quantities yet. The over-order check of R-14 to R-16 arrives with it. | The bill of quantities is not on `main`. |
 
@@ -62,6 +62,7 @@ stateDiagram-v2
       o_draft --> pending: submit
       pending --> o_approved: second person
       pending --> o_draft: return with reason
+      o_approved --> o_draft: return before issue, drops the approval
       o_approved --> issued: issue (no held line, supplier allowed)
       issued --> o_closed: close
       o_draft --> o_cancelled
@@ -80,23 +81,26 @@ Receipt progress (`none`, `part`, `full`) is computed from the links, not stored
 
 **Comparison** is read only: one row per requisition line, one column per quotation, with unit price, delivery time and whether the submittal of the line is approved. The lowest price is marked, never chosen. Choosing a quotation that is not the lowest on a line needs a reason on the order.
 
-**Match** (R-50), per order line: `invoiced quantity <= accepted quantity - returned quantity`, and the unit price differs from the order by no more than the tolerance (default 2%). The result is `matched`, `quantity_over`, `price_differs` or `awaiting_receipt`, computed at read time. An invoice that does not match is recorded and flagged; it is never refused, and nothing is paid from here.
+**Match** (R-50), per order line, **cumulative**: the sum of the quantities of all invoices of that line is at most what was accepted and kept, and each unit price differs from the order by no more than the tolerance (default 2%). "Accepted and kept" is the accepted quantity of the delivery log less what was returned after acceptance (`returned_to_supplier`). A quantity rejected at inspection was never accepted and is not subtracted again. The result is `matched`, `quantity_over`, `price_differs` or `awaiting_receipt`, computed at read time. An invoice that does not match is recorded and flagged, and nothing is paid from here. A supplier invoice number that the company already recorded for that supplier is refused.
 
 ## 6. Who does what
 
-The catalogue already has the strings and roles. Roles not named get nothing.
+The catalogue already has the strings and roles. Roles not named get nothing. Subcontractors have no login (L-061), so their roles matter only as records.
 
 | Act | Permission | Roles that hold it |
 | --- | --- | --- |
-| Raise and submit a requisition | `mr:create`, `mr:submit` | site engineer |
+| Raise and submit a requisition | `mr:create`, `mr:submit` | site engineer, subcontractor PM |
 | Review and approve a requisition | `mr:approve` | quantity surveyor |
 | Close a requisition | `mr:close` | procurement officer |
 | Record suppliers and quotations, suspend a supplier | `vendor:create`, `vendor:suspend`, `rfq:*` | procurement officer |
-| Approve a supplier | `po:approve` (the catalogue gives `vendor:approve` to a developer role only) | project manager, finance manager, project director |
+| Approve a supplier | `po:approve` | project manager, finance manager, project director. The procurement officer records and so proposes. |
 | Prepare, submit, issue, cancel an order | `po:create`, `po:submit`, `po:issue`, `po:cancel` | procurement officer |
 | Approve an order | `po:approve` | project manager, finance manager, project director |
 | Receive | `grn:*` with `delivery:*` | storekeeper |
-| Record and match a supplier invoice | `vendorinvoice:capture`, `vendorinvoice:approve` | project accountant, finance manager |
+| Record a supplier invoice | `vendorinvoice:capture` | project accountant, developer finance |
+| Approve a supplier invoice | `vendorinvoice:approve` | finance manager, developer finance |
+
+The leader decided that the project director approves suppliers (`vendor:approve`). That role exists for developers only, so under that permission no contractor could approve a supplier, and no contractor order could be issued. `po:approve` includes the project director and gives a contractor its approver. To confirm.
 
 `po:create` and `po:approve` become money permissions in `money-roles.ts`, so giving a role that shows prices follows the money rule (RULINGS section 32). Approval tiers by value (R-20) come after the first slice: it has one approver who is a second person.
 
@@ -124,13 +128,21 @@ Audit entries hold ids and the state change, never an amount, a supplier name or
 
 Every slice proves, with a test that fails when the guard is removed: another company, the client side and a consultant read nothing (route and raw SQL); the preparer cannot approve (route and database); a caller with `po:view` alone receives no price in any response; two orders at once cannot exceed a requisition line; a held line stops issue. Each new route has one test through a signed-in session.
 
+### Departures from spec 06
+
+| Spec | Here |
+| --- | --- |
+| 5.3: a project engineer reviews a requisition technically before the quantity surveyor | One approval. The technical check is the material hold (PU-9). |
+| R-18: at least three quotations above a threshold, else a justification and a higher approval | Not built. The comparison shows what there is. It comes with the approval tiers (P-PURCH6). |
+| R-23: a fixed list of payment terms, a letter of credit linked to its instrument, a guarantee for a large advance | Payment terms are free text. Instruments and guarantees are outside this module (section 1, not covered). |
+
 ## 9. Slices
 
 | Slice | Content | Waits for |
 | --- | --- | --- |
 | P-PURCH1 | Requisition, suppliers with their approval, and order, server side: PU-1, PU-4, PU-5, PU-6, section 4 without `closed`. | nothing |
 | P-PURCH2 | Quotations and comparison; attachments of both. | P-PURCH1, private attachments |
-| P-PURCH2a | The material hold (PU-9): a line names its submittal and a held order is not issued; closing a requisition or an order. | P-PURCH1 |
+| P-PURCH2a | The material hold (PU-9): the flag and the submittal of a line, the waiver by the approver, the check at issue; closing a requisition or an order. Until it is built, an order is issued without any material check. | P-PURCH1 |
 | P-PURCH3 | Screens of requisition, order, suppliers, comparison. | P-PURCH1 |
 | P-PURCH4 | Receipt against the order and returns. | P-PURCH1, L61-DELIV |
 | P-PURCH5 | Supplier invoice and three-way match. | P-PURCH4 |
