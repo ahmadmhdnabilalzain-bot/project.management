@@ -28,11 +28,13 @@ export function toDeviation(row: StoredDeviation): Deviation {
 export function toDeviationDetail(
   row: StoredDeviation,
   actions: readonly DeviationRegisterAction[],
+  openStep: DeviationDetail['openStep'],
 ): DeviationDetail {
   return {
     ...toDeviation(row),
     description: row.description,
     lang: row.lang as DeviationDetail['lang'],
     actions: [...actions],
+    openStep,
   };
 }
