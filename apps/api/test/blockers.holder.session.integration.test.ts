@@ -20,16 +20,26 @@ let raiser: Person;
 let third: Person;
 const holders: Record<string, Person> = {};
 
+/** `also` is what the role holds for another reason than holding the blocker. */
 const HOLDERS = [
   {
     name: 'the developer representative',
     partyType: 'developer',
     role: 'developer_representative',
+    also: [],
+  },
+  {
+    name: 'the project director of a developer',
+    partyType: 'developer',
+    role: 'project_director',
+    // The director reassigns any blocker of the project (`blocker:assign`).
+    also: ['reassign'],
   },
   {
     name: 'the design manager of a consultant',
     partyType: 'lead_consultant',
     role: 'lead_consultant_design_manager',
+    also: [],
   },
 ] as const;
 
@@ -122,14 +132,15 @@ const holderOf = (role: string): Person => {
   return person;
 };
 
-describe.each(HOLDERS)('a blocker held by $name', ({ role }) => {
+describe.each(HOLDERS)('a blocker held by $name', ({ role, also }) => {
   it('is_acknowledged_and_cleared_by_them', async () => {
     const id = await raisedAgainst(holderOf(role));
     const browser = await signedIn(holderOf(role));
 
     const seen = await browser.request('GET', `${BASE}/${id}`);
     expect(seen.statusCode, seen.body).toBe(200);
-    expect(seen.json<{ actions: string[] }>().actions).toEqual(['acknowledge', 'resolve']);
+    const { actions } = seen.json<{ actions: string[] }>();
+    expect(actions.sort()).toEqual(['acknowledge', 'resolve', ...also].sort());
 
     const taken = await send(browser, `${BASE}/${id}/acknowledge`, {}, '"1"');
     expect(taken.statusCode, taken.body).toBe(200);
@@ -160,6 +171,7 @@ describe.each(HOLDERS)('a blocker held by $name', ({ role }) => {
       ['confirm', {}],
       ['cancel', { reason: 'Error' }],
     ] as const) {
+      if ((also as readonly string[]).includes(step)) continue;
       const answer = await send(browser, `${BASE}/${id}/${step}`, body, '"1"');
       expect(answer.statusCode, `${step}: ${answer.body}`).toBe(403);
     }

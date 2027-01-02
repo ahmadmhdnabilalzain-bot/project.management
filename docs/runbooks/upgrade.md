@@ -24,6 +24,23 @@ that an upgrade must keep.
 The repository does not ship a maintenance page or a release manifest yet. Until it does, show the
 page at the installation's proxy and agree the starting release by hand.
 
+## The migration command
+
+Migrations run from the **new** API image, as `pm_migrator`, over a direct (not pooled) connection:
+
+```sh
+# DATABASE_MIGRATION_URL and DEPLOYMENT_PROFILE=production come from the environment.
+node migrate.mjs
+```
+
+From a source checkout of the new release, with `DATABASE_MIGRATION_URL` set:
+`pnpm --filter @pm/api db:migrate`. A release ships no separate command for the migrations of a
+client copy yet.
+
+With the Helm chart, the migration is a `pre-upgrade` hook of `helm upgrade`, which then rolls out
+the new images. Steps 4 and 5 are one command there, so run the role script **before**
+`helm upgrade`.
+
 ## The way back
 
 Down migrations are not written. Going back to the old images alone is allowed only when every

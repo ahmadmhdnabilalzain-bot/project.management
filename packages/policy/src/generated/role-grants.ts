@@ -469,6 +469,7 @@ export const ROLE_GRANTS: Grants = {
       'authority_inspection:view',
       'ball_in_court:read',
       'baseline:acknowledge',
+      'blocker:acknowledge',
       'blocker:assign',
       'blocker:create',
       'blocker:view',
