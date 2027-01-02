@@ -17,6 +17,7 @@ const registered = [
   'BLK',
   'CTR',
   FORM_SERIES,
+  'VAR',
   ...DOCUMENT_CONTROL_RECORD_TYPES.map((type) => type.series),
 ];
 
