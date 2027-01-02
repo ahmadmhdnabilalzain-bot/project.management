@@ -298,7 +298,7 @@ describe('a work inspection, from draft to result', () => {
 
     const id = await draft();
     const made = await read(engineer, id);
-    expect(made.actions).toEqual(['edit', 'move', 'answer', 'submit', 'cancel']);
+    expect(made.actions).toEqual(['edit', 'move', 'answer', 'attach', 'submit', 'cancel']);
     expect(made.location.nameEn).toBe('B1');
     expect(made.ownerName.nameEn).not.toBe('');
     // The client side reads no draft (RULINGS §32).
@@ -310,13 +310,13 @@ describe('a work inspection, from draft to result', () => {
     expect((await read(engineer, id)).actions).toEqual(['cancel']);
     expect((await read(developer, id)).actions).toEqual([]);
     const asked = await read(inspector, id);
-    expect(asked.actions).toEqual(['accept', 'propose']);
+    expect(asked.actions).toEqual(['attach', 'accept', 'propose']);
     expect(asked.counterpartName?.nameEn ?? '').not.toBe('');
     await ok(act(inspector, id, '/slots', { action: 'propose', ...LATER }));
     expect((await read(engineer, id)).actions).toEqual(['confirm', 'request', 'cancel']);
     await ok(act(engineer, id, '/slots', { action: 'confirm' }));
     const booked = await read(inspector, id);
-    expect(booked.actions).toEqual(['answer', 'draftActions']);
+    expect(booked.actions).toEqual(['answer', 'attach', 'draftActions']);
     expect(booked.openStep?.outcomes).toEqual([
       'approved',
       'approved_with_comments',

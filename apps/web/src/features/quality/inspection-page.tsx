@@ -12,6 +12,7 @@ import { ChecklistCard } from './checklist-card';
 import { ChoicesError } from './choices-error';
 import { CommandError } from './command-error';
 import { Fact } from './fact';
+import { InspectionFiles } from './inspection-files';
 import { useInspectionKind } from './kind';
 import { MaterialFacts } from './material-facts';
 import { materialValues } from './material-fields';
@@ -234,6 +235,8 @@ function Record({
               </ResultForm>
             )}
             <ResultWords record={record} />
+            {/* Keyed: a photo left open or a failed upload belongs to one attempt. */}
+            <InspectionFiles key={record.attemptId} projectId={projectId} record={record} />
             <FollowUps record={record} isBusy={command.isPending} onRun={run}>
               {refused('done', 'accept')}
             </FollowUps>
