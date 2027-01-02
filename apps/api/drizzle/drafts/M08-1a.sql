@@ -271,7 +271,7 @@ BEGIN
 				SELECT 1 FROM public.participants p
 				WHERE p.tenant_id = OLD.tenant_id AND p.project_id = OLD.project_id
 					AND p.organisation_id = OLD.suspended_org_id AND p.status = 'active'
-					AND p.party_class NOT IN ('contractor', 'subcontractor')
+					AND p.party_class IN ('developer', 'consultant')
 			)
 		) THEN
 			RAISE EXCEPTION 'a stop changes its company only to a stronger side' USING ERRCODE = 'check_violation';
@@ -290,7 +290,7 @@ BEGIN
 				SELECT 1 FROM public.participants p
 				WHERE p.tenant_id = OLD.tenant_id AND p.project_id = OLD.project_id
 					AND p.organisation_id = OLD.suspended_org_id AND p.status = 'active'
-					AND p.party_class NOT IN ('contractor', 'subcontractor')
+					AND p.party_class IN ('developer', 'consultant')
 			)
 		) THEN
 			RAISE EXCEPTION 'this company does not lift that stop' USING ERRCODE = 'check_violation';

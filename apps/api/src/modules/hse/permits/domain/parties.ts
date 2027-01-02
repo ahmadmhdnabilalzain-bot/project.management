@@ -22,7 +22,10 @@ const classOf = (partyType: string | undefined): PartyClass | undefined =>
 
 /** The client side and the consultants oversee the whole project. */
 const OVERSEERS: ReadonlySet<PartyClass | undefined> = new Set(['developer', 'consultant']);
-const CONTRACTING: ReadonlySet<PartyClass | undefined> = new Set(['contractor', 'subcontractor']);
+
+/** A stop is an overseer's while the company that made it holds such an appointment. */
+const isOverseer = (appointment: Appointment): boolean =>
+  appointment.status === 'active' && OVERSEERS.has(classOf(appointment.partyType));
 
 /** Anyone else reads only what its own safety needs: number, kind, place, time, state, holder. */
 export const seesWhole = (viewer: Viewer, ownerOrgId: string): boolean =>
@@ -39,8 +42,7 @@ export function mayLift(
 ): boolean {
   if (viewer.orgId === stopperOrgId) return true;
   if (classOf(viewer.partyTypeId) !== 'consultant') return false;
-  const active = stopper.filter((appointment) => appointment.status === 'active');
-  return active.every((appointment) => CONTRACTING.has(classOf(appointment.partyType)));
+  return !stopper.some(isOverseer);
 }
 
 /**
@@ -53,6 +55,5 @@ export function mayTakeOverStop(
   stopper: readonly Appointment[],
 ): boolean {
   if (viewer.orgId === stopperOrgId || !OVERSEERS.has(classOf(viewer.partyTypeId))) return false;
-  const active = stopper.filter((appointment) => appointment.status === 'active');
-  return active.every((appointment) => CONTRACTING.has(classOf(appointment.partyType)));
+  return !stopper.some(isOverseer);
 }

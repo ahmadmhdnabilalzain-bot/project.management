@@ -205,6 +205,23 @@ describe('while a stop of a consultant or the client side stands', () => {
     );
     const { place } = await stoppedAt(holder);
     await ok(submit(await prepared({ place })));
+    // Nor does it keep a consultant from putting their own stop on it, and lifting it.
+    const own = await active();
+    await ok(act(holder, own, '/suspend', STOP));
+    await ok(act(adviser, own, '/suspend', STOP));
+    await ok(lift(await colleague(adviser, 'consultant_hse_adviser'), own));
+    // The database agrees, for the take over and for the lift.
+    const [taken, lifted] = [await active(), await active()];
+    await ok(act(holder, taken, '/suspend', STOP));
+    await ok(act(holder, lifted, '/suspend', STOP));
+    await appDatabase().withScope(
+      { tenantId: TENANT, projectId: PROJECT, partyOrgId: adviser.organisationId },
+      (tx) =>
+        tx.execute(
+          `update ptw_permits set suspended_org_id = '${adviser.organisationId}' where id = '${taken}'` as never,
+        ),
+    );
+    await liftInDatabase(adviser.organisationId, lifted);
     // The other tests judge the holder as a contractor and nothing else.
     await run(`delete from participants where organisation_id = $1 and party_type = 'supplier'`, [
       holder.organisationId,
