@@ -29,6 +29,8 @@ export class ScanFailedError extends Error {
 
 const SCAN_POLL_MS = 2000;
 const SCAN_TRIES = 60;
+/** A file at the size limit takes many seconds to read and calculate, more on a busy server. */
+export const APPLY_TIMEOUT_MS = 120_000;
 
 async function waitForScan(
   client: ApiClient,
@@ -106,6 +108,7 @@ export function useImportFile(scope: ProjectScope, projectId: string) {
           ...(discardUnmatched === true ? { discardUnmatched } : {}),
         },
         ifMatch: version,
+        timeoutMs: APPLY_TIMEOUT_MS,
         idempotencyKey: keyFor([
           'apply',
           ...operation,
