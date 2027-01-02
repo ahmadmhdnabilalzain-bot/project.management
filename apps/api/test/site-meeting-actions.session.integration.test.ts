@@ -76,6 +76,20 @@ const backdate = async (id: string) => {
   ]);
 };
 
+/** The companies the ball-in-court widget says an action waits for; none when it is not listed. */
+const court = async (who: Party, id: string): Promise<readonly string[] | undefined> => {
+  const answer = await read(who, `${BASE}/widgets/W02/data`);
+  expect(answer.statusCode, answer.body).toBe(200);
+  const { data } = answer.json<{ data: { items: { recordId: string; holders: string[] }[] } }>();
+  return data.items.find((item) => item.recordId === id)?.holders;
+};
+/** Every seat's company is seeded as "Org": these two need names that tell them apart. */
+const named = ({ person }: Party, name: string) =>
+  fixtureRun(`update organisations set legal_name_en = $2 where id = $1`, [
+    person.organisationId,
+    name,
+  ]);
+
 describe('an action of a meeting', () => {
   it('goes_to_the_company_asked_and_comes_back_to_the_company_that_checks', async () => {
     const { action } = await asked('CYC');
@@ -105,6 +119,25 @@ describe('an action of a meeting', () => {
     ]);
     expect(await kindsFor(contractor, action.id)).toEqual([]);
     expect(await kindsFor(consultant, action.id)).toEqual([]);
+  });
+
+  it('is_in_the_court_of_the_company_asked_until_reported_then_of_the_checker', async () => {
+    const { action } = await asked('BIC');
+    await named(contractor, 'Gulf Build');
+    await named(consultant, 'Gulf Design');
+    // The client only reads, and was given the action as a company that attends.
+    for (const who of [contractor, consultant, client]) {
+      expect(await court(who, action.id)).toEqual(['Gulf Build']);
+    }
+    expect(await court(outsider, action.id)).toBeUndefined();
+
+    await taken(contractor, action.id, 'report-done', { note: 'Sent today' });
+    for (const who of [contractor, consultant, client]) {
+      expect(await court(who, action.id)).toEqual(['Gulf Design']);
+    }
+
+    await taken(consultant, action.id, 'accept');
+    expect(await court(contractor, action.id)).toBeUndefined();
   });
 
   it('refuses_the_wrong_company_and_does_not_exist_for_one_that_was_not_given_it', async () => {

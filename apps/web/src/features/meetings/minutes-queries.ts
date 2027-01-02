@@ -88,7 +88,7 @@ export type MinutesChange =
 interface Writing {
   readonly version: number;
   readonly items: MinuteItemInput[];
-  /** The version the save left: what is typed stays on it, also when the issue is refused. */
+  /** The version after the save: what is typed stays on it, also when the issue is refused. */
   readonly onSaved: (version: number) => void;
 }
 

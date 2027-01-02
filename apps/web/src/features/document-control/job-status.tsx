@@ -10,10 +10,13 @@ const DRAWING_PATH = '/projects/$projectId/document-control/drawings/$drawingId'
 export function JobStatus({
   projectId,
   state,
+  isConverting = false,
   onRetry,
 }: {
   readonly projectId: string;
   readonly state: JobState | undefined;
+  /** Only a drawing file went up: there is no sheet until its PDF is made. */
+  readonly isConverting?: boolean;
   readonly onRetry: () => void;
 }) {
   const { t } = useTranslation('document-control');
@@ -43,7 +46,7 @@ export function JobStatus({
           {t(state.refused.refusalReason === 'encrypted' ? 'add.encrypted' : 'add.infected')}
         </p>
       ) : (
-        <p>{t('add.done')}</p>
+        <p>{t(isConverting ? 'add.doneDxf' : 'add.done')}</p>
       )}
       <Link
         to={DRAWING_PATH}
