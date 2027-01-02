@@ -94,6 +94,9 @@ export const clientDecisions = pgTable(
     decisionNote: text('decision_note'),
     decisionNoteLang: text('decision_note_lang'),
     decidedAt: timestamp('decided_at', { withTimezone: true }),
+    questionOpenSince: timestamp('question_open_since', { withTimezone: true }),
+    /** The sending in which the one question was asked. */
+    questionCycle: integer('question_cycle'),
     decidedByParticipantId: uuid('decided_by_participant_id'),
     decidedForOrgId: uuid('decided_for_org_id'),
     decidedLateWorkingDays: integer('decided_late_working_days'),

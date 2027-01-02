@@ -109,6 +109,7 @@ export class DecisionLifecycle {
     if (!['draft', 'open', 'returned'].includes(before.status)) throw notOpen();
     await this.dependencies.steps.write(tx, target, before.id, {
       status: 'withdrawn',
+      questionOpenSince: null,
       decisionNote: reason,
       decisionNoteLang: before.lang,
     });

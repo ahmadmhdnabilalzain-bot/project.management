@@ -58,6 +58,8 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [CLIENT_DECISION_PROBLEM_CODES.decisionNoAnswerer]: 'Nobody Can Answer',
   [CLIENT_DECISION_PROBLEM_CODES.decisionAnswerRequired]: 'Answer Required',
   [CLIENT_DECISION_PROBLEM_CODES.decisionAlreadySuperseded]: 'Already Superseded',
+  [CLIENT_DECISION_PROBLEM_CODES.decisionQuestionAsked]: 'Question Already Asked',
+  [CLIENT_DECISION_PROBLEM_CODES.decisionNoQuestion]: 'No Question Waiting',
   [PAYMENT_CLAIM_PROBLEM_CODES.paymentClaimStepNotAllowed]: 'Step Not Allowed',
   [PAYMENT_CLAIM_PROBLEM_CODES.paymentClaimDetailMissing]: 'Detail Missing',
   [PAYMENT_CLAIM_PROBLEM_CODES.paymentClaimNoEngineer]: 'No Engineer On The Contract',

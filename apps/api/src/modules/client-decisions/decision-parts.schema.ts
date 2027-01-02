@@ -138,6 +138,8 @@ export const clientDecisionUpdates = pgTable(
     dueOnBefore: date('due_on_before'),
     dueOnAfter: date('due_on_after'),
     reasonCode: text('reason_code'),
+    body: text('body'),
+    lang: text('lang'),
     /** The company that acted; null for the platform's own marks. */
     orgId: uuid('org_id'),
     actorId: uuid('actor_id'),
@@ -151,6 +153,7 @@ export const clientDecisionUpdates = pgTable(
     }),
     index('client_decision_updates_decision_idx').on(table.tenantId, table.decisionId, table.at),
     check('client_decision_updates_kind_valid', inList(table.kind, DECISION_UPDATE_KINDS)),
+    check('client_decision_updates_lang_valid', sql`${table.lang} in ('en', 'ar')`),
     ...grtChildPolicies({ ...table, parentId: table.decisionId }, DECISION_RECORD_TYPE),
     ...grtCopyReadsOnlyPolicies(table, { type: DECISION_RECORD_TYPE, id: table.decisionId }),
   ],

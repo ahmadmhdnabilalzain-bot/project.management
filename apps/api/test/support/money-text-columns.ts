@@ -129,6 +129,8 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'client_decision_links.linked_kind': { notFreeText: 'CHECK list' },
   'client_decision_links.relation': { notFreeText: 'CHECK list' },
   'client_decision_updates.kind': { notFreeText: 'CHECK list' },
+  'client_decision_updates.body': { guardedBy: 'askDecisionQuestionRequestSchema.question' },
+  'client_decision_updates.lang': { notFreeText: 'CHECK list' },
   'client_decision_updates.reason_code': { notFreeText: 'a due reason code the service copies' },
   'client_decision_files.role': { notFreeText: 'CHECK list' },
   'form_submission_revisions.correction_reason': {

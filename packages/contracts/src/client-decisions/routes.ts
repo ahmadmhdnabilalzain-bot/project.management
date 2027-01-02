@@ -195,6 +195,8 @@ export const decisionSchema = z.object({
   decisionNote: z.string().nullable(),
   decisionNoteLang: lang.nullable(),
   decidedAt: z.iso.datetime().nullable(),
+  /** Set while a question of the company asked waits for its reply. */
+  questionOpenSince: z.iso.datetime().nullable(),
   supersedesDecisionId: z.uuid().nullable(),
   supersededByDecisionId: z.uuid().nullable(),
   rowVersion: z.number().int(),
@@ -225,6 +227,9 @@ export const decisionUpdateListSchema = z.object({
       dueDateBefore: z.iso.date().nullable(),
       dueDateAfter: z.iso.date().nullable(),
       reasonCode: z.string().nullable(),
+      /** The words of a question or of its reply. */
+      body: z.string().nullable(),
+      bodyLang: lang.nullable(),
       organisationId: z.uuid().nullable(),
       at: z.iso.datetime(),
     }),

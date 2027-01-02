@@ -83,6 +83,7 @@ export function decision(changes: Partial<DecisionDetail> = {}): DecisionDetail 
     decisionNote: null,
     decisionNoteLang: null,
     decidedAt: null,
+    questionOpenSince: null,
     supersedesDecisionId: null,
     supersededByDecisionId: null,
     rowVersion: 3,
