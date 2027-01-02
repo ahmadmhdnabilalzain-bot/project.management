@@ -185,3 +185,81 @@ describe('what does not belong to this project, or no longer acts on it', () => 
     }
   });
 });
+
+describe('a project with more places than one answer holds', () => {
+  const FAR = randomUUID();
+
+  beforeAll(async () => {
+    const author = world.members.planner.userId;
+    await world.run(
+      `insert into location_nodes
+         (id, tenant_id, project_id, parent_id, node_type, code, name_en, name_ar, path, depth,
+          created_by, updated_by)
+       select gen_random_uuid(), $1, $2, $3, 'zone', 'A' || n, 'Room ' || n, null,
+              '/T/A' || n, 1, $4, $4
+         from generate_series(1000, 1600) n`,
+      [TENANT, PROJECT, ZONE.tower, author],
+    );
+    // Last in the order of paths, so beyond the limit.
+    await world.run(
+      `insert into location_nodes
+         (id, tenant_id, project_id, parent_id, node_type, code, name_en, name_ar, path, depth,
+          created_by, updated_by)
+       values ($1, $2, $3, $4, 'zone', 'ZZ9', 'Roof 100% plant', 'السطح', '/T/ZZ9', 1, $5, $5)`,
+      [FAR, TENANT, PROJECT, ZONE.tower, author],
+    );
+  });
+
+  const search = async (who: CastKey, text: string) => {
+    const response = await world.call(
+      who,
+      'GET',
+      `responsibility-rows/directory?placeSearch=${encodeURIComponent(text)}`,
+    );
+    expect(response.statusCode, response.body).toBe(200);
+    return responsibilityDirectorySchema.strict().parse(response.json());
+  };
+
+  it('says that places are left out, and lists the first of them', async () => {
+    const found = await directory('planner');
+
+    expect(found).toMatchObject({ truncated: true, placesTruncated: true });
+    expect(ids(found.locations)).not.toContain(FAR);
+  });
+
+  it.each(['zz9', 'roof 100%', 'السطح'])(
+    'finds a place beyond the limit by "%s", with what it stands in',
+    async (text) => {
+      const found = await search('planner', text);
+
+      expect(ids(found.locations)).toEqual(expect.arrayContaining([FAR, ZONE.tower]));
+      expect(found.locations.find((one) => one.id === FAR)).toMatchObject({ canBeChosen: true });
+      expect(found.placesTruncated).toBe(false);
+    },
+  );
+
+  it('reads the signs of a pattern as the letters they are', async () => {
+    const found = await search('planner', '_oom');
+
+    // Nothing is called "_oom": only the places on rows come back.
+    expect(ids(found.locations)).toEqual([ZONE.tower, ZONE.level].sort());
+  });
+
+  it('searches nothing for somebody who may not choose', async () => {
+    const found = await search('developer', 'ZZ9');
+
+    expect(ids(found.locations)).toEqual([ZONE.tower, ZONE.level].sort());
+    expect(found.placesTruncated).toBe(false);
+  });
+
+  it('refuses an empty search and one too long', async () => {
+    for (const text of ['%20', 'x'.repeat(81)]) {
+      const response = await world.call(
+        'planner',
+        'GET',
+        `responsibility-rows/directory?placeSearch=${text}`,
+      );
+      expect(response.statusCode, response.body).toBe(400);
+    }
+  });
+});

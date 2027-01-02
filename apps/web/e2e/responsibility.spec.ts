@@ -32,6 +32,7 @@ const DIRECTORY: ResponsibilityDirectory = {
   packages: [item(20, 'WP-FACADE', 'Facade and external cladding', 'الواجهات والتكسية الخارجية')],
   locations: [{ ...item(30, 'B1', 'Basement 1', 'القبو الأول'), parentId: null }],
   truncated: false,
+  placesTruncated: false,
 };
 
 const row = (n: number, extra: Partial<ResponsibilityRowResponse>): ResponsibilityRowResponse => ({

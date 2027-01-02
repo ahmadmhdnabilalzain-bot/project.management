@@ -52,6 +52,12 @@ export const listResponsibilityQuerySchema = z.strictObject({
 });
 export type ListResponsibilityQuery = z.infer<typeof listResponsibilityQuerySchema>;
 
+export const responsibilityDirectoryQuerySchema = z.strictObject({
+  /** Part of the code or a name of a place. Only an editor is offered places to choose. */
+  placeSearch: z.string().trim().min(1).max(80).optional(),
+});
+export type ResponsibilityDirectoryQuery = z.infer<typeof responsibilityDirectoryQuerySchema>;
+
 export const resolveResponsibilityQuerySchema = z
   .strictObject({
     kind: z.enum(RESPONSIBILITY_KINDS),
@@ -162,6 +168,8 @@ export const responsibilityDirectorySchema = z.object({
   ),
   /** The project holds more packages or places than are listed here. */
   truncated: z.boolean(),
+  /** More places match than are listed: an editor finds the others with `placeSearch`. */
+  placesTruncated: z.boolean(),
 });
 export type ResponsibilityDirectory = z.infer<typeof responsibilityDirectorySchema>;
 

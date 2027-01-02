@@ -17,9 +17,18 @@ interface Props {
   readonly footer: ReactNode;
   /** The view of retired entries, where each says why. */
   readonly showsReasons: boolean;
+  /** A purpose or the retired entries were asked for, so nothing shown does not mean none exist. */
+  readonly isNarrowed: boolean;
 }
 
-export function ResponsibilityTable({ rows, names, actions, footer, showsReasons }: Props) {
+export function ResponsibilityTable({
+  rows,
+  names,
+  actions,
+  footer,
+  showsReasons,
+  isNarrowed,
+}: Props) {
   const { t } = useTranslation('responsibility');
   const text = (
     key: string,
@@ -63,7 +72,7 @@ export function ResponsibilityTable({ rows, names, actions, footer, showsReasons
       isCaptionHidden
       rows={rows}
       getRowId={(row) => row.id}
-      emptyState={<EmptyState title={t('empty')} />}
+      emptyState={<EmptyState title={t(isNarrowed ? 'noMatch' : 'empty')} />}
       footer={footer}
       columns={[
         text('work', t('field.work'), names.work),
