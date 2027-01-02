@@ -7,6 +7,7 @@ import {
   type ProblemCode,
   type ProblemDetails,
   problemTypeUri,
+  HANDOVER_PROBLEM_CODES,
   PAYMENT_CLAIM_PROBLEM_CODES,
   CLIENT_DECISION_PROBLEM_CODES,
 } from '@pm/contracts';
@@ -26,6 +27,13 @@ export interface MappedProblem {
 }
 
 const TITLES: Readonly<Record<DomainProblemCode, string>> = {
+  [HANDOVER_PROBLEM_CODES.closeoutItemNotEditable]: 'Item Cannot Be Changed',
+  [HANDOVER_PROBLEM_CODES.closeoutFilesRequired]: 'Files Needed',
+  [HANDOVER_PROBLEM_CODES.closeoutPriceFreeDeclarationRequired]: 'Price Statement Needed',
+  [HANDOVER_PROBLEM_CODES.closeoutAsBuiltRequired]: 'As-Built Drawing Needed',
+  [HANDOVER_PROBLEM_CODES.closeoutNoContractor]: 'No Main Contractor',
+  [HANDOVER_PROBLEM_CODES.closeoutNoReviewer]: 'No Consultant To Review',
+  [HANDOVER_PROBLEM_CODES.handoverAttestationExists]: 'Already Attested',
   [CLIENT_DECISION_PROBLEM_CODES.decisionNotOpen]: 'Decision Not Open',
   [CLIENT_DECISION_PROBLEM_CODES.decisionSourceKindInvalid]: 'Source Kind Invalid',
   [CLIENT_DECISION_PROBLEM_CODES.decisionLinkKindInvalid]: 'Link Kind Invalid',
@@ -121,6 +129,12 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [PROBLEM_CODES.uploadIncomplete]: 'Upload incomplete',
   [PROBLEM_CODES.uploadContentMismatch]: 'Upload content mismatch',
   [PROBLEM_CODES.attachmentEncrypted]: 'Password-protected file',
+  [PROBLEM_CODES.assistantNotEnabled]: 'Assistant not switched on',
+  [PROBLEM_CODES.assistantBudgetExhausted]: 'Assistant budget used up',
+  [PROBLEM_CODES.aiStatementNotAccepted]: 'Statement not accepted',
+  [PROBLEM_CODES.aiGovernmentApprovalRequired]: 'AI is off for government clients',
+  [PROBLEM_CODES.aiBudgetRequired]: 'A monthly budget is needed',
+  [PROBLEM_CODES.aiClassNotAllowed]: 'Data class not allowed',
   [PROBLEM_CODES.attachmentStateChanged]: 'Attachment state changed',
   [PROBLEM_CODES.attachmentRecordClosed]: 'Record takes no more files',
   [PROBLEM_CODES.rfiFilesBeingChecked]: 'Files are still being checked',

@@ -15,6 +15,8 @@ import { ResponsibilityModule } from '../platform/responsibility/responsibility.
 import { ResponsibilityResolver } from '../platform/responsibility/responsibility.port.js';
 import { blockerAttachments } from './blocker.attachments.js';
 import { PinSources, PinSourcesModule } from '../../platform/pins/pin-sources.js';
+import { SearchSourceRegistry, SearchSourcesModule } from '../../platform/search/index.js';
+import { blockerSearchSource } from './blocker.search.js';
 import { BlockerAccess } from './blocker.access.js';
 import { BlockerCommands } from './blocker.commands.js';
 import { blockerPinSource } from './blocker.pins.js';
@@ -34,7 +36,13 @@ import { Blockers, BlockerSources } from './blockers.port.js';
  * none touches the tables. Registered in `modules/registry.ts`.
  */
 @Module({
-  imports: [AttachmentsModule, IdempotencyModule, PinSourcesModule, ResponsibilityModule],
+  imports: [
+    AttachmentsModule,
+    IdempotencyModule,
+    PinSourcesModule,
+    ResponsibilityModule,
+    SearchSourcesModule,
+  ],
   controllers: [BlockerController],
   providers: [
     { provide: BlockerRepository, useFactory: () => new BlockerRepository() },
@@ -131,6 +139,7 @@ export class BlockersModule implements OnModuleInit, OnModuleDestroy {
     @Inject(AttachableRecordRegistry) private readonly attachable: AttachableRecordRegistry,
     @Inject(PinSources) private readonly pins: PinSources,
     @Inject(BriefSections) private readonly briefs: BriefSections,
+    @Inject(SearchSourceRegistry) private readonly search: SearchSourceRegistry,
   ) {}
 
   onModuleInit(): void {
@@ -139,6 +148,7 @@ export class BlockersModule implements OnModuleInit, OnModuleDestroy {
       this.briefs.register(section);
     }
     this.pins.register(blockerPinSource(this.repository, new BlockerAccess(this.repository)));
+    this.search.register(blockerSearchSource(this.repository));
     setLocationLoader((tenantId, projectId, locationId) =>
       this.database.withScope({ tenantId, projectId }, (tx) =>
         this.repository.locationPath(tx, projectId, locationId),

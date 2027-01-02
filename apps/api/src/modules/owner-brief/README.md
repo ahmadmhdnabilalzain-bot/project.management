@@ -11,11 +11,11 @@ Each module registers a `BriefSectionSource` with `platform/briefs` when it star
 is switched off registers nothing, so its section is left out. A source reads in the viewer's own
 scope, through its module's visibility, in its own transaction.
 
-| Section | Source |
-| --- | --- |
-| `progress` | `modules/progress/progress.brief-section.ts` |
-| `delays_by_cause`, `current_issues` | `modules/blockers/blocker.brief-sections.ts` |
-| `upcoming_inspections` | `modules/quality/inspections/inspection.brief-section.ts` |
+| Section                             | Source                                                    |
+| ----------------------------------- | --------------------------------------------------------- |
+| `progress`                          | `modules/progress/progress.brief-section.ts`              |
+| `delays_by_cause`, `current_issues` | `modules/blockers/blocker.brief-sections.ts`              |
+| `upcoming_inspections`              | `modules/quality/inspections/inspection.brief-section.ts` |
 
 ## Troubleshooting
 
