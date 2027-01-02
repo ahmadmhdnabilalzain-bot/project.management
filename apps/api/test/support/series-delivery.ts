@@ -9,8 +9,6 @@ import { recordingLogger, signedEnvelopeFor } from '../events/support.js';
 export async function deliverProgressEvents(target: {
   readonly adminPool: pg.Pool;
   readonly database: Database;
-  readonly tenantId: string;
-  readonly projectId: string;
 }): Promise<string[]> {
   const consumer = progressSeriesConsumer();
   const keys = new InMemoryEventKeys();
@@ -22,8 +20,10 @@ export async function deliverProgressEvents(target: {
     aggregate_id: string;
     payload: Record<string, unknown>;
     actor_id: string;
+    tenant_id: string;
+    project_id: string;
   }>(
-    `select id, event_type, aggregate_type, aggregate_id, payload, actor_id
+    `select id, tenant_id, project_id, event_type, aggregate_type, aggregate_id, payload, actor_id
        from outbox_event where event_type like 'progress.%' order by seq`,
   );
   const outcomes: string[] = [];
@@ -31,8 +31,9 @@ export async function deliverProgressEvents(target: {
     const envelope = await signedEnvelopeFor(consumer.name, keys, {
       eventId: event.id,
       eventType: event.event_type,
-      tenantId: target.tenantId,
-      projectId: target.projectId,
+      // As stored: a producer that stores none must fail here as it would in the worker.
+      tenantId: event.tenant_id,
+      projectId: event.project_id,
       aggregateType: event.aggregate_type,
       aggregateId: event.aggregate_id,
       payload: event.payload,

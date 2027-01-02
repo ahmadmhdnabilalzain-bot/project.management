@@ -30,6 +30,14 @@ const screens: readonly {
     },
   },
   {
+    name: 'sign-in',
+    open: async (page) => {
+      await fakeServer(page);
+      await page.goto('/sign-in');
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    },
+  },
+  {
     name: 'login-failed',
     open: async (page) => {
       await fakeServer(page);
