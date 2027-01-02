@@ -14,6 +14,7 @@ import {
   AUTHORITY,
   VARIATIONS,
   WALLED,
+  WALLED_READERS,
   call,
   command,
   draft,
@@ -85,13 +86,15 @@ describe('a draft', () => {
         body: { titleEn: 'Theirs' },
         version: rowVersion,
       });
-      expect(edited.statusCode, `${nameOf(person)} ${edited.body}`).toBe(403);
+      // Another contractor is not told that it exists.
+      const status = person === who.rival ? 404 : 403;
+      expect(edited.statusCode, `${nameOf(person)} ${edited.body}`).toBe(status);
       for (const action of ['submit', 'withdraw']) {
         const done = await command(person, open.id, action);
-        expect(done.statusCode, `${nameOf(person)} ${action} ${done.body}`).toBe(403);
+        expect(done.statusCode, `${nameOf(person)} ${action} ${done.body}`).toBe(status);
       }
       const priced = await call(person, 'PUT', priceUrl(id), { body: priceBody(1) });
-      expect(priced.statusCode, `${nameOf(person)} ${priced.body}`).toBe(403);
+      expect(priced.statusCode, `${nameOf(person)} ${priced.body}`).toBe(status);
     }
   });
 
@@ -139,7 +142,7 @@ describe('submitting', () => {
     const sent = await submitted();
     expect(sent.ref).toMatch(/^VAR-/);
     expect(sent.ownerApprovalRequired).toBe(true);
-    for (const person of [who.director, ...WALLED.map((name) => who[name])]) {
+    for (const person of [who.director, ...WALLED_READERS.map((name) => who[name])]) {
       const seen = await read(person, sent.id);
       expect(seen).toMatchObject({ status: 'under_assessment', hasCost: true, actions: [] });
       const list = await call(person, 'GET', `${VARIATIONS}?limit=100`);

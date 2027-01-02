@@ -6,6 +6,8 @@ import type { KeyPort } from '../../platform/crypto/key-port.js';
 import { Outbox } from '../../platform/events/outbox.js';
 import { IdempotencyModule, IdempotencyService } from '../../platform/idempotency/index.js';
 import { ChatCommands } from './chat.commands.js';
+import { ChatChannelController } from './chat.channel.controller.js';
+import { ChatChannels } from './chat.channels.js';
 import { ChatController } from './chat.controller.js';
 import { ChatConversations } from './chat.conversations.js';
 import { ChatKeys } from './chat.keys.js';
@@ -15,7 +17,7 @@ const clock = (): Date => new Date();
 
 @Module({
   imports: [IdempotencyModule],
-  controllers: [ChatController],
+  controllers: [ChatController, ChatChannelController],
   providers: [
     {
       provide: ChatKeys,
@@ -29,6 +31,12 @@ const clock = (): Date => new Date();
         logger.setContext(ChatConversations.name);
         return new ChatConversations({ audit, logger, clock });
       },
+    },
+    {
+      provide: ChatChannels,
+      inject: [ChatConversations, AuditWriter],
+      useFactory: (conversations: ChatConversations, audit: AuditWriter): ChatChannels =>
+        new ChatChannels({ conversations, audit, clock }),
     },
     {
       provide: ChatMessages,

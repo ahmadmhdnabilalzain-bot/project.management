@@ -113,8 +113,16 @@ export const participationSchema = z.object({
    * host's administrator to activate it. Null when nothing is waiting.
    */
   waitingFor: z.enum(['acceptance', 'activation']).nullable(),
+  /** Why the host last suspended the company or took it back. Null when it never did. */
+  statusReason: z.string().nullable(),
 });
 export type Participation = z.infer<typeof participationSchema>;
+
+export const STATUS_REASON_MAX = 500;
+export const participantStandingSchema = z.strictObject({
+  reason: z.string().trim().min(1).max(STATUS_REASON_MAX),
+});
+export type ParticipantStanding = z.infer<typeof participantStandingSchema>;
 
 export const seatSchema = z.object({
   projectMemberId: z.uuid(),
@@ -215,6 +223,34 @@ export const activateParticipantRoute = defineRoute({
   },
 });
 
+export const suspendParticipantRoute = defineRoute({
+  operationId: 'suspendParticipant',
+  method: 'post',
+  path: `${PARTICIPANTS}/{participantId}/suspension`,
+  summary: 'Suspend a company on the project: it reads and changes nothing (Idempotency-Key).',
+  tags,
+  request: { body: participantStandingSchema },
+  responses: {
+    201: { description: 'The appointment, now suspended.', schema: participationSchema },
+    409: problem('Not active, the host company, or the last client company of the project.'),
+    ...common,
+  },
+});
+
+export const reinstateParticipantRoute = defineRoute({
+  operationId: 'reinstateParticipant',
+  method: 'post',
+  path: `${PARTICIPANTS}/{participantId}/reinstatement`,
+  summary: 'Take a suspended company back (Idempotency-Key).',
+  tags,
+  request: { body: participantStandingSchema },
+  responses: {
+    201: { description: 'The appointment, active again.', schema: participationSchema },
+    409: problem('The company is not suspended.'),
+    ...common,
+  },
+});
+
 export const listSeatsRoute = defineRoute({
   operationId: 'listProjectSeats',
   method: 'get',
@@ -292,6 +328,8 @@ export const PROJECT_SETUP_ROUTES = [
   listParticipationsRoute,
   appointCompanyRoute,
   activateParticipantRoute,
+  suspendParticipantRoute,
+  reinstateParticipantRoute,
   listSeatsRoute,
   listAssignableRolesRoute,
   seatPersonRoute,

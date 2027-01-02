@@ -5,6 +5,9 @@ import { notificationPlanner } from '../../src/modules/platform/notifications/pl
 import {
   companyAdministratorInvitedNotification,
   companyInvitationRenewedNotification,
+  companyReinstatedNotification,
+  companySuspendedNotification,
+  describeAppointments,
   describeCompanies,
   projectSeatRemovedByHostNotification,
 } from '../../src/modules/tenancy/tenancy.notifications.js';
@@ -31,12 +34,15 @@ export async function deliverCompanyNotices(
     aggregate_id: string;
     payload: Record<string, unknown>;
     actor_id: string;
+    project_id: string | null;
   }>(
-    `select id, tenant_id, event_type, aggregate_type, aggregate_id, payload, actor_id
+    `select id, tenant_id, event_type, aggregate_type, aggregate_id, payload, actor_id,
+            project_id
        from outbox_event
       where payload->>'organisation_id' = $1
         and event_type in ('company.administrator_invited.v1', 'company.invitation_renewed.v1',
-                           'project_member.removed_by_host.v1')`,
+                           'project_member.removed_by_host.v1',
+                           'participant.suspended.v1', 'participant.reinstated.v1')`,
     [organisationId],
   );
   const keys = new InMemoryEventKeys();
@@ -46,11 +52,16 @@ export async function deliverCompanyNotices(
     types: createNotificationTypeRegistry([
       companyAdministratorInvitedNotification,
       companyInvitationRenewedNotification,
+      companySuspendedNotification,
+      companyReinstatedNotification,
       projectSeatRemovedByHostNotification,
     ]),
     describers: createRecordDescribers(
       ['organisation'],
-      [['organisation', describeCompanies(database)]],
+      [
+        ['organisation', describeCompanies(database)],
+        ['participant', describeAppointments(database)],
+      ],
     ),
     switches: switchesWithOff(),
     logger,
@@ -61,6 +72,7 @@ export async function deliverCompanyNotices(
       eventId: event.id,
       eventType: event.event_type,
       tenantId: event.tenant_id,
+      projectId: event.project_id,
       aggregateType: event.aggregate_type,
       aggregateId: event.aggregate_id,
       payload: event.payload,

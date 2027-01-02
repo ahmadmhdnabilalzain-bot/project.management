@@ -170,6 +170,7 @@ describe('PARTICIPANT_TRANSITIONS', () => {
   it('follows spec 01 section 5.5', () => {
     expect(PARTICIPANT_TRANSITIONS.accept).toEqual({ from: ['invited'], to: 'active' });
     expect(PARTICIPANT_TRANSITIONS.suspend).toEqual({ from: ['active'], to: 'suspended' });
+    expect(PARTICIPANT_TRANSITIONS.reinstate).toEqual({ from: ['suspended'], to: 'active' });
     expect(PARTICIPANT_TRANSITIONS.remove.to).toBe('removed');
     expect(PARTICIPANT_TRANSITIONS.remove.from).not.toContain('removed');
   });

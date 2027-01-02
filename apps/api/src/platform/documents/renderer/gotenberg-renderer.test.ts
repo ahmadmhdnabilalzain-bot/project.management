@@ -118,6 +118,11 @@ describe('a successful render', () => {
     expect(validation?.url).toBe('/forms/pdf/validate');
   });
 
+  it('asks_for_a_failure_when_a_file_of_the_page_cannot_be_loaded', async () => {
+    await renderer().render(request);
+    expect(gotenberg.seen[0]?.body).toMatch(/name="failOnResourceLoadingFailed"\r\n\r\ntrue/);
+  });
+
   it('neither_remediates_nor_validates_a_plain_export', async () => {
     gotenberg.convert = respond(200, TWO_PAGES);
     await expect(renderer().render(plain)).resolves.toMatchObject({ profile: 'plain' });
@@ -339,5 +344,17 @@ describe('failures', () => {
       retryable: true,
     });
     await expect(first).resolves.toMatchObject({ code: 'DOCGEN_RENDER_TIMEOUT' });
+  });
+});
+
+describe('a page with a file that is not there', () => {
+  it('is_refused_as_invalid_input_with_the_renderers_reason', async () => {
+    gotenberg.convert = respond(409, 'resource Image: net::ERR_FILE_NOT_FOUND');
+    const error = await failureOf(renderer().render(request));
+    expect(error).toMatchObject({
+      code: 'DOCGEN_INPUT_INVALID',
+      retryable: false,
+      detail: expect.stringContaining('ERR_FILE_NOT_FOUND') as unknown,
+    });
   });
 });

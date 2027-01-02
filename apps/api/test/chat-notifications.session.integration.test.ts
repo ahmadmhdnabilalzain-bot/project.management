@@ -206,6 +206,8 @@ describe('what decides whether a notice is shown', () => {
 
     expect(recipients).toEqual([]);
     await deliverChatNotices();
-    expect(await noticesOf(client, id)).toEqual([]);
+    expect((await noticesOf(client, id)).map((notice) => notice.type_key)).toEqual([
+      'chat.channel_message',
+    ]);
   });
 });

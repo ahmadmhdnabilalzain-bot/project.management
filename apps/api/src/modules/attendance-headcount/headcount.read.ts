@@ -6,7 +6,7 @@ import {
   readPublishedPresence,
 } from '../attendance-presence/index.js';
 import { readDeployedHeadcount } from '../roster/index.js';
-import type { Headcount } from './headcount.contract.js';
+import type { Headcount } from '@pm/contracts';
 
 const HIDDEN: PublishedCounts = { onSiteNow: null, presentToday: null };
 

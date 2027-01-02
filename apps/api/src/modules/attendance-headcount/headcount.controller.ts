@@ -6,7 +6,7 @@ import { Database } from '../../platform/database/database.js';
 import { Route } from '../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
 import { PresenceReads } from '../attendance-presence/index.js';
-import { type Headcount, headcountRoute } from './headcount.contract.js';
+import { type Headcount, headcountRoute } from '@pm/contracts';
 import { readHeadcount } from './headcount.read.js';
 import { headcountResource } from './headcount.resource.js';
 

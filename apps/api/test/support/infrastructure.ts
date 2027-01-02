@@ -1,3 +1,4 @@
+import { setTimeout } from 'node:timers/promises';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import pg from 'pg';
 import { GenericContainer, type StartedTestContainer, Wait } from 'testcontainers';
@@ -11,8 +12,10 @@ import { applyAllMigrations } from './apply-migrations.js';
  * fails when this differs from the dev stack's Valkey, tag or digest.
  */
 const VALKEY_IMAGE =
-  'valkey/valkey:9.2.2-alpine@sha256:ae04a5023e8dcdcf6aee74542ca38e1e55769bad888e7b2fb99c232b6a63b21a';
+  'valkey/valkey:9.2.2-alpine@sha256:63acba13b60aa26caba528dd1db935fc635607daf043cd49f76162187059784c';
 const VALKEY_PORT = 6379;
+/** Names the fixture's own connections, so that they are told apart from a test's. */
+const ADMIN = 'test-admin';
 /** The dev passwords 01-roles.sql sets; the integration tests run that same script. */
 export const DEV_PASSWORDS = {
   pm_migrator: 'pm_migrator_dev',
@@ -51,6 +54,26 @@ export async function prepareTemplateDatabase(superuserUri: string): Promise<voi
   }
 }
 
+/**
+ * Waits until the server has let go of every connection a test has ended. `pool.end()` resolves
+ * before that, and a server stopped in between sends the connection FATAL 57P01, which fails the
+ * run as an uncaught error. A connection that a test left open is waited for no longer than
+ * `limitMs`.
+ */
+async function otherClientsGone(admin: pg.Pool, limitMs = 2000): Promise<void> {
+  const until = Date.now() + limitMs;
+  const isBusy = async (): Promise<boolean> => {
+    const { rows } = await admin.query<{ busy: boolean }>(
+      `select exists (select from pg_stat_activity
+         where backend_type = 'client backend' and pid <> pg_backend_pid()
+           and application_name <> $1) as busy`,
+      [ADMIN],
+    );
+    return rows[0]?.busy === true;
+  };
+  while ((await isBusy()) && Date.now() < until) await setTimeout(20);
+}
+
 /** Starts Postgres with the real role bootstrap script and applies every migration as `pm_migrator`. */
 export async function startPostgres(): Promise<PostgresFixture> {
   const container: StartedPostgreSqlContainer = await new PostgreSqlContainer(POSTGRES_IMAGE)
@@ -70,7 +93,11 @@ export async function startPostgres(): Promise<PostgresFixture> {
     await ownerPool.end();
   }
   const adminPool = shutdown.watch(
-    new pg.Pool({ connectionString: container.getConnectionUri(), max: 4 }),
+    new pg.Pool({
+      connectionString: container.getConnectionUri(),
+      max: 4,
+      application_name: ADMIN,
+    }),
   );
   return {
     urlFor,
@@ -84,6 +111,7 @@ export async function startPostgres(): Promise<PostgresFixture> {
       }
     },
     stop: async () => {
+      await otherClientsGone(adminPool);
       shutdown.beginShutdown();
       await adminPool.end();
       await container.stop();

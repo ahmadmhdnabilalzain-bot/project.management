@@ -2,6 +2,9 @@ import { z } from 'zod';
 import { LIST_CURSOR_MAX } from '../route-contract.js';
 import {
   CHAT_BODY_MAX,
+  CHAT_CHANNEL_FOUNDERS_MAX,
+  CHAT_CHANNEL_TITLE_MAX,
+  CHAT_MEMBER_ROLES,
   CHAT_FORBIDDEN_CHARACTERS,
   CHAT_KINDS,
   CHAT_LIST_DEFAULT,
@@ -23,6 +26,27 @@ export const chatBodySchema = z
 
 export const openDirectMessageRequestSchema = z.strictObject({ targetUserId: z.uuid() });
 export type OpenDirectMessageRequest = z.infer<typeof openDirectMessageRequestSchema>;
+
+export const createChannelRequestSchema = z.strictObject({
+  title: z
+    .string()
+    .transform((text) => text.normalize('NFC').trim())
+    .refine((text) => text.length > 0, 'A channel has a name.')
+    .refine(
+      (text) => lengthOf(text) <= CHAT_CHANNEL_TITLE_MAX,
+      `At most ${CHAT_CHANNEL_TITLE_MAX} characters.`,
+    )
+    .refine(
+      (text) => !CHAT_FORBIDDEN_CHARACTERS.test(text),
+      'Direction overrides are not allowed.',
+    ),
+  /** The people beside the caller, who becomes the channel's administrator. */
+  memberIds: z.array(z.uuid()).max(CHAT_CHANNEL_FOUNDERS_MAX),
+});
+export type CreateChannelRequest = z.input<typeof createChannelRequestSchema>;
+
+export const putChannelMemberRequestSchema = z.strictObject({ role: z.enum(CHAT_MEMBER_ROLES) });
+export type PutChannelMemberRequest = z.infer<typeof putChannelMemberRequestSchema>;
 
 export const postMessageRequestSchema = z.strictObject({
   body: chatBodySchema,
@@ -50,13 +74,33 @@ export type ChatPerson = z.infer<typeof chatPersonSchema>;
 export const chatRecipientsResponseSchema = z.object({ items: z.array(chatPersonSchema) });
 export type ChatRecipientsResponse = z.infer<typeof chatRecipientsResponseSchema>;
 
+export const chatMemberSchema = chatPersonSchema.extend({
+  role: z.enum(CHAT_MEMBER_ROLES),
+  /** False when the person can no longer be written to: their seat or their company ended. */
+  active: z.boolean(),
+});
+export type ChatMember = z.infer<typeof chatMemberSchema>;
+
+export const chatMemberListResponseSchema = z.object({ items: z.array(chatMemberSchema) });
+export type ChatMemberListResponse = z.infer<typeof chatMemberListResponseSchema>;
+
+/** Messages written while the reader's company was not in the channel: they are not shown. */
+export const chatHiddenPeriodSchema = z.object({
+  /** The first message shown after them. */
+  beforeSeq: z.number().int(),
+  /** When the company left; `null` when it had not yet joined. */
+  from: z.iso.datetime().nullable(),
+  to: z.iso.datetime(),
+});
+export type ChatHiddenPeriod = z.infer<typeof chatHiddenPeriodSchema>;
+
 export const chatConversationSchema = z.object({
   id: z.uuid(),
   kind: z.enum(CHAT_KINDS),
   /** A channel's name; `null` for a direct message, which is named by the other person. */
   title: z.string().nullable(),
   counterpart: chatPersonSchema.nullable(),
-  /** The other person can no longer be written to; the history stays readable. */
+  /** The caller cannot write here any more; the history stays readable. */
   readOnly: z.boolean(),
   lastSeq: z.number().int(),
   lastMessageAt: z.iso.datetime().nullable(),
@@ -65,6 +109,8 @@ export const chatConversationSchema = z.object({
   unreadCapped: z.boolean(),
   /** Grows with every message, edit and deletion: ask for the messages changed since it. */
   lastChangeNo: z.number().int(),
+  /** Empty for a direct message and for a company that was there from the start. */
+  hidden: z.array(chatHiddenPeriodSchema),
 });
 export type ChatConversation = z.infer<typeof chatConversationSchema>;
 

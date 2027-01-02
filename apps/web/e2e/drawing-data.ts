@@ -1,6 +1,9 @@
+import type { Drawing, DrawingContainer, DrawingDetail, DrawingRevision } from '@pm/contracts';
 import type { Browser } from '@playwright/test';
 
 // Synthetic project data for the drawing screens: invented companies, numbers and sheets.
+// Typed as the API's answers, so that a field the contract gains fails the type check and
+// not every browser test at once.
 
 export const id = (tail: string) => `0190c7a1-0000-7000-8000-0000000${tail}`;
 
@@ -120,7 +123,7 @@ const at = (day: string) => `2026-${day}T06:00:00.000Z`;
 // The register's one order: most recently updated first.
 export const ROWS = [...ENTRIES]
   .sort(([, , , , , a], [, , , , , b]) => b.localeCompare(a))
-  .map(([ref, titleEn, titleAr, disciplineCode, code, day, originatorName], index) => ({
+  .map(([ref, titleEn, titleAr, disciplineCode, code, day, originatorName], index): Drawing => ({
     id: id(`0d0${String(index).padStart(2, '0')}`),
     ref,
     titleEn,
@@ -136,6 +139,7 @@ export const ROWS = [...ENTRIES]
     currentRevision: code
       ? { id: id('0c202'), code, statusCode: 'IFC', publishedAt: at(day) }
       : null,
+    contractRevisionPending: false,
     rowVersion: 1,
     updatedAt: at(day),
     actions: [],
@@ -146,7 +150,12 @@ const found = ROWS.find((row) => row.ref === 'MT-AR-L05-202');
 if (!found) throw new Error('The shown drawing is not in the register.');
 export const SHOWN = found;
 
-const revision = (seq: number, container: string, reason: string, day: string) => ({
+const revision = (
+  seq: number,
+  container: DrawingContainer,
+  reason: string,
+  day: string,
+): DrawingRevision => ({
   id: id(`0c20${String(seq)}`),
   drawingId: SHOWN.id,
   seq,
@@ -165,9 +174,11 @@ const revision = (seq: number, container: string, reason: string, day: string) =
   actions: [],
 });
 
-export const DETAIL = {
+export const DETAIL: DrawingDetail = {
   ...SHOWN,
   publishedRevisionWithheld: false,
+  constructionIssue: null,
+  currentRevisionMissing: [],
   revisions: [
     revision(2, 'published', 'Issued for construction', '12-12'),
     revision(1, 'archived', 'Issued for construction', '11-30'),

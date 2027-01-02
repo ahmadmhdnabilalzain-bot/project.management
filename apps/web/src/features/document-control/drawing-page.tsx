@@ -14,6 +14,7 @@ import { Details, Revisions } from './drawing-side';
 import { PrintAction } from './print-action';
 import { ConversionPanel } from './conversion-panel';
 import { DrawingActions } from './drawing-actions';
+import { LateCompanies } from './late-companies';
 import { useConversion } from './use-conversion';
 import { useDrawingText } from './drawing-text';
 import { combineLayers } from './combine-layers';
@@ -124,7 +125,11 @@ function Drawing({
               <Badge>{t('register.void')}</Badge>
             ) : (
               (revision !== undefined || !drawing.publishedRevisionWithheld) && (
-                <StateBadge revision={revision} currentCode={current?.code} />
+                <StateBadge
+                  revision={revision}
+                  currentCode={current?.code}
+                  contractPending={drawing.contractRevisionPending}
+                />
               )
             )}
           </p>
@@ -149,6 +154,11 @@ function Drawing({
           <p>{t('drawing.void')}</p>
         </div>
       )}
+      {!isVoid && drawing.contractRevisionPending && (
+        <div role="alert" className={`mb-4 ${WARNING}`}>
+          <p>{t('construction.pending')}</p>
+        </div>
+      )}
       {!isVoid && revision?.container === 'archived' && (
         <NotCurrentWarning
           projectId={projectId}
@@ -157,6 +167,7 @@ function Drawing({
           canOpenCurrent={canOpenCurrent}
         />
       )}
+      <LateCompanies projectId={projectId} drawing={drawing} />
       <DrawingActions
         key={revision?.id ?? 'none'}
         projectId={projectId}
@@ -241,19 +252,25 @@ function Note({ children }: { readonly children: string }) {
 function StateBadge({
   revision,
   currentCode,
+  contractPending,
 }: {
   readonly revision: DrawingRevision | undefined;
   readonly currentCode: string | undefined;
+  readonly contractPending: boolean;
 }) {
   const { t } = useTranslation('document-control');
   const code = revision?.code ?? currentCode;
   if (code === undefined) return <Badge>{t('register.notPublished')}</Badge>;
+  // With no revision to show, the code is the current one's.
+  const withheld = contractPending ? 'preliminary' : 'current';
+  const state = revision ? revisionState(revision, contractPending) : withheld;
+  const withheldTone = contractPending ? 'warning' : 'success';
+  const tone = revision ? revisionTone(revision, contractPending) : withheldTone;
   return (
-    // With no revision to show, the code is the current one's.
-    <Badge tone={revision ? revisionTone(revision) : 'success'}>
+    <Badge tone={tone}>
       {/* One text node with one separator: the badge spaces its children apart. */}
       <span>
-        <bdi>{code}</bdi> · {t(`state.${revision ? revisionState(revision) : 'current'}`)}
+        <bdi>{code}</bdi> · {t(`state.${state}`)}
       </span>
     </Badge>
   );

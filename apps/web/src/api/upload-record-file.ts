@@ -51,6 +51,8 @@ export function isSpent(error: unknown): boolean {
     (error.code === PROBLEM_CODES.uploadContentMismatch ||
       error.code === PROBLEM_CODES.uploadIncomplete ||
       error.code === PROBLEM_CODES.attachmentEncrypted ||
+      error.code === PROBLEM_CODES.attachmentMediaTooLong ||
+      error.code === PROBLEM_CODES.attachmentMediaUnreadable ||
       // The unfinished file was removed from the list meanwhile.
       error.code === PROBLEM_CODES.notFound)
   );

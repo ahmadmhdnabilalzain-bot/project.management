@@ -81,6 +81,7 @@
     "shared": "Shared for review"
   },
   "state": {
+    "preliminary": "Preliminary",
     "current": "Current",
     "superseded": "Superseded",
     "notPublished": "Not published",
@@ -987,6 +988,14 @@
     "show": "Show the revision",
     "fileNeeded": "Choose the file of this revision."
   },
+  "late": {
+    "notice": "{{code}} has not been given to every company on the project.",
+    "open": "Give it to them",
+    "title": "Give {{code}} to companies",
+    "description": "Each company you choose can open this revision from then on.",
+    "give": "Give",
+    "failed": "The drawing was not given"
+  },
   "share": {
     "open": "Send for review",
     "title": "Send {{code}} for review",
@@ -996,6 +1005,15 @@
     "nobody": "No other company on the project has a login yet.",
     "chooseOne": "Choose at least one company.",
     "failed": "The revision was not sent"
+  },
+  "construction": {
+    "open": "Issue for construction",
+    "title": "Issue this drawing for construction?",
+    "follows": "It becomes an IFC drawing and its next revision is C01. Published revisions stay as they are. This cannot be undone.",
+    "confirm": "Issue for construction",
+    "failed": "The drawing was not issued for construction",
+    "pending": "Issued for construction, no contract revision published yet",
+    "history": "Issued for construction"
   },
   "publish": {
     "open": "Publish {{code}}",

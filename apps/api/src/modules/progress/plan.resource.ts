@@ -60,6 +60,17 @@ export function planPartiesLoader(
     });
 }
 
+/** The parties of a project for a resolver; `undefined` until the module has started. */
+export function loadPlanParties(
+  tenantId: string,
+  projectId: string,
+  orgId: string,
+): Promise<PlanParties | undefined> {
+  return loadParties === undefined
+    ? Promise.resolve(undefined)
+    : loadParties(tenantId, projectId, orgId);
+}
+
 const mainContractorResource =
   (resourceType: 'progress_plan' | 'milestone'): ResourceResolver =>
   async (request) => {

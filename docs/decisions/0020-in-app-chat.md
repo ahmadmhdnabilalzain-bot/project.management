@@ -477,3 +477,26 @@ Facts this ADR relies on, and how far they were verified in this session:
 - This replaces, for starting a conversation, the reach profile and link table of D4 (rules 1, 5 and 6). The other D4 conditions (membership, record-only parties, blocks, restrictions, permissions, fail closed) stay.
 - **Subcontractors and suppliers have no user** (L-061). They are never a sender or a recipient, so the contract reach flags of D4 rule 6 and the subcontract channels have no subcontractor member. The main contractor speaks for them.
 - **Test:** every pair of party classes, in both directions, for a new direct message and for adding a member to a group.
+
+## Amendment 2 — 2027-01-01: what a company reads of a channel's past (M21-3a)
+
+- **Status:** Accepted by the leader, 2027-01-01.
+- **Why:** adding one person of the client side would otherwise open a contractor's own talk to the client side. The decision text above is kept as written. Where it differs from this amendment, this amendment applies.
+- **Rule:** history belongs to the company, not to the person.
+
+| Reader | Reads |
+| --- | --- |
+| A person whose company has been in the channel from the start | Everything |
+| A person of a company new to the channel | Only what was written from the moment the company joined |
+| A second person of a company | What the company reads, no more and no less |
+| A company that left and came back | What it read before and what was written after its return, not what was written in between |
+| A company whose only members in the channel lost their seats | As a company that left: nothing written from then until one of its people is there again |
+| A message it could read, edited while it was away | The text as it was. A removal still removes it |
+| A direct message | Everything: nothing is written in it while one of its two seats is gone |
+| A suspended company | Goes on reading what is written in its channels, and writes nothing (a suspended participant keeps the right to read) |
+| A person who moved to another company and is added again | What the new company reads. The row of the earlier seat stays as history |
+
+- **How it is held.** `chat_company_window` (class MBR) has one row for each stretch a company spent in a conversation, as a range of message numbers and of chain entries (which number each text as it is written). Triggers on `chat_member` and on `project_members` open and close it under the conversation's row lock, the lock a send takes, so no message falls between. No runtime role writes the table. The restrictive policy `chat_history` on `chat_message` and `chat_message_revision` does the keeping, so a list, a page, a sync and any later search or attachment obey it without a filter of their own.
+- **Also:** the unread count and the time of the last message count only what is shown, and a notice of a message goes only to companies that may read it. The conversation says where something is kept back (`hidden`), so that the screen can state "Messages before <date> are not shown to your company".
+- **What still shows.** Message numbers have no gaps in a channel, so the first number a company reads tells it how many came before. The member list shows when each person was added.
+- **Attachments and search** (later slices) must read through `chat_message`: an attachment's policy asks for its message, and a search index is read with a join to it.

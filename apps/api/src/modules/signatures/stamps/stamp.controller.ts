@@ -23,9 +23,12 @@ import {
   fingerprintRequest,
   IDEMPOTENCY_KEY_HEADER,
   IdempotencyService,
+  type IdempotentRequest,
   parseIdempotencyKey,
+  type StoredResponse,
 } from '../../../platform/idempotency/index.js';
 import { ownStamps, type StampActor, stampActorOf, stampScope } from './stamp.actor.js';
+import { prepareStampImage } from './stamp-image.js';
 import { StampService } from './stamp.service.js';
 
 const id = new ZodValidationPipe(z.uuid());
@@ -92,34 +95,37 @@ export class StampController {
     const actor = stampActorOf(request);
     const key = parseIdempotencyKey(keyHeader, 'required');
     if (key === undefined) throw new Error('A required idempotency key is never undefined.');
-    const image = await this.service.readImage(actor, body.imageBase64);
-    const { response, replayed } = await this.idempotency.execute(
-      {
-        tenantId: actor.tenantId,
-        userId: actor.userId,
-        scope: stampScope(actor),
-        key,
-        // The digest stands for the image, which is not copied into the stored request.
-        fingerprint: fingerprintRequest({
-          method: 'POST',
-          routeTemplate: routes.create.path,
-          pathParams: {},
-          body: { ...body, imageBase64: image.sha256 },
-        }),
-      },
-      async (tx) => {
-        const stampId = await this.service.create(tx, actor, body, image);
-        return {
-          status: 201,
-          headers: { 'content-type': 'application/json' },
-          body: { id: stampId },
-        };
-      },
-    );
+    const prepared = prepareStampImage(body.imageBase64);
+    const keyed: IdempotentRequest = {
+      tenantId: actor.tenantId,
+      userId: actor.userId,
+      scope: stampScope(actor),
+      key,
+      // The digest stands for the image, which is not copied into the stored request.
+      fingerprint: fingerprintRequest({
+        method: 'POST',
+        routeTemplate: routes.create.path,
+        pathParams: {},
+        body: { ...body, imageBase64: prepared.image.sha256 },
+      }),
+    };
+    // A repeat is answered without the scanner, which the first answer no longer needs.
+    const stored = await this.idempotency.replay(keyed);
+    if (stored !== null) return this.created(reply, stored, true);
+    const image = await this.service.readImage(actor, prepared);
+    const { response, replayed } = await this.idempotency.execute(keyed, async (tx) => ({
+      status: 201,
+      headers: { 'content-type': 'application/json' },
+      body: await this.service.create(tx, actor, body, image),
+    }));
+    return this.created(reply, response, replayed);
+  }
+
+  /** The stamp as it was made, also when the request is repeated after a later change. */
+  private created(reply: FastifyReply, response: StoredResponse, replayed: boolean): Stamp {
     void reply.status(response.status);
     if (replayed) reply.header('idempotent-replayed', 'true');
-    const { id: stampId } = response.body as { id: string };
-    return versioned(reply, await this.service.get(actor, stampId));
+    return versioned(reply, response.body as Stamp);
   }
 
   @Route(routes.addVersion)
@@ -135,7 +141,7 @@ export class StampController {
   ): Promise<Stamp> {
     const actor = stampActorOf(request);
     const expected = parseIfMatch(ifMatch);
-    const image = await this.service.readImage(actor, body.imageBase64);
+    const image = await this.service.readImage(actor, prepareStampImage(body.imageBase64));
     return this.answer(reply, this.service.addVersion(actor, stampId, expected, body, image));
   }
 

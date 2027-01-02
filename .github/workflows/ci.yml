@@ -475,11 +475,14 @@ jobs:
       matrix:
         include:
           - { part: packages and web, command: "pnpm turbo run test --filter=!@pm/api" }
-          - { part: api 1 of 5, command: "pnpm --filter @pm/api run test --shard=1/5" }
-          - { part: api 2 of 5, command: "pnpm --filter @pm/api run test --shard=2/5" }
-          - { part: api 3 of 5, command: "pnpm --filter @pm/api run test --shard=3/5" }
-          - { part: api 4 of 5, command: "pnpm --filter @pm/api run test --shard=4/5" }
-          - { part: api 5 of 5, command: "pnpm --filter @pm/api run test --shard=5/5" }
+          - { part: api 1 of 6, api: true, command: "pnpm --filter @pm/api run test --shard=1/6" }
+          - { part: api 2 of 6, api: true, command: "pnpm --filter @pm/api run test --shard=2/6" }
+          - { part: api 3 of 6, api: true, command: "pnpm --filter @pm/api run test --shard=3/6" }
+          - { part: api 4 of 6, api: true, command: "pnpm --filter @pm/api run test --shard=4/6" }
+          - { part: api 5 of 6, api: true, command: "pnpm --filter @pm/api run test --shard=5/6" }
+          - { part: api 6 of 6, api: true, command: "pnpm --filter @pm/api run test --shard=6/6" }
+          # A client's copy runs these tests with its own name and switched-off modules (L-059).
+          - { part: client copy, api: true, command: scripts/ci/test_as_client_copy.sh }
     env:
       TURBO_TELEMETRY_DISABLED: "1"
     steps:
@@ -503,11 +506,11 @@ jobs:
           sudo apt-get install --yes --no-install-recommends qpdf poppler-utils \
             tesseract-ocr tesseract-ocr-eng tesseract-ocr-ara
       - name: Build the packages the API imports
-        if: startsWith(matrix.part, 'api')
+        if: matrix.api
         run: pnpm turbo run build --filter='@pm/api^...'
       # The DXF tests run the real converter, with exactly the libraries it pins.
       - name: Install the drawing converter
-        if: startsWith(matrix.part, 'api')
+        if: matrix.api
         working-directory: apps/api/cad-converter
         run: |
           python3 -m venv .venv
@@ -515,7 +518,7 @@ jobs:
       # This machine has a newer Python than the API image (Debian bookworm, 3.11), and no job
       # builds the image with the converter on. A pin without a 3.11 wheel fails here instead.
       - name: Check the converter libraries install on the image's Python
-        if: startsWith(matrix.part, 'api')
+        if: matrix.api
         working-directory: apps/api/cad-converter
         run: |
           # The image's platform: Debian 12 has glibc 2.36, and pip takes no wheel that needs more.
@@ -529,11 +532,6 @@ jobs:
       # runners ship Docker, which Testcontainers uses for a real Postgres.
       - name: Unit and integration tests
         run: ${{ matrix.command }}
-      # A client's copy runs these tests with its own name and switched-off modules (L-059).
-      - name: The configuration and module tests pass in a client's copy too
-        # The first API shard, however many there are: a condition on the count is skipped silently.
-        if: startsWith(matrix.part, 'api 1 of ')
-        run: scripts/ci/test_as_client_copy.sh
 
   test:
     name: ${{ github.event.pull_request.draft && 'test (not run on a draft)' || 'test' }}
