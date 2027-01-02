@@ -156,13 +156,22 @@ New module `apps/api/src/modules/programme`. All tables are class WSH, except
 | `programme` | One per project: **`owner_org_id`**, data date, start, must finish by, lag calendar, row version |
 | `programme_activity` | WBS node, code, names, kind, duration, `calendar_ref`, the two constraints, actuals, remaining, responsible company, external id, and the last calculated dates and float |
 | `programme_link` | Predecessor, successor, type, lag |
-| `programme_version` | An immutable saved copy: number, name, data date, the activities and dates as saved. The runtime role may insert and read only |
+| `programme_version` | An immutable saved copy: number, the owning company at saving, name, data date, the activities and dates as saved. The runtime role may insert and read only |
 | `programme_commitment` | Weekly plan: activity, week, company that commits, done or not, reason when not |
 | `programme_import` | Class **PRV**, `owner_org_id` = the uploader's company. One upload: format, status, hash, report. The stored file and the report hold costs and rates, and are served only through this record |
 
 The programme belongs to one company: the main contractor that started it,
 kept in `owner_org_id`. Only that company writes it. Another main contractor on
 the project gets "not found", as does every other contractor until PG-PLAN.
+
+**Change of owner (PG-API).** Only when the owner is no longer a main contractor
+of the project, because it was removed or replaced, the developer
+representative (`schedule:assign_owner`) or the host's administrator (the right
+to remove a participant) names another main contractor. The programme keeps its
+rows, dates and history, its version goes up by one, and the event
+`programme.owner_changed` is audited. The former owner's imports stay private to
+it (class PRV). PG-PLAN keeps on each published version the company that owned
+it when it was saved, and that company keeps reading those versions.
 
 A write changes the rows, calculates and stores the results in one transaction,
 guarded by the programme's row version. A refused calculation writes nothing.
@@ -198,6 +207,13 @@ commitments and names them.
 PG-API reuses the plan resource of the M04 baseline. PG-PLAN adds the
 own-company view: a contractor gets its activities without the names of others,
 no link to a hidden activity, and no count or total over hidden ones.
+
+**The own-company view is enforced in row security,** not only by a filter in the
+application: a restrictive policy on the activities, their links, the saved
+versions and the commitments admits to another contractor the rows of its own
+company only (the transaction names that company, as for class PRV). A query
+that forgets the filter then returns nothing of others. PG-PLAN has a test that
+reads the tables directly in that scope.
 
 ## 6. Versions, baseline and look-ahead
 
@@ -300,10 +316,10 @@ Each is its own pull request on `claude/p5-programme-<slug>`.
 | Slice | Content | Needs | Done when |
 | --- | --- | --- | --- |
 | PG-CALC | `@pm/schedule`: §3 | none | Hand-worked networks and property tests pass |
-| PG-API | Draft migration (including the spec 01 `calendar` table), routes for programme, calendars, activities, links, calculate; `schedule:edit` | PG-CALC | A route test per party through a real session |
+| PG-API | Draft migration (including the spec 01 `calendar` table), routes for programme, calendars, activities, links, calculate, change of owner; `schedule:edit`, `schedule:assign_owner` | PG-CALC | A route test per party through a real session |
 | PG-FILES | `.xer` and `.xml` import and export (§7), server only | PG-API | Round trip without edits returns the same bytes; each edit kind and each row of §7.2 has a test; hostile files refused |
 | PG-EDITOR | Web: activity table with bars, links, critical path, **the import and export screen**, English and Arabic, 390 to 1440 px | PG-API, PG-FILES | Browser test of the story |
-| PG-PLAN | Versions, comparison, baseline file, look-ahead, weekly plan, **own-company view and commitments** (§5, §6) | PG-API, PG-EDITOR | The two U-54 checks pass; another contractor sees only its own activities in programme, versions, comparison and look-ahead, and commits only for itself |
+| PG-PLAN | Versions (each keeps its owner), **the own-company rows in row security**, comparison, baseline file, look-ahead, weekly plan, **own-company view and commitments** (§5, §6) | PG-API, PG-EDITOR | The two U-54 checks pass; another contractor sees only its own activities in programme, versions, comparison and look-ahead, and commits only for itself |
 
 A slice counts as built only as playbook §11 says (L-107): tested, walked in the
 running app as every party, reviewed, merged green and still right on `main`.
