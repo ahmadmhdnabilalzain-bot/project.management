@@ -1,4 +1,5 @@
 import type { MinuteVisibility, PartyType } from '@pm/contracts';
+import { type Company, isReader, mayTakeCopy } from './standing.js';
 
 /**
  * Who reads issued minutes without having been invited: the client's side, the lead consultant and
@@ -56,3 +57,34 @@ export function itemAudience(
   }
   return audience;
 }
+
+/** The issued records that give a company a claim to a copy beyond reading. */
+export interface NamedInMinutes {
+  readonly attendees: readonly { readonly organisationId: string }[];
+  readonly items: readonly { readonly taggedOrgIds: readonly string[] }[];
+  readonly actions: readonly { readonly assigneeOrgId: string; readonly checkOrgId: string }[];
+}
+
+export const companiesNamed = ({
+  attendees,
+  items,
+  actions,
+}: NamedInMinutes): ReadonlySet<string> =>
+  new Set([
+    ...attendees.map((attendee) => attendee.organisationId),
+    ...items.flatMap((item) => item.taggedOrgIds),
+    ...actions.flatMap((action) => [action.assigneeOrgId, action.checkOrgId]),
+  ]);
+
+/**
+ * Whether a held-back copy can be given now. A company the minutes do not name was owed one as a
+ * reader, so it waits for an active place that reads: given through any other place, the copy
+ * would count as given and hold nothing.
+ */
+export const mayBeGivenCopy = (
+  company: Company | undefined,
+  named: ReadonlySet<string>,
+): company is Company =>
+  company !== undefined &&
+  mayTakeCopy(company) &&
+  (named.has(company.organisationId) || isReader(company, READS_ISSUED_MINUTES));

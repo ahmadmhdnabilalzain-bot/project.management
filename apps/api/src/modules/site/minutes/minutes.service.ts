@@ -25,7 +25,8 @@ import { assertProject } from '../meetings/meeting-reader.js';
 import type { MeetingRepository, MeetingRow, SeriesRow } from '../meetings/meeting.repository.js';
 import { mayIssueMinutes, mayWriteMinutes } from './minutes.access.js';
 import { MinutesIssue } from './minutes.issue.js';
-import { companiesOf, mayTakeCopy } from './domain/standing.js';
+import { companiesNamed, mayBeGivenCopy } from './domain/audience.js';
+import { companiesOf } from './domain/standing.js';
 import type { MinutesRepository, MinutesRow } from './minutes.repository.js';
 import { presentMinutes } from './minutes.view.js';
 
@@ -216,8 +217,8 @@ export class MinutesService {
     );
     if (waiting === undefined) throw new MeetingConflictError('That company waits for no copy.');
     const company = companiesOf(await this.deps.minutes.places(tx, projectId)).get(organisationId);
-    if (!company || !mayTakeCopy(company)) {
-      throw new MeetingStateError('The company is not active on the project.');
+    if (!mayBeGivenCopy(company, await this.namedIn(tx, row.id))) {
+      throw new MeetingStateError('The company has no active place that takes these minutes.');
     }
     if (!(await this.deps.minutes.markGiven(tx, waiting.id, principal.userId))) {
       throw new MeetingConflictError('That company waits for no copy.');
@@ -232,6 +233,18 @@ export class MinutesService {
       after: { organisationId },
     });
     return this.present(tx, principal, projectId, row);
+  }
+
+  private async namedIn(tx: TenantTransaction, minutesId: string) {
+    const items = await this.deps.minutes.items(tx, minutesId);
+    return companiesNamed({
+      attendees: await this.deps.minutes.attendees(tx, minutesId),
+      items,
+      actions: await this.deps.minutes.actions(
+        tx,
+        items.flatMap((item) => (item.actionId === null ? [] : [item.actionId])),
+      ),
+    });
   }
 
   private async runsSeriesOf(

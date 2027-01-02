@@ -196,6 +196,26 @@ describe('a suspended company that reads the minutes without being invited', () 
     expect(await textsFor(developer, issued.id)).toEqual(['Progress']);
   });
 
+  it('waits_for_a_reading_place_while_only_another_one_is_active', async () => {
+    const developer = await party('developer', 'developer_representative');
+    const orgId = developer.person.organisationId;
+    const held = await meeting('RDWAIT');
+    await setStanding(developer, 'suspended');
+    const issued = await issuedOf(held.id, [note('Progress')]);
+    await alsoSeat(orgId, 'main_contractor', { status: 'active' });
+
+    // Given now, it would count as given and hold nothing, with no second chance.
+    const page = parsed(await read(consultant, minutesUrl(held.id)));
+    expect(page.issued?.withoutCopy).toEqual([expect.objectContaining({ mayGive: false })]);
+    const early = await give(consultant, issued.id, orgId);
+    expect(early.statusCode, early.body).toBe(422);
+
+    await setStanding(developer, 'active');
+    const given = await give(consultant, issued.id, orgId);
+    expect(given.statusCode, given.body).toBe(200);
+    expect(await textsFor(developer, issued.id)).toEqual(['Progress']);
+  });
+
   it('is_not_recorded_when_it_was_removed', async () => {
     const developer = await party('developer', 'developer_representative');
     const orgId = developer.person.organisationId;
