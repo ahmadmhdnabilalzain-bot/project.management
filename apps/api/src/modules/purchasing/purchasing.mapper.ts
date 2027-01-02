@@ -8,10 +8,14 @@ import type {
 } from './purchasing.contract.js';
 import type { OrderRepository, OrderRow } from './order.repository.js';
 import type { RequisitionRepository, RequisitionRow } from './requisition.repository.js';
+import { lineMaterial, orderMaterial } from './purchasing.rules.js';
 import type { SupplierRow } from './supplier.repository.js';
 
 type RequisitionLines = Awaited<ReturnType<RequisitionRepository['lines']>>;
+/** The buying company's material submittals: id to approved or not. */
+export type Approvals = ReadonlyMap<string, boolean>;
 type OrderLines = Awaited<ReturnType<OrderRepository['lines']>>;
+type OrderWaivers = Awaited<ReturnType<OrderRepository['waivers']>>;
 
 const instant = (value: Date | null): string | null => value?.toISOString() ?? null;
 
@@ -60,7 +64,11 @@ export const toRequisitionDetail = (
   })),
 });
 
-export const toOrder = (row: OrderRow): OrderSummary => ({
+export const toOrder = (
+  row: OrderRow,
+  lines: Parameters<typeof orderMaterial>[0],
+  approvals: Approvals,
+): OrderSummary => ({
   id: row.id,
   ref: row.ref,
   supplierId: row.supplierId,
@@ -70,16 +78,31 @@ export const toOrder = (row: OrderRow): OrderSummary => ({
   deliveryPlace: row.deliveryPlace,
   status: row.status as OrderSummary['status'],
   issuedAt: instant(row.issuedAt),
-  materialApproval: 'not_checked',
+  materialApproval: orderMaterial(lines, approvals),
   ...approvalOf(row),
 });
+
+const waiverOf = ({ waivedBy, waivedAt, waiverReason }: OrderLines[number]) =>
+  waivedBy === null || waivedAt === null || waiverReason === null
+    ? null
+    : { by: waivedBy, at: waivedAt.toISOString(), reason: waiverReason };
 
 export const toOrderDetail = (
   row: OrderRow,
   lines: OrderLines,
-  { priced, supplierNote }: { readonly priced: boolean; readonly supplierNote: string | null },
+  {
+    priced,
+    approvals,
+    waivers,
+    supplierNote,
+  }: {
+    readonly priced: boolean;
+    readonly approvals: Approvals;
+    readonly waivers: OrderWaivers;
+    readonly supplierNote: string | null;
+  },
 ): OrderDetail => ({
-  ...toOrder(row),
+  ...toOrder(row, lines, approvals),
   supplierNote,
   ...(priced ? { totalMinor: lines.reduce((sum, line) => sum + line.amountMinor, 0) } : {}),
   lines: lines.map((line) => ({
@@ -88,6 +111,15 @@ export const toOrderDetail = (
     description: line.description,
     unit: line.unit,
     quantity: line.quantity,
+    submittalId: line.submittalId,
+    material: lineMaterial(line, approvals),
+    waiver: waiverOf(line),
     ...(priced ? { unitPriceMinor: line.unitPriceMinor, amountMinor: line.amountMinor } : {}),
+  })),
+  waiverHistory: waivers.map(({ lineNo, waivedBy, waivedAt, reason }) => ({
+    lineNo,
+    by: waivedBy,
+    at: waivedAt.toISOString(),
+    reason,
   })),
 });

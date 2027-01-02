@@ -9,6 +9,13 @@ export type OrderStatus = (typeof ORDER_STATUSES)[number];
 export const SUPPLIER_STATUSES = ['proposed', 'approved', 'suspended', 'ended'] as const;
 export type SupplierStatus = (typeof SUPPLIER_STATUSES)[number];
 
+/** What stands between an order line and issue (PU-9). */
+export const LINE_MATERIALS = ['approved', 'waived', 'held'] as const;
+export type LineMaterial = (typeof LINE_MATERIALS)[number];
+
+export const ORDER_MATERIALS = ['cleared', 'held'] as const;
+export type OrderMaterial = (typeof ORDER_MATERIALS)[number];
+
 /** One currency per order. Only dirhams in this release (PU-6). */
 export const DEFAULT_CURRENCY = 'AED';
 

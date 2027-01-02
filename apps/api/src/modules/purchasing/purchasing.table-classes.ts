@@ -4,6 +4,7 @@ import type { AreaTableClasses } from '../../platform/database/table-class.js';
 export const tableClasses: AreaTableClasses = {
   purchase_order: 'PRV',
   purchase_order_line: 'PRV',
+  purchase_order_waiver: 'PRV',
   purchase_requisition: 'PRV',
   purchase_requisition_line: 'PRV',
   purchase_supplier: 'PRV',

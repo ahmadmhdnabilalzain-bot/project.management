@@ -290,6 +290,7 @@ export {
 } from '../../../modules/handover/persistence/schema.js';
 export {
   purchaseOrderLines,
+  purchaseOrderWaivers,
   purchaseOrders,
   purchaseRequisitionLines,
   purchaseRequisitions,

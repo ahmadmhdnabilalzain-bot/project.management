@@ -1,26 +1,19 @@
 import { defineRoute, PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '@pm/contracts';
 import { z } from 'zod';
-import { ORDER_STATUSES, REQUISITION_STATUSES, SUPPLIER_STATUSES } from './vocabulary.js';
+import {
+  LINE_MATERIALS,
+  ORDER_MATERIALS,
+  ORDER_STATUSES,
+  REQUISITION_STATUSES,
+  SUPPLIER_STATUSES,
+} from './vocabulary.js';
+import { note, printable, quantity, unitPriceMinor } from './purchasing.fields.js';
 
 export const DEFAULT_PAGE_LIMIT = 50;
 export const MAX_PAGE_LIMIT = 100;
 export const MAX_LINES = 200;
 
 export const idSchema = z.uuid();
-
-const printable = (max: number) =>
-  z
-    .string()
-    .trim()
-    .min(1)
-    .max(max)
-    .refine((value) => !/\p{Cc}/u.test(value), 'must not contain control characters');
-const note = z.string().trim().min(1).max(1000);
-/** Up to three decimals, as the database holds it. */
-const quantity = z
-  .string()
-  .regex(/^(?!0+(\.0+)?$)\d{1,12}(\.\d{1,3})?$/, 'must be a positive number, 3 decimals at most');
-const unitPriceMinor = z.number().int().min(0).max(100_000_000_000);
 
 export const listQuerySchema = z.strictObject({
   limit: z.coerce.number().int().min(1).max(MAX_PAGE_LIMIT).default(DEFAULT_PAGE_LIMIT),
@@ -68,6 +61,8 @@ const orderLine = z.strictObject({
   requisitionLineId: z.uuid(),
   quantity,
   unitPriceMinor,
+  /** The approved material submittal the line is bought against (PU-9). */
+  submittalId: z.uuid().nullable().default(null),
 });
 export const orderSchema = z.strictObject({
   supplierId: z.uuid(),
@@ -86,6 +81,11 @@ export const orderSchema = z.strictObject({
 export type OrderInput = z.infer<typeof orderSchema>;
 
 export const reasonSchema = z.strictObject({ reason: note });
+export const waiverSchema = z.strictObject({
+  lineNo: z.number().int().min(1).max(MAX_LINES),
+  reason: note,
+});
+export type WaiverInput = z.infer<typeof waiverSchema>;
 export const noBodySchema = z.strictObject({}).optional();
 
 const approval = {
@@ -148,10 +148,10 @@ export const orderSummarySchema = z.strictObject({
   issuedAt: z.iso.datetime().nullable(),
   ...approval,
   /**
-   * Said on every order until the material hold is built (PU-9): nothing has compared its lines
-   * with approved materials, so no screen may read silence as approval.
+   * `held`: a line has no approved material and no waiver, so the order is not issued (PU-9). The
+   * approval is of the company's material submittal, not checked item by item: a screen says so.
    */
-  materialApproval: z.literal('not_checked'),
+  materialApproval: z.enum(ORDER_MATERIALS),
 });
 export type OrderSummary = z.infer<typeof orderSummarySchema>;
 export const orderDetailSchema = orderSummarySchema.extend({
@@ -168,6 +168,18 @@ export const orderDetailSchema = orderSummarySchema.extend({
       quantity: z.string(),
       unitPriceMinor: z.number().int().optional(),
       amountMinor: z.number().int().optional(),
+      submittalId: z.uuid().nullable(),
+      material: z.enum(LINE_MATERIALS),
+      waiver: z.strictObject({ by: z.uuid(), at: z.iso.datetime(), reason: z.string() }).nullable(),
+    }),
+  ),
+  /** Every waiver ever given on the order, oldest first, those a return has ended included. */
+  waiverHistory: z.array(
+    z.strictObject({
+      lineNo: z.number().int(),
+      by: z.uuid(),
+      at: z.iso.datetime(),
+      reason: z.string(),
     }),
   ),
 });
@@ -286,6 +298,13 @@ export const orderRoutes = {
     'issue',
     'PurchaseOrder',
     'Issue an approved order to its supplier',
+    orderDetailSchema,
+  ),
+  waiveMaterial: commandRoute(
+    ORDERS_PATH,
+    'waive-material-approval',
+    'PurchaseOrder',
+    'As approver, waive the material hold of one line, with a reason',
     orderDetailSchema,
   ),
 };

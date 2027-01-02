@@ -3,7 +3,10 @@
  * issue, the second person, prices, and what another company sees (nothing). Real application,
  * sessions, tables and row-level security; only the identity provider is a stand-in.
  */
+import { sql } from 'drizzle-orm';
+import { hashState } from '../src/platform/audit/canonical-json.js';
 import { randomUUID } from 'node:crypto';
+import type { PoolClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type {
   OrderDetail,
@@ -37,6 +40,8 @@ const who = {} as Record<
   Person
 >;
 const browsers = new Map<Person, Browser>();
+/** The officer's approved material, which the orders of these tests are bought against. */
+let steel: string;
 
 const run = (text: string, values: unknown[] = []) => fixture.adminPool.query(text, values);
 
@@ -84,7 +89,81 @@ const orderFor = (requisition: RequisitionDetail, supplierId: string, quantity =
   paymentTerms: '30 days after delivery',
   deliveryDate: '2027-02-20',
   deliveryPlace: 'Gate 2',
-  lines: [{ requisitionLineId: requisition.lines[0]?.id, quantity, unitPriceMinor: 250_000 }],
+  lines: [
+    {
+      requisitionLineId: requisition.lines[0]?.id,
+      quantity,
+      unitPriceMinor: 250_000,
+      submittalId: steel,
+    },
+  ],
+});
+
+/** One transaction acting as a company, so that a record and its grant are written together. */
+async function asCompany<T>(owner: Person, work: (client: PoolClient) => Promise<T>): Promise<T> {
+  const client = await fixture.adminPool.connect();
+  try {
+    await client.query('begin');
+    await client.query(
+      `select set_config('app.tenant_id', $1, true), set_config('app.project_id', $2, true),
+              set_config('app.party_org_id', $3, true)`,
+      [TENANT, PROJECT, owner.organisationId],
+    );
+    const done = await work(client);
+    await client.query('commit');
+    return done;
+  } finally {
+    client.release();
+  }
+}
+
+const originator = (client: PoolClient, type: string, id: string, owner: Person) =>
+  client.query(`select pm_grants.grant_record_access($1, $2, $3, 'originator')`, [
+    type,
+    id,
+    owner.organisationId,
+  ]);
+
+/** One revision of a material submittal, as document control stores it. */
+async function revision(
+  client: PoolClient,
+  owner: Person,
+  submittalId: string,
+  number: number,
+  state: string,
+): Promise<void> {
+  const id = randomUUID();
+  await client.query(
+    `insert into submittal_revisions
+       (id, tenant_id, project_id, owner_org_id, submittal_id, revision_no, title_en, state)
+     values ($1, $2, $3, $4, $5, $6, 'Rebar', $7)`,
+    [id, TENANT, PROJECT, owner.organisationId, submittalId, number, state],
+  );
+  await originator(client, 'submittal_revision', id, owner);
+}
+
+/** A material submittal of a company with one sent revision. */
+async function material(owner: Person, state = 'approved', kind = 'mas'): Promise<string> {
+  const id = randomUUID();
+  await asCompany(owner, async (client) => {
+    await client.query(
+      `insert into submittals (id, tenant_id, project_id, owner_org_id, kind, handler_user_id)
+       values ($1, $2, $3, $4, $5, $6)`,
+      [id, TENANT, PROJECT, owner.organisationId, kind, owner.userId],
+    );
+    await originator(client, 'submittal', id, owner);
+    await revision(client, owner, id, 1, state);
+  });
+  return id;
+}
+
+const stateOf = (submittalId: string, state: string) =>
+  run(`update submittal_revisions set state = $2 where submittal_id = $1`, [submittalId, state]);
+
+/** The same order with its line naming another material, or none. */
+const against = (body: ReturnType<typeof orderFor>, submittalId: string | null) => ({
+  ...body,
+  lines: body.lines.map((line) => ({ ...line, submittalId })),
 });
 
 const move = <T>(
@@ -153,6 +232,7 @@ beforeAll(async () => {
   await run(
     `update project_member_roles set abac_conditions = '{"disciplines": "all", "locations": "all"}'`,
   );
+  steel = await material(who.officer);
   app = await startAuthApp({}, undefined, fixture.createAppDatabase(6));
 }, 180_000);
 
@@ -172,8 +252,7 @@ describe('from a requisition to an issued order', () => {
       201,
     );
     expect(draft).toMatchObject({ ref: 'PO-TWR-0001', totalMinor: 1_000_000, currency: 'AED' });
-    // Nothing has checked the materials yet (PU-9), and the order says so.
-    expect(draft.materialApproval).toBe('not_checked');
+    expect(draft.materialApproval).toBe('cleared');
     const url = `${ORDERS}/${draft.id}`;
     const pending = await move<OrderDetail>(who.officer, url, 'submit', draft);
     const approved = await move<OrderDetail>(who.manager, url, 'approve', pending);
@@ -461,6 +540,199 @@ describe('from a requisition to an issued order', () => {
     await expect(
       run(`update purchase_requisition set purpose = 'Other' where id = $1`, [draft.id]),
     ).rejects.toMatchObject({ constraint: 'purchase_content_frozen' });
+  });
+
+  it('issues no order until every line has an approved material, read again at issue', async () => {
+    const requisition = await approvedRequisition();
+    const party = await supplier();
+    const tiles = await material(who.officer, 'returned');
+    const body = orderFor(requisition, party.id);
+    let order = await ok<OrderDetail>(
+      call(who.officer, 'POST', ORDERS, { body: against(body, null) }),
+      201,
+    );
+    const url = `${ORDERS}/${order.id}`;
+    expect(order).toMatchObject({ materialApproval: 'held', lines: [{ material: 'held' }] });
+
+    order = await ok<OrderDetail>(
+      call(who.officer, 'PATCH', url, { body: against(body, tiles), version: order.rowVersion }),
+    );
+    expect(order.materialApproval).toBe('held');
+    order = await move<OrderDetail>(who.officer, url, 'submit', order);
+    order = await move<OrderDetail>(who.manager, url, 'approve', order);
+    const issue = () => call(who.officer, 'POST', `${url}/issue`, { version: order.rowVersion });
+    await refused(issue(), 422, 'PURCHASE_MATERIAL_NOT_APPROVED');
+
+    await stateOf(tiles, 'rejected');
+    await refused(issue(), 422, 'PURCHASE_MATERIAL_NOT_APPROVED');
+    await stateOf(tiles, 'approved_with_comments');
+    const list = await ok<{ data: OrderDetail[] }>(call(who.officer, 'GET', ORDERS));
+    expect(list.data.find((one) => one.id === order.id)?.materialApproval).toBe('cleared');
+    expect((await issue()).statusCode).toBe(200);
+  });
+
+  it('keeps an approval while a newer round is only a draft', async () => {
+    const requisition = await approvedRequisition();
+    const party = await supplier();
+    await asCompany(who.officer, (client) => revision(client, who.officer, steel, 2, 'draft'));
+    const order = await ok<OrderDetail>(
+      call(who.officer, 'POST', ORDERS, { body: orderFor(requisition, party.id) }),
+      201,
+    );
+    expect(order.materialApproval).toBe('cleared');
+  });
+
+  it.each(['in_review', 'returned', 'rejected'])(
+    'holds again once a newer sent round is %s',
+    async (newer) => {
+      const steel = await material(who.officer);
+      const requisition = await approvedRequisition();
+      const party = await supplier();
+      let order = await ok<OrderDetail>(
+        call(who.officer, 'POST', ORDERS, {
+          body: against(orderFor(requisition, party.id), steel),
+        }),
+        201,
+      );
+      const url = `${ORDERS}/${order.id}`;
+      order = await move<OrderDetail>(who.officer, url, 'submit', order);
+      order = await move<OrderDetail>(who.manager, url, 'approve', order);
+      expect(order.materialApproval).toBe('cleared');
+
+      await asCompany(who.officer, (client) => revision(client, who.officer, steel, 2, newer));
+
+      const now = await ok<OrderDetail>(call(who.officer, 'GET', url));
+      expect(now.materialApproval).toBe('held');
+      await refused(
+        call(who.officer, 'POST', `${url}/issue`, { version: order.rowVersion }),
+        422,
+        'PURCHASE_MATERIAL_NOT_APPROVED',
+      );
+    },
+  );
+
+  it('takes only the buying company’s own material submittals', async () => {
+    // Even one the company may read, because its owner shared it.
+    const shared = await material(who.rival);
+    await run(
+      `insert into record_party_grant
+         (tenant_id, project_id, record_type, record_id, org_id, grant_role, granted_by_org_id)
+       select tenant_id, project_id, record_type, record_id, $2, 'reviewer', org_id
+         from record_party_grant where record_id = $1`,
+      [shared, who.officer.organisationId],
+    );
+    const requisition = await approvedRequisition();
+    const party = await supplier();
+    for (const other of [
+      shared,
+      await material(who.rival),
+      await material(who.officer, 'approved', 'shop_drawing'),
+      randomUUID(),
+    ]) {
+      await refused(
+        call(who.officer, 'POST', ORDERS, {
+          body: against(orderFor(requisition, party.id), other),
+        }),
+        422,
+        'REFERENCE_INVALID',
+      );
+    }
+  });
+
+  it('lets the approver alone waive the hold, and a return ends the waiver', async () => {
+    const requisition = await approvedRequisition();
+    const party = await supplier();
+    let order = await ok<OrderDetail>(
+      call(who.officer, 'POST', ORDERS, { body: against(orderFor(requisition, party.id), null) }),
+      201,
+    );
+    const url = `${ORDERS}/${order.id}`;
+    const waive = (person: Person) =>
+      call(person, 'POST', `${url}/waive-material-approval`, {
+        body: { lineNo: 1, reason: 'Site consumable' },
+        version: order.rowVersion,
+      });
+    await refused(waive(who.manager), 422, 'PURCHASE_STATE_INVALID');
+    // The database says the same to a writer who goes round the service.
+    const direct = (by: string) =>
+      run(
+        `update purchase_order_line set needs_material_approval = false, waived_by = $2,
+           waived_at = now(), waiver_reason = 'x' where order_id = $1`,
+        [order.id, by],
+      );
+    await expect(direct(who.manager.userId)).rejects.toMatchObject({
+      constraint: 'purchase_content_frozen',
+    });
+
+    order = await move<OrderDetail>(who.officer, url, 'submit', order);
+    expect((await waive(who.officer)).statusCode).toBe(403);
+    await expect(direct(who.officer.userId)).rejects.toMatchObject({
+      constraint: 'purchase_order_second_person',
+    });
+    order = await ok<OrderDetail>(waive(who.manager));
+    // A waiver is given once: its line takes no second writing.
+    await expect(direct(who.manager.userId)).rejects.toMatchObject({
+      constraint: 'purchase_content_frozen',
+    });
+    expect(order).toMatchObject({
+      materialApproval: 'cleared',
+      lines: [
+        { material: 'waived', waiver: { by: who.manager.userId, reason: 'Site consumable' } },
+      ],
+    });
+
+    order = await move<OrderDetail>(who.manager, url, 'return', order, { reason: 'Wrong gate' });
+    expect(order).toMatchObject({ materialApproval: 'held', lines: [{ waiver: null }] });
+    // The line forgets the waiver; who gave it, when and why stays in the history, which the
+    // application cannot rewrite, and the audit entry is the hash of line and reason.
+    const given = { lineNo: 1, by: who.manager.userId, reason: 'Site consumable' };
+    expect(order.waiverHistory).toMatchObject([given]);
+    for (const change of ['update', 'delete'] as const) {
+      await expect(
+        fixture
+          .createAppDatabase(1)
+          .withScope(
+            { tenantId: TENANT, projectId: PROJECT, partyOrgId: who.officer.organisationId },
+            (tx) =>
+              tx.execute(
+                change === 'update'
+                  ? sql`update purchase_order_waiver set reason = 'y'`
+                  : sql`delete from purchase_order_waiver`,
+              ),
+          ),
+      ).rejects.toMatchObject({ cause: { code: '42501' } });
+    }
+    await expect(
+      run(
+        `insert into purchase_order_waiver (tenant_id, project_id, owner_org_id, order_id,
+           requisition_line_id, line_no, waived_by, waived_at, reason)
+         select tenant_id, project_id, owner_org_id, order_id, requisition_line_id, line_no,
+           $2, now(), 'forged' from purchase_order_line where order_id = $1`,
+        [order.id, who.officer.userId],
+      ),
+    ).rejects.toMatchObject({ constraint: 'purchase_content_frozen' });
+    const { rows } = await run(
+      `select actor_id, after_hash from audit_event
+        where record_id = $1 and action = 'purchase_order.material_waived'`,
+      [order.id],
+    );
+    expect(rows).toEqual([
+      {
+        actor_id: who.manager.userId,
+        after_hash: hashState({
+          status: 'pending',
+          ownerOrgId: who.officer.organisationId,
+          lineNo: 1,
+          reason: 'Site consumable',
+        }),
+      },
+    ]);
+    order = await move<OrderDetail>(who.officer, url, 'submit', order);
+    order = await ok<OrderDetail>(waive(who.manager));
+    order = await move<OrderDetail>(who.manager, url, 'approve', order);
+    const issued = await move<OrderDetail>(who.officer, url, 'issue', order);
+    expect(issued.status).toBe('issued');
+    expect(issued.waiverHistory).toMatchObject([given, given]);
   });
 
   it('changes only a draft, and only at the version that was read', async () => {

@@ -1,9 +1,14 @@
 import { Module } from '@nestjs/common';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
+import {
+  MaterialSubmittals,
+  MaterialSubmittalsModule,
+} from '../../platform/material-submittals/material-submittals.js';
 import { type Clock, systemClock } from '../../platform/events/clock.js';
 import { IdempotencyModule } from '../../platform/idempotency/idempotency.module.js';
 import { NumberingService } from '../../platform/numbering/index.js';
 import { ApprovalFlow } from './approval-flow.js';
+import { MaterialHold } from './material-hold.js';
 import { OrderController } from './order.controller.js';
 import { OrderRepository } from './order.repository.js';
 import { OrderService } from './order.service.js';
@@ -19,10 +24,10 @@ const clock: Clock = systemClock;
 
 /**
  * Requisitions, suppliers and purchase orders, private to the buying company (design
- * `docs/design/purchasing.md`, slice P-PURCH1). Registered in `modules/registry.ts`.
+ * `docs/design/purchasing.md`, slices P-PURCH1 and P-PURCH2). Registered in `modules/registry.ts`.
  */
 @Module({
-  imports: [IdempotencyModule],
+  imports: [IdempotencyModule, MaterialSubmittalsModule],
   controllers: [RequisitionController, OrderController, SupplierController],
   providers: [
     PurchasingGateway,
@@ -37,11 +42,22 @@ const clock: Clock = systemClock;
     },
     {
       provide: OrderService,
-      inject: [NumberingService, AuditWriter],
-      useFactory: (numbering: NumberingService, audit: AuditWriter): OrderService => {
+      inject: [NumberingService, AuditWriter, MaterialSubmittals],
+      useFactory: (
+        numbering: NumberingService,
+        audit: AuditWriter,
+        materials: MaterialSubmittals,
+      ): OrderService => {
         const repository = new OrderRepository();
         const flow = new ApprovalFlow('purchase_order', repository, audit, clock);
-        return new OrderService(repository, new SupplierRepository(), flow, numbering, clock);
+        return new OrderService(
+          repository,
+          new SupplierRepository(),
+          flow,
+          numbering,
+          clock,
+          new MaterialHold(materials, repository, flow, clock),
+        );
       },
     },
     {

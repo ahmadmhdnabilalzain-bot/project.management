@@ -3,7 +3,13 @@ import { MAX_LINE_AMOUNT_MINOR } from './vocabulary.js';
  * The life of a requisition and of an order, as data (design section 4). Pure: the services ask,
  * the database constraints are the last word.
  */
-import type { OrderStatus, RequisitionStatus, SupplierStatus } from './vocabulary.js';
+import type {
+  LineMaterial,
+  OrderMaterial,
+  OrderStatus,
+  RequisitionStatus,
+  SupplierStatus,
+} from './vocabulary.js';
 
 export const REQUISITION_STEPS = {
   submit: { from: ['draft'], to: 'submitted' },
@@ -53,6 +59,29 @@ export function supplierRefusal(supplier: SupplierStanding, today: string): Supp
     return 'licence_expired';
   }
   return null;
+}
+
+export interface MaterialGate {
+  readonly needsMaterialApproval: boolean;
+  readonly submittalId: string | null;
+}
+
+/** `approvals` is the buying company's material submittals: id to approved or not. */
+export function lineMaterial(
+  line: MaterialGate,
+  approvals: ReadonlyMap<string, boolean>,
+): LineMaterial {
+  if (!line.needsMaterialApproval) return 'waived';
+  return line.submittalId !== null && approvals.get(line.submittalId) === true
+    ? 'approved'
+    : 'held';
+}
+
+export function orderMaterial(
+  lines: readonly MaterialGate[],
+  approvals: ReadonlyMap<string, boolean>,
+): OrderMaterial {
+  return lines.some((line) => lineMaterial(line, approvals) === 'held') ? 'held' : 'cleared';
 }
 
 /** Exact: the quantity has three decimals at most, so it is counted in thousandths. */

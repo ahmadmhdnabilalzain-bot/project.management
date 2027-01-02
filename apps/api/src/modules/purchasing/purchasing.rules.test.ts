@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   isSecondPerson,
+  lineMaterial,
+  orderMaterial,
   lineAmountAllowed,
   nextStatus,
   ORDER_STEPS,
@@ -52,6 +54,31 @@ describe('a supplier on the day an order goes out', () => {
   it('is refused while suspended or ended', () => {
     expect(supplierRefusal({ ...good, status: 'suspended' }, today)).toBe('suspended');
     expect(supplierRefusal({ ...good, status: 'ended' }, today)).toBe('not_approved');
+  });
+});
+
+describe('the material hold', () => {
+  const approvals = new Map([
+    ['steel', true],
+    ['tiles', false],
+  ]);
+  const needing = (submittalId: string | null) => ({ needsMaterialApproval: true, submittalId });
+
+  it('holds a line until it names an approved material', () => {
+    const lines = ['steel', 'tiles', 'unknown', null].map(needing);
+    expect(lines.map((line) => lineMaterial(line, approvals))).toEqual([
+      'approved',
+      'held',
+      'held',
+      'held',
+    ]);
+  });
+
+  it('holds the order while one line is held, and clears a waived line', () => {
+    const waived = { needsMaterialApproval: false, submittalId: 'tiles' };
+    expect(lineMaterial(waived, approvals)).toBe('waived');
+    expect(orderMaterial([needing('steel'), waived], approvals)).toBe('cleared');
+    expect(orderMaterial([needing('steel'), needing(null)], approvals)).toBe('held');
   });
 });
 
