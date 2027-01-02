@@ -15,6 +15,12 @@ export const PROBLEM_CODES = {
   stageGateClosed: 'STAGE_GATE_CLOSED',
   /** 422: the project cannot make this stage move (tender design section 7). */
   stageTransitionBlocked: 'STAGE_TRANSITION_BLOCKED',
+  /** 422: the tender is past draft, so its package no longer changes. */
+  tenderNotDraft: 'TENDER_NOT_DRAFT',
+  /** 422: something an issue needs is missing from the tender; the fields name what. */
+  tenderPackageEmpty: 'TENDER_PACKAGE_EMPTY',
+  /** 422: a drawing revision that is not published as issued for tender. */
+  itemNotIssuedForTender: 'ITEM_NOT_ISSUED_FOR_TENDER',
   /** 422: an id in the request body names something that is missing or hidden for this tenant. */
   referenceInvalid: 'REFERENCE_INVALID',
   /** 422: the project has no code yet, so its records cannot be numbered (`NumberingService`). */
@@ -142,6 +148,12 @@ export const PROBLEM_CODES = {
   meetingStateInvalid: 'MEETING_STATE_INVALID',
   /** A meeting closes only when every invitee has an attendance value. */
   attendanceIncomplete: 'ATTENDANCE_INCOMPLETE',
+  /** 403: only a consultant may start a conversation with the client side (L-055 j). */
+  chatPartyNotReachable: 'CHAT_PARTY_NOT_REACHABLE',
+  /** 422: nothing more can be written here, whatever the cause. */
+  conversationReadOnly: 'CONVERSATION_READ_ONLY',
+  /** 409: the time in which a message can be changed or removed has passed. */
+  chatEditWindowClosed: 'CHAT_EDIT_WINDOW_CLOSED',
   /** 422: the company or person of an action cannot be asked to do it. */
   actionOwnerInvalid: 'ACTION_OWNER_INVALID',
   /** 422: the draft minutes are not complete enough to be issued. */
@@ -194,6 +206,8 @@ export const PROBLEM_CODES = {
   signatureRequired: 'SIGNATURE_REQUIRED',
   /** 422: a field of the record being signed is hidden from the signer. */
   signatureSubjectNotVisible: 'SIGNATURE_SUBJECT_NOT_VISIBLE',
+  /** The stored evidence is damaged: no bundle can be made from it. A check answers `invalid`. */
+  signatureEvidenceDamaged: 'SIGNATURE_EVIDENCE_DAMAGED',
   /** 422: the signing challenge is older than five minutes. */
   signatureChallengeExpired: 'SIGNATURE_CHALLENGE_EXPIRED',
   /** 422: the signing challenge was already used. */
