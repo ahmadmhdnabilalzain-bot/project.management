@@ -244,6 +244,19 @@ describe('a person limited to their own records, once the report is locked', () 
     expect(await correct(1)).toBe(201);
   });
 
+  it('corrects no note another person wrote', async () => {
+    const sent = dsr(await manager('GET', `daily-reports/${report.id}`));
+    const noteId = sent.sections[0]?.notes.find((one) => one.text === 'Manager noted.')?.id;
+
+    const response = await foreman('POST', `daily-reports/${report.id}/amendments`, {
+      sectionId: own,
+      reason: 'Wrong',
+      notes: [{ noteId, text: 'Mine now.' }],
+    });
+
+    expect(response.statusCode, response.body).toBe(403);
+  });
+
   it('corrects their own hindrance and none another person wrote', async () => {
     const correct = async (description: string) => {
       const hindranceId = (await heldUp(description)).id;

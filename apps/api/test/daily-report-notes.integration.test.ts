@@ -57,14 +57,13 @@ describe('a note', () => {
   });
 
   it.each([
-    ['a place of no project', { locationId: randomUUID() }],
-    ['a kind that is none of the four', { kind: 'incident' }],
-    ['an amount of money', { text: 'Fined AED 900.' }],
-  ])('is refused with %s', async (_what, wrong) => {
+    ['a place of no project', { locationId: randomUUID() }, 400],
+    ['a kind that is none of the four', { kind: 'incident' }, 400],
+    ['an amount of money', { text: 'Fined AED 900.' }, 422],
+  ])('is refused with %s', async (_what, wrong, status) => {
     const response = await w.call('POST', base(), { ...NOTE, ...wrong });
 
-    expect(response.statusCode, response.body).toBeGreaterThanOrEqual(400);
-    expect(response.statusCode).toBeLessThan(500);
+    expect(response.statusCode, response.body).toBe(status);
   });
 
   it('is written under its own company only, which the database holds', async () => {
