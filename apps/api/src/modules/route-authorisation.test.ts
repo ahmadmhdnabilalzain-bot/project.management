@@ -486,6 +486,9 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   'InspectionController.newAttempt',
   'InspectionController.submit',
   'LocationController.list',
+  // The look-ahead list is a site record of the coming weeks.
+  'LookAheadController.create',
+  'LookAheadController.update',
   // Non-conformance reports are site records, as inspections are.
   'NcrController.acknowledge',
   'NcrController.close',

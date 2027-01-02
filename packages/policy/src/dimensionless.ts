@@ -104,6 +104,10 @@ export const TYPES_WITHOUT_DIMENSIONS = {
     ],
     reason: 'The weights and the baseline programme are of the whole project, across every trade.',
   },
+  look_ahead: {
+    permissions: ['look_ahead:view', 'look_ahead:edit'],
+    reason: 'The look-ahead list is one list of the whole project, printed in its progress report.',
+  },
   milestone: {
     permissions: ['milestone:view', 'milestone:edit', 'milestone:certify'],
     reason: 'A milestone is a dated point of the whole project, across every trade and area.',

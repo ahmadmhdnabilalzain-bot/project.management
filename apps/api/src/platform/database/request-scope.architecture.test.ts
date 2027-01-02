@@ -205,6 +205,7 @@ const WITH_SCOPE_CALLERS = [
   'modules/progress/alerts/alert-read.service.ts',
   'modules/progress/alerts/alert-readers.ts',
   'modules/progress/alerts/alert.describe-record.ts',
+  'modules/progress/look-ahead/look-ahead.controller.ts',
   'modules/progress/milestones/milestone.controller.ts',
   // The S-curve: its read runs after the route guard, like the overview; the nightly reconcile is a
   // system job without a party, and its one table is project scoped.

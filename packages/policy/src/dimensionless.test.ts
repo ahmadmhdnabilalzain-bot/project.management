@@ -30,6 +30,7 @@ describe('the list of record types without dimensions', () => {
       'drawing_register',
       'form_submission',
       'form_template',
+      'look_ahead',
       'meeting',
       'milestone',
       'progress_plan',
@@ -62,6 +63,7 @@ describe('the list of record types without dimensions', () => {
       'form_submission:submit',
       'attachment:add',
     ],
+    look_ahead: ['look_ahead:edit'],
     meeting: ['meeting:create', 'meeting:edit', 'minutes:create', 'minutes:issue'],
     milestone: ['milestone:edit', 'milestone:certify'],
     progress_plan: [

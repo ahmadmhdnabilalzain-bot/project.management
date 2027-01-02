@@ -128,6 +128,10 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
     guardedBy: 'recordProgressEntrySchema.correctionReason',
   },
   'progress_verification.comment': { guardedBy: 'verifyProgressEntrySchema.comment' },
+  'look_ahead_item.constraints': {
+    guardedBy: 'createLookAheadItemSchema and updateLookAheadItemSchema constraints[].note',
+  },
+  'look_ahead_item.status': { notFreeText: 'A closed list (CHECK constraint).' },
   'milestone.code': { guardedBy: 'createMilestoneSchema.code (moneyFreeText)' },
   'milestone.kind': { notFreeText: 'A closed list (CHECK constraint).' },
   'milestone.name_ar': { guardedBy: 'createMilestoneSchema and updateMilestoneSchema.nameAr' },

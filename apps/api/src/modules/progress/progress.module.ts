@@ -41,6 +41,9 @@ import { AlertController } from './alerts/alert.controller.js';
 import { AlertReadService } from './alerts/alert-read.service.js';
 import { AlertRepository } from './alerts/alert.repository.js';
 import { evaluatorOf } from './alerts/evaluator.js';
+import { LookAheadController } from './look-ahead/look-ahead.controller.js';
+import { LookAheadRepository } from './look-ahead/look-ahead.repository.js';
+import { LookAheadService } from './look-ahead/look-ahead.service.js';
 import { MilestoneController } from './milestones/milestone.controller.js';
 import { MilestoneRepository } from './milestones/milestone.repository.js';
 import { MilestoneService } from './milestones/milestone.service.js';
@@ -57,6 +60,7 @@ const CLOCK = Symbol('PROGRESS_CLOCK');
     BaselineImportController,
     BaselineController,
     MilestoneController,
+    LookAheadController,
     AlertController,
   ],
   providers: [
@@ -141,6 +145,17 @@ const CLOCK = Symbol('PROGRESS_CLOCK');
           audit,
           outbox: new Outbox({ clock }),
           cursors,
+        }),
+    },
+    {
+      provide: LookAheadService,
+      inject: [AuditWriter, CLOCK],
+      useFactory: (audit: AuditWriter, clock: Clock) =>
+        new LookAheadService({
+          items: new LookAheadRepository(),
+          reads: evaluatorOf(new Outbox({ clock }), () => clock.now()).reads,
+          audit,
+          clock,
         }),
     },
     {
