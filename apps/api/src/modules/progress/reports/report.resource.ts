@@ -23,12 +23,12 @@ export async function reportOf(
 ): Promise<ResourceContext | undefined> {
   const parties = await loadPlanParties(principal.tenantId, projectId, principal.orgId);
   if (!parties?.participates) return undefined;
+  const isMain = parties.mainContractors.includes(principal.orgId);
+  if (principal.partyType === 'contractor' && !isMain) return undefined;
   const [first] = parties.mainContractors;
   if (first === undefined) {
     throw new ProgressCommandError('noMainContractor', 'The project has no main contractor.');
   }
-  const isMain = parties.mainContractors.includes(principal.orgId);
-  if (principal.partyType === 'contractor' && !isMain) return undefined;
   return {
     tenantId: principal.tenantId,
     projectId,

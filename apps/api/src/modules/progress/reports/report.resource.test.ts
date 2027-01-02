@@ -21,6 +21,14 @@ describe('the resource of a progress report', () => {
     await expect(resolve()).resolves.toBeUndefined();
   });
 
+  it('tells a contractor that is not a main contractor nothing, with no main contractor', async () => {
+    parties = { participates: true, mainContractors: [] };
+    principal.partyType = 'contractor';
+
+    await expect(resolve()).resolves.toBeUndefined();
+    principal.partyType = 'developer';
+  });
+
   it('belongs to the main contractor for a company that does', async () => {
     parties = { participates: true, mainContractors: ['main'] };
 

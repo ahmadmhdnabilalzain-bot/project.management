@@ -169,6 +169,11 @@ export const variationCommercial = pgTable(
     updatedByParticipantId: uuid('updated_by_participant_id').notNull(),
     updatedAt: createdAt('updated_at'),
     rowVersion: integer('row_version').notNull().default(1),
+    /**
+     * Part of what an approval signs. Every party reads the hash of the signed fields; without a
+     * value that only the money side reads, a company could guess the amount by trying numbers.
+     */
+    signingSalt: uuid('signing_salt').notNull().defaultRandom(),
   },
   (table) => [
     primaryKey({ name: 'variation_commercial_pk', columns: [table.tenantId, table.variationId] }),
