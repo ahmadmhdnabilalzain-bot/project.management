@@ -171,6 +171,7 @@ import {
   markReadRoute,
   unreadCountRoute,
 } from '@pm/contracts';
+import { COMPANY_BOOKS_ROUTES } from './modules/company-accounts/books.routes.js';
 import { DOCUMENT_ROUTES } from './modules/staff-documents/documents.routes.js';
 import {
   approveDeviceRoute,
@@ -331,6 +332,7 @@ export const COMPANY_ROUTES: readonly RouteContract[] = [
 export const API_ROUTES: readonly RouteContract[] = [
   ...ALL_ROUTES,
   ...DOCUMENT_ROUTES,
+  ...COMPANY_BOOKS_ROUTES,
   ...COMPANY_PEOPLE_ROUTES,
   ...PROJECT_SETUP_ROUTES,
   listProjectLocationsRoute,

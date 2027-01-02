@@ -65,6 +65,7 @@
     "@pm/contracts": "workspace:*",
     "@pm/doc-templates": "workspace:*",
     "@pm/forms": "workspace:*",
+    "@pm/ledger": "workspace:*",
     "@pm/policy": "workspace:*",
     "@pm/progress": "workspace:*",
     "@pm/regulations": "workspace:*",
