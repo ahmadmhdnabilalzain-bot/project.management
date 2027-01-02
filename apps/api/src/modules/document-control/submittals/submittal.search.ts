@@ -1,5 +1,5 @@
-import { and, desc, eq } from 'drizzle-orm';
-import { newestSeen, type SearchSource, storedWords } from '../../../platform/search/index.js';
+import { and, desc, eq, sql } from 'drizzle-orm';
+import { SEARCH_LIMITS, type SearchSource, storedWords } from '../../../platform/search/index.js';
 import { submittalAccess } from './submittal.access.js';
 import type { SubmittalRepository } from './submittal.repository.js';
 import { SUBMITTAL_RECORD_TYPE, submittalRevisions, submittals } from './submittal.schema.js';
@@ -13,8 +13,11 @@ export function submittalSearchSource(repository: SubmittalRepository): SearchSo
     kind: 'submittal',
     recordType: SUBMITTAL_RECORD_TYPE,
     find: async (tx, { principal, projectId }, match) => {
+      // A change to a draft is written on its revision alone, so that is the time that orders.
+      const changed = sql`(select max(r.updated_at) from ${submittalRevisions} r
+        where r.submittal_id = ${submittals.id} and r.state <> 'discarded')`;
       const candidates = await tx
-        .selectDistinct({ id: submittals.id, updatedAt: submittals.updatedAt })
+        .selectDistinct({ id: submittals.id, changed })
         .from(submittals)
         .innerJoin(submittalRevisions, eq(submittalRevisions.submittalId, submittals.id))
         .where(
@@ -23,27 +26,27 @@ export function submittalSearchSource(repository: SubmittalRepository): SearchSo
             match(submittals.ref, storedWords(submittals), storedWords(submittalRevisions)),
           ),
         )
-        .orderBy(desc(submittals.updatedAt));
-      if (candidates.length === 0) return [];
+        .orderBy(desc(changed))
+        .limit(SEARCH_LIMITS.candidatesReadPerKind);
       const access = submittalAccess(principal, projectId);
-      const seen = await newestSeen(
-        candidates.map((row) => row.id),
-        async (ids) => {
+      return {
+        ids: candidates.map((row) => row.id),
+        read: async (ids) => {
           const { items } = await repository.page(tx, projectId, {
             ids: [...ids],
             limit: ids.length,
           });
-          return items.filter((row) => access.mayView(row));
+          const seen = items.filter((row) => access.mayView(row));
+          return seen.map((row) => ({
+            id: row.id,
+            reference: row.ref,
+            titleEn: row.titleEn,
+            titleAr: row.titleAr,
+            body: [row.specSection, row.drawingRef, row.countryOfOrigin],
+            updatedAt: row.updatedAt,
+          }));
         },
-      );
-      return seen.map((row) => ({
-        id: row.id,
-        reference: row.ref,
-        titleEn: row.titleEn,
-        titleAr: row.titleAr,
-        body: [row.specSection, row.drawingRef, row.countryOfOrigin],
-        updatedAt: row.updatedAt,
-      }));
+      };
     },
   };
 }

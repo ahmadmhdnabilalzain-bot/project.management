@@ -280,16 +280,18 @@ describe('a record with a very long history', () => {
     await run('alter table rfi_entries disable trigger user');
     await run(
       `insert into rfi_entries (tenant_id, project_id, rfi_id, kind, body, lang, org_id,
-         created_by)
+         created_by, created_at)
        select tenant_id, project_id, id, 'reply',
          (select string_agg('w' || n || 'x' || w, ' ') from generate_series(1, 400) w),
-         'en', $2, $3
+         'en', $2, $3, now() + n * interval '1 millisecond'
          from rfis, generate_series(1, 300) n where id = $1`,
       [rfi, IDS.contractor, userOf('engineer')],
     );
     await run('alter table rfi_entries enable trigger user');
 
     expect(idsOf(await search('engineer', 'w7x11'), 'rfi')).toEqual([rfi]);
+    expect(idsOf(await search('engineer', 'w150x200'), 'rfi')).toEqual([rfi]);
+    expect(idsOf(await search('engineer', 'w300x400'), 'rfi')).toEqual([rfi]);
     expect(idsOf(await search('engineer', 'reflected ceiling'), 'drawing')).toEqual([drawing]);
   });
 });
@@ -408,8 +410,14 @@ describe('the limits', () => {
 async function expectSearchToFollowThePages(who: Person): Promise<number> {
   let opened = 0;
   for (const { words, kind, record, page, name } of CASES) {
-    const opens = (await call(who, 'GET', `${BASE}/${page}/${record()}`)).statusCode === 200;
+    const shown = await call(who, 'GET', `${BASE}/${page}/${record()}`);
     const response = await call(who, 'GET', `${BASE}/search?q=${encodeURIComponent(words)}`);
+    // A fault is not a refusal: two errors must never pass as "both hidden".
+    expect([200, 403, 404], `${who}: page of ${name}: ${shown.body}`).toContain(shown.statusCode);
+    expect([200, 403, 404], `${who}: search for ${name}: ${response.body}`).toContain(
+      response.statusCode,
+    );
+    const opens = shown.statusCode === 200;
     const found =
       response.statusCode === 200 &&
       idsOf(searchResponseSchema.parse(response.json()), kind).includes(record());
@@ -464,6 +472,125 @@ describe('a right that is lost', () => {
       } finally {
         await participation('active');
       }
+    },
+  );
+});
+
+// Last in the file: it adds a request that the tests above do not expect.
+describe('which requests the cap keeps', () => {
+  it('are the last changed, not the last created', async () => {
+    const { rows } = await run<{ wbsNodeId: string; locationNodeId: string }>(
+      `select wbs_node_id as "wbsNodeId", location_node_id as "locationNodeId"
+       from inspection_requests where id = $1`,
+      [inspection],
+    );
+    const later = await created('engineer', '/inspection-requests', {
+      disciplineCode: 'ARC',
+      ...rows[0],
+      noItpReason: 'No plan point covers this pour.',
+      notes: 'Bituminous coating on the second wall.',
+      lang: 'en',
+    });
+    await run('update inspection_requests set updated_at = now() where id = $1', [inspection]);
+    const usual = SEARCH_LIMITS.candidatesPerKind;
+    SEARCH_LIMITS.candidatesPerKind = 1;
+    try {
+      const found = await search('engineer', 'bituminous', '&kind=inspection');
+      expect(idsOf(found, 'inspection')).toEqual([inspection]);
+      expect(later.id).not.toBe(inspection);
+    } finally {
+      SEARCH_LIMITS.candidatesPerKind = usual;
+    }
+  });
+});
+
+describe('the answer and the order of what is kept', () => {
+  const capOfOne = async <T>(work: () => Promise<T>): Promise<T> => {
+    const usual = SEARCH_LIMITS.candidatesPerKind;
+    SEARCH_LIMITS.candidatesPerKind = 1;
+    try {
+      return await work();
+    } finally {
+      SEARCH_LIMITS.candidatesPerKind = usual;
+    }
+  };
+
+  /** A draft edit, as the person's own page sends it. */
+  const edit = async (url: string, body: object) => {
+    const { rowVersion } = (await call('engineer', 'GET', `${BASE}${url}`)).json<{
+      rowVersion: number;
+    }>();
+    const response = await call('engineer', 'PATCH', `${BASE}${url}`, {
+      body,
+      version: rowVersion,
+    });
+    expect(response.statusCode, response.body).toBe(200);
+  };
+
+  it('is kept by no browser or proxy', async () => {
+    const response = await call('engineer', 'GET', `${BASE}/search?q=membrane`);
+
+    expect(response.headers['cache-control']).toBe('no-store');
+  });
+
+  it('is the submittal whose revision changed last, not the one numbered last', async () => {
+    const draft = { kind: 'mas', titleEn: 'Terrazzo sample', disciplineCode: 'ARC' };
+    const older = await created('engineer', '/submittals', draft);
+    await created('engineer', '/submittals', draft);
+    await edit(`/submittals/${older.id}`, { titleEn: 'Terrazzo sample, honed' });
+
+    const found = await capOfOne(() => search('engineer', 'terrazzo', '&kind=submittal'));
+
+    expect(idsOf(found, 'submittal')).toEqual([older.id]);
+  });
+
+  it('shows the writer of a draft request the time of the last edit', async () => {
+    const { rows } = await run<{ wbsNodeId: string; locationNodeId: string }>(
+      `select wbs_node_id as "wbsNodeId", location_node_id as "locationNodeId"
+       from inspection_requests where id = $1`,
+      [inspection],
+    );
+    const request = await created('engineer', '/inspection-requests', {
+      disciplineCode: 'ARC',
+      ...rows[0],
+      noItpReason: 'No plan point covers this pour.',
+      notes: 'Screed on the terrace.',
+      lang: 'en',
+    });
+    await run(`update inspection_requests set created_at = '2020-01-01' where id = $1`, [
+      request.id,
+    ]);
+    await edit(`/inspection-requests/${request.id}`, { notes: 'Screed on the upper terrace.' });
+
+    const [hit] = (await search('engineer', 'terrace', '&kind=inspection')).groups[0]?.items ?? [];
+
+    expect(hit?.id).toBe(request.id);
+    expect(hit?.updatedAt.startsWith('2020')).toBe(false);
+  });
+
+  it.each(['the whole match', 'the partial match'])(
+    'is the record with every word, also where %s changed last',
+    async (newest) => {
+      const word = newest === 'the whole match' ? 'onyx' : 'mica';
+      const asked = {
+        question: 'Which one applies?',
+        lang: 'en',
+        disciplineCode: 'ARC',
+        addressedOrganisationId: IDS.consultant,
+      };
+      // The one written second is the one that changed last.
+      const subjects =
+        newest === 'the whole match'
+          ? [`${word} only`, `${word} plinth`]
+          : [`${word} plinth`, `${word} only`];
+      const ids = new Map<string, string>();
+      for (const subject of subjects) {
+        ids.set(subject, (await created('engineer', '/rfis', { ...asked, subject })).id);
+      }
+
+      const found = await capOfOne(() => search('engineer', `${word} plinth`, '&kind=rfi'));
+
+      expect(idsOf(found, 'rfi')).toEqual([ids.get(`${word} plinth`)]);
     },
   );
 });

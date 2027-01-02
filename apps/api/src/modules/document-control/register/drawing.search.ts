@@ -2,9 +2,10 @@ import { decide } from '@pm/policy';
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import {
   childWords,
-  SEARCH_LIMITS,
+  NO_CANDIDATES,
   type SearchSource,
   storedWords,
+  SEARCH_LIMITS,
 } from '../../../platform/search/index.js';
 import * as repository from './drawing.repository.js';
 import { registerContext } from './drawing.resource.js';
@@ -22,7 +23,7 @@ export function drawingSearchSource(): SearchSource {
     find: async (tx, { principal, projectId }, match) => {
       const resource = registerContext(principal, projectId);
       const { effect } = decide({ principal, permission: 'drawing:view', resource });
-      if (effect !== 'allow') return [];
+      if (effect !== 'allow') return NO_CANDIDATES;
       const candidates = await tx
         .select({ id: drawings.id })
         .from(drawings)
@@ -37,34 +38,32 @@ export function drawingSearchSource(): SearchSource {
           ),
         )
         .orderBy(desc(drawings.updatedAt))
-        .limit(SEARCH_LIMITS.candidatesPerKind);
-      if (candidates.length === 0) return [];
-      const seen = await repository.listDrawings(tx, {
+        .limit(SEARCH_LIMITS.candidatesReadPerKind);
+      return {
         ids: candidates.map((row) => row.id),
-        limit: candidates.length,
-      });
-      if (seen.length === 0) return [];
-      const revisions = await tx
-        .select({ id: drawingRevisions.drawingId, sheet: drawingRevisions.sheetNumber })
-        .from(drawingRevisions)
-        .where(
-          inArray(
-            drawingRevisions.drawingId,
-            seen.map(({ drawing }) => drawing.id),
-          ),
-        );
-      return seen.map(({ drawing }) => ({
-        id: drawing.id,
-        reference: drawing.ref,
-        titleEn: drawing.titleEn,
-        titleAr: drawing.titleAr,
-        body: [
-          ...new Set(
-            revisions.filter((revision) => revision.id === drawing.id).map((r) => r.sheet),
-          ),
-        ],
-        updatedAt: drawing.updatedAt,
-      }));
+        read: async (ids) => {
+          const seen = await repository.listDrawings(tx, { ids: [...ids], limit: ids.length });
+          if (seen.length === 0) return [];
+          const revisions = await tx
+            .select({ id: drawingRevisions.drawingId, sheet: drawingRevisions.sheetNumber })
+            .from(drawingRevisions)
+            .where(
+              inArray(
+                drawingRevisions.drawingId,
+                seen.map(({ drawing }) => drawing.id),
+              ),
+            );
+          const sheets = Map.groupBy(revisions, (revision) => revision.id);
+          return seen.map(({ drawing }) => ({
+            id: drawing.id,
+            reference: drawing.ref,
+            titleEn: drawing.titleEn,
+            titleAr: drawing.titleAr,
+            body: [...new Set(sheets.get(drawing.id)?.map((revision) => revision.sheet))],
+            updatedAt: drawing.updatedAt,
+          }));
+        },
+      };
     },
   };
 }
