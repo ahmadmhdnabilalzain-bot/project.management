@@ -23,6 +23,16 @@ export class ReporterListForbiddenError extends DomainError {
   }
 }
 
+export class ProjectWideForbiddenError extends DomainError {
+  constructor() {
+    super(
+      PROBLEM_CODES.siteSettingsReserved,
+      403,
+      'On this project the client or the host company sets this.',
+    );
+  }
+}
+
 export class NotReportingOrganisationError extends DomainError {
   constructor() {
     super(
