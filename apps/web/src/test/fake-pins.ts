@@ -16,7 +16,7 @@ import { blocker } from './fake-blockers';
 import { detail, fakeDrawings, type FakeDrawings } from './fake-drawings';
 
 /** Synthetic pins only. */
-const id = (tail: string) => `0190c7a1-0000-7000-8000-0000000${tail}`;
+export const id = (tail: string) => `0190c7a1-0000-7000-8000-0000000${tail}`;
 
 export function pin(changes: Partial<Pin> = {}): Pin {
   return {
@@ -49,6 +49,8 @@ export interface FakePins extends FakeDrawings {
   blockers?: BlockerResponse[];
   /** Makes creating, moving and removing fail. */
   changeFailure?: Error;
+  /** The register never ends, as one of more than a screen reads. */
+  hasEndlessBlockers?: boolean;
 }
 
 /** The drawing routes, with the pins of the sheet and the blockers that can be pinned. */
@@ -86,7 +88,10 @@ export function fakePins(server: FakePins = {}) {
         server.pins = [];
         return ok({ pinId: pin().id });
       case listBlockersRoute.operationId:
-        return ok({ items: server.blockers ?? [], nextCursor: null });
+        return ok({
+          items: server.blockers ?? [],
+          nextCursor: server.hasEndlessBlockers ? 'more' : null,
+        });
       default:
         return drawings.client.call(route, options);
     }
