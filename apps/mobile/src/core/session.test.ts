@@ -245,8 +245,18 @@ describe('a refresh token the app drops', () => {
     if (operation === 'read') secrets.read = broken;
     else secrets.remove = broken;
     await session.signOut().catch(() => undefined);
-    return { session, ended, calls };
+    return { session, ended, calls, secrets };
   }
+
+  it('finds no sign-in at a later start when the keystore would not delete it', async () => {
+    const { secrets } = await withBroken('remove');
+    const { fetch, calls } = fakeFetch(tokens);
+    const later = new Session({ installation: INSTALLATION, secrets, fetch, now: () => 0 });
+
+    expect(await later.isSignedIn()).toBe(false);
+    await expect(later.accessToken()).rejects.toBeInstanceOf(SignedOutError);
+    expect(calls).toHaveLength(0);
+  });
 
   it('leaves nobody signed in when the keystore cannot be read', async () => {
     const { session, ended, calls } = await withBroken('read');

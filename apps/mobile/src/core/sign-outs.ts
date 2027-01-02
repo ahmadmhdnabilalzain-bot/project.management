@@ -26,7 +26,9 @@ type Pending = z.infer<typeof pendingSchema>;
 export class SignOuts {
   /** Changes to the slots take turns. Nothing waits for the network inside one. */
   private readonly turn = serial();
-  private flushing: Promise<number> | null = null;
+  /** Passes over the network run one after another, with at most one more waiting. */
+  private readonly sending = serial();
+  private next: Promise<number> | null = null;
 
   constructor(
     private readonly deps: {
@@ -58,12 +60,16 @@ export class SignOuts {
     return (await this.slots()).filter((one) => one !== null).length;
   }
 
-  /** Sends what waits, and answers how many still do. A second call joins the first. */
+  /**
+   * Sends what waits, and answers how many still do. The pass that answers starts after the call,
+   * so it includes a sign-out noted while an earlier pass was still waiting for its answer.
+   */
   flush(): Promise<number> {
-    this.flushing ??= this.sendAll().finally(() => {
-      this.flushing = null;
+    this.next ??= this.sending(() => {
+      this.next = null;
+      return this.sendAll();
     });
-    return this.flushing;
+    return this.next;
   }
 
   private async sendAll(): Promise<number> {

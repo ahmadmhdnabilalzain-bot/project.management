@@ -141,6 +141,32 @@ describe('ending a sign-in at the sign-in server', () => {
     expect(await secrets.read('ending.0')).toContain('r6');
   });
 
+  it('sends one noted during a pass before answering the call that followed it', async () => {
+    let answer: (response: Response) => void = () => undefined;
+    const sent: string[] = [];
+    const signOuts = new SignOuts({
+      secrets: new MemoryStore(),
+      fetch: (_url, init) => {
+        sent.push(new URLSearchParams(init?.body as string).get('refresh_token') ?? '');
+        if (sent.length > 1) return Promise.resolve(ok());
+        return new Promise<Response>((resolve) => (answer = resolve));
+      },
+      now: () => 0,
+      report: () => undefined,
+    });
+    await signOuts.add(target('r1'));
+    const first = signOuts.flush();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+
+    await signOuts.add(target('r2'));
+    const second = signOuts.flush();
+    answer(ok());
+    await first;
+
+    expect(await second).toBe(0);
+    expect(sent).toEqual(['r1', 'r2']);
+  });
+
   it('sends one at a time when asked twice at once', async () => {
     const { signOuts, calls } = phone(ok);
     await signOuts.add(target('r1'));
