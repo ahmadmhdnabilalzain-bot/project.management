@@ -11,6 +11,9 @@ import {
   listDsrRoute,
   openDsrSectionRequestSchema,
   openDsrSectionRoute,
+  type MarkDsrNotReportingRequest,
+  markDsrNotReportingRequestSchema,
+  markDsrNotReportingRoute,
   putDsrWeatherRequestSchema,
   putDsrWeatherRoute,
   removeDsrWorkLineRoute,
@@ -175,6 +178,20 @@ export class ReportController {
     const principal = principalOf(request);
     const made = await this.sections.open(principal, projectId, reportId, body.organisationId);
     return answer(request, reply, made.family, made.created);
+  }
+
+  @Route(markDsrNotReportingRoute)
+  @RequirePermission('dsr:edit', dailyReportResource)
+  async markNotReporting(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', id) projectId: string,
+    @Param('reportId', id) reportId: string,
+    @Body(new ZodValidationPipe(markDsrNotReportingRequestSchema)) body: MarkDsrNotReportingRequest,
+  ): Promise<Dsr> {
+    const principal = principalOf(request);
+    const family = await this.sections.markNotReporting(principal, projectId, reportId, body);
+    return answer(request, reply, family, false);
   }
 
   @Route(updateDsrSectionRoute)
