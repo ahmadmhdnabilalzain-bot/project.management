@@ -7,6 +7,7 @@ import {
   type MaterialSample,
   type MaterialSampleChoices,
   completeAttachmentRoute,
+  confirmSubmittalDrawingRoute,
   createSignatureChallengeRoute,
   createAttachmentRoute,
   createSubmittalRoute,
@@ -355,6 +356,7 @@ export function fakeSubmittals(server: FakeSubmittals = {}) {
             });
       case completeAttachmentRoute.operationId:
         return ok(attachment({ id: id('0a009'), status: 'quarantined' }));
+      case confirmSubmittalDrawingRoute.operationId:
       case setSubmittalFileRoute.operationId:
       case removeSubmittalFileRoute.operationId:
       case createSubmittalRoute.operationId:

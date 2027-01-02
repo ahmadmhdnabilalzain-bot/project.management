@@ -1,3 +1,4 @@
+import { hashEnvelope } from './envelope.js';
 import { describe, expect, it } from 'vitest';
 
 import { verifyBundle } from './bundle.js';
@@ -127,6 +128,7 @@ async function threeSignatures(): Promise<{ last: Fixture; s2: ChainLink; s1: Ch
 }
 
 function tampered(link: ChainLink, patch: Record<string, unknown>): ChainLink {
+  if (!('envelope' in link)) throw new Error('fixture');
   return { envelope: { ...(link.envelope as Record<string, unknown>), ...patch } };
 }
 
@@ -221,5 +223,56 @@ describe('the chain is rebuilt from the envelopes', () => {
     expect(result.verdict).toBe('invalid');
     // Extra or missing fields on a link are refused by the bundle format itself.
     expect(['CHAIN_BROKEN', 'BUNDLE_INVALID']).toContain(result.findings[0]?.code);
+  });
+
+  const withheld = (link: unknown, position: number) => {
+    const envelope = (link as { envelope: Parameters<typeof hashEnvelope>[0] }).envelope;
+    return {
+      withheld: {
+        position,
+        evidenceSha256: hashEnvelope(envelope),
+        signedBy: 'Another company',
+        signedAt: '2026-12-01T08:00:00.000Z',
+        note: 'Held by the company that signed.',
+      },
+    };
+  };
+
+  it('proves a withheld link by its digest, and says what it cannot prove behind it', async () => {
+    const { last, s2, s1 } = await threeSignatures();
+
+    const result = offline(last, [withheld(s2, 2), s1]);
+
+    expect(result.verdict).toBe('indeterminate');
+    expect(result.findings.map((finding) => [finding.code, finding.severity])).toEqual([
+      ['CHAIN_LINK_WITHHELD', 'informational'],
+      ['STEP_NOT_CHECKED', 'informational'],
+    ]);
+  });
+
+  it('refuses a withheld link whose digest is not the one the seal points to', async () => {
+    const { last, s1 } = await threeSignatures();
+
+    const result = offline(last, [withheld(s1, 2), s1]);
+
+    expect(result.findings.map((finding) => finding.code)).toContain('CHAIN_BROKEN');
+    expect(result.verdict).toBe('invalid');
+  });
+
+  it('refuses a chain cut short behind a withheld link, which its position gives away', async () => {
+    const { last, s2 } = await threeSignatures();
+
+    const result = offline(last, [withheld(s2, 2)]);
+
+    expect(result.verdict).toBe('invalid');
+    expect(result.findings.map((finding) => finding.code)).toContain('CHAIN_BROKEN');
+  });
+
+  it('still walks the whole links behind one that is withheld', async () => {
+    const { last, s2, s1 } = await threeSignatures();
+
+    const result = offline(last, [withheld(s2, 2), s1, s1]);
+
+    expect(result.verdict).toBe('invalid');
   });
 });

@@ -37,7 +37,7 @@ const WORKER = {
   EVENTS_VERIFY_PUBLIC_KEYS: 'k1:cHVibGlj',
   ATTACHMENT_ORPHAN_SWEEP: 'off',
   WORKFLOW_TIMERS: 'off',
-  MODULES_DISABLED: 'quality,document-control,samples',
+  MODULES_DISABLED: 'quality,document-control,samples,tendering',
 };
 /** No scan and no document jobs, as only a demo may run: nothing needs the file bucket. */
 const WITHOUT_FILES = {
