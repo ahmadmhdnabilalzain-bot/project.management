@@ -19,7 +19,7 @@ export interface ShippedForm {
 }
 
 export interface ShippedChecklist extends ShippedForm {
-  readonly document: ReturnType<typeof checklist>;
+  readonly document: ReturnType<typeof checklist> | typeof consultantSiteInspection;
 }
 
 const housekeeping = checklist({
