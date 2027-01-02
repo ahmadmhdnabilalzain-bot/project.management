@@ -6,7 +6,7 @@ passes on the strength of reading the code.
 
 **Proven: 39 of the 174 slices of release 1.**
 
-**Rows:** 43 passed, 1 failed, 49 not proven.
+**Rows:** 43 passed, 1 failed, 50 not proven.
 
 ## How the product is run
 
@@ -137,7 +137,8 @@ One project, `MT1` Marina Tower, with a structure of ten rows imported by the op
 | Who receives minutes (#671) | Walked on package 4, not on main. A meeting held, minutes written (money refused) and issued: the client, the consultant chair and the invited contractor read them; drafts are not shown before issue; people and companies not invited get not found. Not walked: a company holding two places, which is the corrected case. | not proven | `03a0113c5`, 2 January 2027 (package 4, not on main) | - |
 | Blocker steps (#678) | Walked on package 4, not on main. A site engineer raises a blocker offline on a 390 px phone and it is sent on reconnect; only the holder acknowledges and resolves, the held-up side confirms; others are refused or get not found. Seen: after the later send the form is empty and no "sent" message is visible 15 seconds on. | not proven | `03a0113c5`, 2 January 2027 (package 4, not on main) | - |
 | Ended membership (#703) | Walked on package 4, not on main. A person with the HR company role is removed by the company administrator: no company role stays on the membership and the session ends. Another company's person cannot remove them. | not proven | `03a0113c5`, 2 January 2027 (package 4, not on main) | - |
-| Only the owner rejects a priced variation (#688) | Walked on package 4, not on main. The consultant's rejection of a priced variation is refused with the reason; passing it on works and it waits for the owner. Package 4 has no variation screen. Not walked: the deviation decision (#584). | not proven | `03a0113c5`, 2 January 2027 (package 4, not on main) | - |
+| Only the owner rejects a priced variation (#688) | Walked on package 4, not on main. The consultant's rejection of a priced variation is refused with the reason; passing it on works and it waits for the owner. Package 4 has no variation screen. | not proven | `03a0113c5`, 2 January 2027 (package 4, not on main) | - |
+| Deviation assessment and decision (#584) | Walked on package 4, not on main. The contractor raises a substitution and states its cost; the resident engineer starts the assessment (refused until the clause is named, and until the consultant has a project director or design manager); the design manager assesses; it waits for the owner, whose unsigned approval and rejection are refused. Not walked: the signed owner decision, which needs a second factor these people do not have. | not proven | `03a0113c5`, 2 January 2027 (package 4, not on main) | - |
 
 ## Screen sweep
 
