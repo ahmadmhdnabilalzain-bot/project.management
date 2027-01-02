@@ -42,7 +42,7 @@ export function ActionMenu({
       <IconButton
         ref={triggerRef}
         label={label}
-        icon={<MoreIcon className="size-5" />}
+        icon={<MoreIcon className="size-6 shrink-0" />}
         aria-expanded={isOpen}
         aria-controls={panelId}
         onClick={toggle}

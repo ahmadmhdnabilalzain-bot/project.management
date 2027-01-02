@@ -107,7 +107,10 @@ export function ConversationView({
         >
           <ChevronIcon className="size-5 -scale-x-100 rtl:scale-x-100" />
         </Link>
-        {other === null ? <ChannelMark /> : <PersonAvatar id={other.userId} name={other.name} />}
+        {/* On a phone the name needs the room. */}
+        <span className="max-md:hidden">
+          {other === null ? <ChannelMark /> : <PersonAvatar id={other.userId} name={other.name} />}
+        </span>
         <div className="min-w-0 flex-1">
           {/* The name is cut by its own direction, and stands at the page's start. */}
           <h2 className="flex text-lg font-semibold">
