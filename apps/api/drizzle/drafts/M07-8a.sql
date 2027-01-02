@@ -1,7 +1,7 @@
 -- M07-8a (ITP-1): inspection and test plans and their points (design 04-itp §2). The tables are
 -- generated from platform/database/schema/itps.ts; then FORCE, the guards and the grants.
--- Restore: before any plan is approved, drop the two tables and the two functions; after one,
--- restore the pre-migration backup.
+-- Restore: before any plan is approved, drop the two tables and the functions itp_guard,
+-- itp_starts_as_draft and itp_point_needs_draft; after one, restore the pre-migration backup.
 CREATE TABLE "itp" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"tenant_id" uuid NOT NULL,
