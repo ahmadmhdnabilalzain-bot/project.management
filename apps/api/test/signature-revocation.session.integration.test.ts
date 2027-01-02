@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   call,
   count,
+  fixture,
   run,
   signedReturn,
   startSignedReviewWorld,
@@ -14,6 +15,13 @@ import {
   type Person,
   users,
 } from './support/signed-review-world.js';
+import {
+  bothAtOnce,
+  insertedAs,
+  requestRow,
+  revocationRow,
+  type RevokedSignature,
+} from './support/revocation-writes.js';
 
 beforeAll(startSignedReviewWorld);
 afterAll(stopSignedReviewWorld);
@@ -112,6 +120,83 @@ describe('revoking the signature of a review', () => {
       [signatureId],
     );
     expect(told).toHaveLength(1);
+  });
+
+  it('is refused by the database in another company’s name, or in the signer’s', async () => {
+    const signatureId = await signedSignature();
+    const { rows } = await run(
+      `select e.id, e.tenant_id, e.project_id, e.record_type, e.record_id, e.signer_user_id,
+              e.signer_org_id, k.kid
+         from grt_signature_event e join signature_key k on k.tenant_id = e.tenant_id
+        where e.id = $1 limit 1`,
+      [signatureId],
+    );
+    const signature = rows[0] as RevokedSignature & {
+      signer_user_id: string;
+      signer_org_id: string;
+      kid: string;
+    };
+    const { rows: people } = await run(
+      `select u.id as user_id, p.organisation_id
+         from users u
+         join project_members m on m.user_id = u.id
+         join participants p on p.id = m.participant_id
+        where u.id = any($1)`,
+      [[users.get('designLead'), users.get('manager')]],
+    );
+    const organisationOf = (userId: string) =>
+      (people as { user_id: string; organisation_id: string }[]).find(
+        (row) => row.user_id === userId,
+      )?.organisation_id ?? '';
+    const own = signature.signer_org_id;
+    const colleague = users.get('designLead') ?? '';
+    const signer = signature.signer_user_id;
+    // The company that sent the submittal: it holds a grant on the record, so the grant lets its
+    // rows through and only the rule on whose signature it is stands in the way.
+    const outsider = users.get('manager') ?? '';
+    const other = organisationOf(outsider);
+    expect(organisationOf(colleague)).toBe(own);
+    expect(other).not.toBe(own);
+    const pool = fixture.postgres.adminPool;
+    const ask = (scope: string, by: string, organisationId = scope) =>
+      insertedAs(
+        pool,
+        scope,
+        'grt_signature_revocation_request',
+        requestRow(signature, { by, organisationId }),
+      );
+    const write = (scope: string, by: string, second: string | null, organisationId = scope) =>
+      insertedAs(
+        pool,
+        scope,
+        'grt_signature_revocation',
+        revocationRow(signature, { by, organisationId, second, sealKid: signature.kid }),
+      );
+
+    expect(await ask(own, colleague)).toBe('inserted');
+    expect(await ask(own, signer)).toBe('42501');
+    expect(await ask(other, outsider)).toBe('42501');
+    expect(await ask(own, colleague, other)).toBe('42501');
+
+    expect(await write(own, colleague, outsider)).toBe('inserted');
+    expect(await write(own, signer, colleague)).toBe('42501');
+    expect(await write(own, colleague, signer)).toBe('42501');
+    expect(await write(other, outsider, null)).toBe('42501');
+    expect(await write(own, colleague, null, other)).toBe('42501');
+  });
+
+  it('answers one of two requests made at the same time, and tells the other it is done', async () => {
+    const signatureId = await signedSignature();
+    const ask = async () => (await revoke('designLead', signatureId)).statusCode;
+
+    const answers = await bothAtOnce(
+      fixture.postgres.adminPool,
+      'grt_signature_revocation',
+      ask,
+      ask,
+    );
+
+    expect(answers.sort()).toEqual([200, 422]);
   });
 
   it('verifies as invalid when the stored revocation no longer matches its seal', async () => {

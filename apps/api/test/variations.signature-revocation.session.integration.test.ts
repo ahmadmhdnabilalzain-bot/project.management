@@ -2,9 +2,16 @@
  * The signature of an approved variation is revoked only by two people of the signer's company, and
  * the database itself refuses a revocation in another name or by the signer.
  */
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import type { SignatureRevocation, SignatureVerification } from '@pm/contracts';
 import { describe, expect, it } from 'vitest';
+import {
+  bothAtOnce,
+  insertedAs,
+  requestRow,
+  revocationRow,
+  type RevokedSignature,
+} from './support/revocation-writes.js';
 import { seatsOn } from './support/seats.js';
 import {
   BASE,
@@ -37,9 +44,7 @@ async function representative() {
   return person;
 }
 
-interface Signature {
-  readonly id: string;
-  readonly record_id: string;
+interface Signature extends RevokedSignature {
   readonly signer_user_id: string;
   readonly signer_org_id: string;
 }
@@ -48,7 +53,8 @@ async function approvedSignature(): Promise<Signature> {
   const variation = await awaitingOwner();
   await signed(variation, 'approved', 'approve_record');
   const { rows } = await run(
-    `select id, record_id, signer_user_id, signer_org_id from signature_event where record_id = $1`,
+    `select id, tenant_id, project_id, record_type, record_id, signer_user_id, signer_org_id
+       from signature_event where record_id = $1`,
     [variation.id],
   );
   return rows[0] as Signature;
@@ -72,42 +78,6 @@ const statusOf = async (answer: ReturnType<typeof revoke>) => {
 const rowsOf = async (table: string, signatureId: string) =>
   (await run(`select * from ${table} where signature_event_id = $1`, [signatureId]))
     .rows as unknown[];
-
-/** One insert as the application would make it for this company; the code of what stopped it. */
-async function insertedAs(organisationId: string, signature: Signature, requestedBy: string) {
-  const client = await fixture.adminPool.connect();
-  try {
-    await client.query('begin');
-    await client.query('set local role pm_app');
-    for (const [name, value] of [
-      ['app.tenant_id', TENANT],
-      ['app.project_id', PROJECT],
-      ['app.party_org_id', organisationId],
-    ]) {
-      await client.query('select set_config($1, $2, true)', [name, value]);
-    }
-    await client.query(
-      `insert into signature_revocation_request (id, tenant_id, project_id, record_type, record_id,
-         signature_event_id, reason_code, requested_by, requested_by_org_id)
-       values ($1, $2, $3, 'variation', $4, $5, 'fraud_suspected', $6, $7)`,
-      [
-        randomUUID(),
-        TENANT,
-        PROJECT,
-        signature.record_id,
-        signature.id,
-        requestedBy,
-        organisationId,
-      ],
-    );
-    return 'inserted';
-  } catch (error) {
-    return (error as { code: string }).code;
-  } finally {
-    await client.query('rollback');
-    client.release();
-  }
-}
 
 describe('revoking the signature of an approval', () => {
   it('needs a second person of the signer’s company, asking for the same reason', async () => {
@@ -181,14 +151,62 @@ describe('revoking the signature of an approval', () => {
 
   it('is refused by the database in another company’s name, or in the signer’s', async () => {
     const signature = await approvedSignature();
-    const colleague = await representative();
-    const outsider = who.manager.organisationId;
+    const colleague = (await representative()).userId;
+    const another = (await representative()).userId;
+    const signer = signature.signer_user_id;
+    const own = signature.signer_org_id;
+    const other = who.manager.organisationId;
+    const { rows } = await run(`select kid from signature_key where tenant_id = $1 limit 1`, [
+      TENANT,
+    ]);
+    const sealKid = (rows[0] as { kid: string }).kid;
+    const ask = (scope: string, by: string, organisationId = scope) =>
+      insertedAs(
+        fixture.adminPool,
+        scope,
+        'signature_revocation_request',
+        requestRow(signature, { by, organisationId }),
+      );
+    const write = (scope: string, by: string, second: string | null, organisationId = scope) =>
+      insertedAs(
+        fixture.adminPool,
+        scope,
+        'signature_revocation',
+        revocationRow(signature, { by, organisationId, second, sealKid }),
+      );
 
-    expect(await insertedAs(signature.signer_org_id, signature, colleague.userId)).toBe('inserted');
-    expect(await insertedAs(signature.signer_org_id, signature, signature.signer_user_id)).toBe(
-      '42501',
+    expect(await ask(own, colleague)).toBe('inserted');
+    expect(await ask(own, signer)).toBe('42501');
+    expect(await ask(other, who.manager.userId)).toBe('42501');
+    expect(await ask(own, colleague, other)).toBe('42501');
+
+    expect(await write(own, colleague, another)).toBe('inserted');
+    expect(await write(own, signer, colleague)).toBe('42501');
+    expect(await write(own, colleague, signer)).toBe('42501');
+    expect(await write(other, who.manager.userId, null)).toBe('42501');
+    expect(await write(own, colleague, null, other)).toBe('42501');
+  });
+
+  it.each([
+    ['two people of the signer’s company', 2, 'revoked'],
+    ['one person twice', 1, 'awaiting_second_person'],
+  ])('takes %s asking at the same time one after the other', async (_who, people, last) => {
+    const signature = await approvedSignature();
+    const first = await representative();
+    const second = people === 2 ? await representative() : first;
+    const ask = (person: typeof first) => () =>
+      statusOf(revoke(person, signature.id, 'fraud_suspected'));
+
+    const answers = await bothAtOnce(
+      fixture.adminPool,
+      'signature_revocation_request',
+      ask(first),
+      ask(second),
     );
-    expect(await insertedAs(outsider, signature, who.manager.userId)).toBe('42501');
+
+    expect(answers.sort()).toEqual(['awaiting_second_person', last].sort());
+    expect(await rowsOf('signature_revocation_request', signature.id)).toHaveLength(1);
+    expect(await rowsOf('signature_revocation', signature.id)).toHaveLength(people - 1);
   });
 
   it('keeps a revocation as it was written', async () => {
