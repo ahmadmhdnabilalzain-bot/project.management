@@ -16,11 +16,14 @@ const MS_PER_DAY = MINUTES_PER_DAY * MS_PER_MINUTE;
 const UAE_OFFSET_MINUTES = 240;
 
 export function dayNumber(date: IsoDate): number {
+  if (!isCalendarDate(date)) throw new PayrollError('date', `is not a calendar date: ${date}`);
+  return Date.parse(`${date}T00:00:00.000Z`) / MS_PER_DAY;
+}
+
+/** False for text of another shape and for a day no calendar has, such as 30 February. */
+export function isCalendarDate(date: string): boolean {
   const ms = Date.parse(`${date}T00:00:00.000Z`);
-  if (Number.isNaN(ms) || new Date(ms).toISOString().slice(0, 10) !== date) {
-    throw new PayrollError('date', `is not a calendar date: ${date}`);
-  }
-  return ms / MS_PER_DAY;
+  return !Number.isNaN(ms) && new Date(ms).toISOString().slice(0, 10) === date;
 }
 
 export function dateOfDayNumber(day: number): IsoDate {

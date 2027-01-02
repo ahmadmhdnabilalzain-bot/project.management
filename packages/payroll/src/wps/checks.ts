@@ -3,7 +3,7 @@
  * on a layout no official specification confirms. A problem names the person and the field, never
  * a value: problems reach screens and logs.
  */
-import { datesOfMonth, type IsoDate } from '../dates.js';
+import { datesOfMonth, isCalendarDate, type IsoDate } from '../dates.js';
 import type { PayLine } from '../pay-line.js';
 import { isUnsupportedZone, type ProjectZone } from '../zone.js';
 
@@ -29,7 +29,7 @@ export interface SalaryFileInput {
   /** `HHMM`. */
   readonly createdAt: string;
   readonly reference?: string;
-  /** Every project the people of the file worked on in the month. */
+  /** Every project the people of the file worked on in the month; never empty. */
   readonly projectZones: readonly ProjectZone[];
   readonly employees: readonly SalaryFileEmployee[];
 }
@@ -38,7 +38,8 @@ export type SalaryFileProblem =
   | { readonly code: 'zone_not_supported' | 'no_employees' }
   | { readonly code: 'field_invalid'; readonly field: string; readonly ref?: string }
   | {
-      readonly code: 'line_not_ready' | 'duplicate_person' | 'nothing_to_pay';
+      readonly code:
+        'line_not_ready' | 'line_of_another_month' | 'duplicate_person' | 'nothing_to_pay';
       readonly ref: string;
     };
 
@@ -61,6 +62,7 @@ const invalid = (fields: readonly (readonly [string, boolean])[], ref?: string) 
 
 function employeeProblems(
   person: SalaryFileEmployee,
+  month: string,
   monthDates: readonly IsoDate[],
 ): SalaryFileProblem[] {
   const { ref, line, payStart, payEnd } = person;
@@ -74,6 +76,7 @@ function employeeProblems(
     ],
     ref,
   );
+  if (line.month !== month) problems.push({ code: 'line_of_another_month', ref });
   if (line.status !== 'ready' || line.netFils === null) {
     problems.push({ code: 'line_not_ready', ref });
   } else if (line.netFils <= 0) {
@@ -98,14 +101,16 @@ export function salaryFileProblems(input: SalaryFileInput): SalaryFileProblem[] 
     ['employerId', EMPLOYER_ID.test(input.employerId)],
     ['employerRoutingCode', ROUTING.test(input.employerRoutingCode)],
     ['createdAt', TIME.test(input.createdAt)],
-    ['createdOn', /^\d{4}-\d{2}-\d{2}$/u.test(input.createdOn)],
+    ['createdOn', isCalendarDate(input.createdOn)],
+    // With no project named, nothing shows which employment law applies.
+    ['projectZones', input.projectZones.length > 0],
     ['reference', REFERENCE.test(input.reference ?? '')],
   ]);
   if (input.projectZones.some(isUnsupportedZone)) problems.push({ code: 'zone_not_supported' });
   if (input.employees.length === 0) problems.push({ code: 'no_employees' });
   return [
     ...problems,
-    ...input.employees.flatMap((person) => employeeProblems(person, monthDates)),
+    ...input.employees.flatMap((person) => employeeProblems(person, input.month, monthDates)),
     ...duplicates(input.employees),
   ];
 }

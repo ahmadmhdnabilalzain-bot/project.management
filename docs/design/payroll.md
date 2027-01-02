@@ -206,7 +206,8 @@ stateDiagram-v2
   Bank. It is **unverified**. It lives in a versioned template (`wps.sif.layout_version`), and the
   screen says "check with your bank" until a professional confirms the layout.
 - Checks before export: lengths, dates, counts, totals equal the sum of parts, no negatives, one
-  month, no person twice, every person with a labour card number and account.
+  month, no person twice, every person with a labour card number and account. Every line must
+  be of the month of the file, and the file must name its projects and a real day of making.
 - A project in DIFC or ADGM is refused: their employment law has no rule pack, and the federal
   figures must not stand in for it.
 - A file made from unverified rules starts with a line that says it is not for submission, so that
