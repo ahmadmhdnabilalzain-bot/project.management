@@ -74,7 +74,8 @@ export class StatisticsService {
     const shown = all
       ? new Set(companies.map((company) => company.organisationId))
       : await hoursOf(tx, repository, companies, principal.orgId);
-    const showsTotal = all || totalHidesOthers(months, [...hours, ...cases, ...nearMisses], shown);
+    const showsTotal =
+      all || totalHidesOthers(months, { hours, incidents: [...cases, ...nearMisses] }, shown);
     const counted = new Set([...hours, ...cases, ...nearMisses].map((one) => one.organisationId));
     const of = <Row extends { organisationId: string }>(rows: readonly Row[], id: string) =>
       rows.filter((row) => row.organisationId === id);

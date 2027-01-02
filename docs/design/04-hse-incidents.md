@@ -554,7 +554,7 @@ A rate is not shown when `H` is zero or the hours are missing for any month of t
 
 ### 6.2 Scope and visibility
 
-- **Project figures** are visible to the holders of `hsekpi:view` of the developer and consultant classes. To a contractor only where they give no other company away: in every month of the period at least three companies reported, and not exactly one of them is one it cannot read. They contain counts and rates, no names, no medical values, no amounts.
+- **Project figures** are visible to the holders of `hsekpi:view` of the developer and consultant classes. To a contractor only where they give no other company away: in every month of the period the hours of at least three companies are in it, and neither among those, nor among them and the incident reporters together, is exactly one a company it cannot read. They contain counts and rates, no names, no medical values, no amounts.
 - **Per-organisation figures** (the hours and cases of one organisation) are visible to the project's HSE roles of the developer class and the consultant class, to the organisation itself (A2), and to the main contractor that enters its hours. A contractor never reads another contractor's figures.
 - A rate over a very small `H` is unstable. The UI shows the counts next to it and a note when `H` is under 100,000 hours (display rule, not a statutory one).
 

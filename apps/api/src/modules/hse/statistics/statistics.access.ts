@@ -99,21 +99,26 @@ export function requiredFor(
     ]);
 }
 
+/** The companies behind the rows of one month. */
+const companiesIn = (rows: readonly Dated[], month: string): string[] => [
+  ...new Set(rows.filter((row) => row.month === month).map((row) => row.organisationId)),
+];
+
 /**
- * Whether the project total may be shown to a company that does not read every company: in every
- * month at least three companies reported, and no single one of those it cannot see could be
- * worked out by subtraction.
+ * Whether the project total may be shown to a company that does not read every company. In every
+ * month the hours of at least three companies are in it, and no single company that the reader
+ * cannot see could be worked out by subtraction, from the hours or from the incidents. An incident
+ * reporter without hours (a consultant) is no cover for another company's hours.
  */
 export function totalHidesOthers(
   months: readonly string[],
-  reports: readonly Dated[],
+  rows: { readonly hours: readonly Dated[]; readonly incidents: readonly Dated[] },
   seen: ReadonlySet<string>,
 ): boolean {
+  const unseen = (companies: readonly string[]) => companies.filter((id) => !seen.has(id)).length;
   return months.every((month) => {
-    const reported = new Set(
-      reports.filter((one) => one.month === month).map((one) => one.organisationId),
-    );
-    const unseen = [...reported].filter((id) => !seen.has(id));
-    return reported.size >= 3 && unseen.length !== 1;
+    const withHours = companiesIn(rows.hours, month);
+    const anyRow = companiesIn([...rows.hours, ...rows.incidents], month);
+    return withHours.length >= 3 && unseen(withHours) !== 1 && unseen(anyRow) !== 1;
   });
 }
