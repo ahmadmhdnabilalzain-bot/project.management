@@ -21,6 +21,7 @@
     "install:lists": "tsx src/installation-setup/cli/install-lists.ts",
     "import:structure": "tsx src/installation-setup/cli/import-structure.ts",
     "audit:verify": "tsx src/platform/audit/cli/verify-chain.ts",
+    "audit:export": "tsx src/platform/audit/cli/export-chain.ts",
     "calendar": "tsx src/platform/calendar/cli/manage-calendar.ts",
     "workflow:stuck": "tsx src/modules/platform/workflow/cli/find-stuck.ts",
     "keys:canary": "tsx src/platform/crypto/cli/key-canary.ts",
