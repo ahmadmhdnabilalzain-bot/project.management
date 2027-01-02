@@ -21,6 +21,9 @@ REQUIRED = (
 CHEAP = REQUIRED[:4]
 DRAFT_JOB = "draft-checks"
 NOT_DRAFT = "!github.event.pull_request.draft"
+# The required checks that a change without code may pass by.
+CODE = REQUIRED[4:]
+SKIP = "${{ needs.changes.result == 'success' && needs.changes.outputs.code == 'false' }}"
 
 
 def name_of(job: str) -> str:
@@ -52,6 +55,24 @@ class DraftTests(unittest.TestCase):
                 self.assertEqual(self.jobs[job]["name"], name_of(job))
         named = [body.get("name", key) for key, body in self.jobs.items() if key not in REQUIRED]
         self.assertEqual([name for name in named if name in REQUIRED], [])
+
+    def test_a_required_job_is_skipped_on_a_draft_and_at_no_other_time(self) -> None:
+        # GitHub does not evaluate the name of a job it skips. Skipped for any other reason, the
+        # check would never report under its name, and the pull request could not be merged.
+        for job in CHEAP:
+            with self.subTest(job):
+                self.assertEqual(self.jobs[job]["if"], f"${{{{ {NOT_DRAFT} }}}}")
+        for job in CODE:
+            with self.subTest(job):
+                self.assertEqual(self.jobs[job]["if"], f"${{{{ !cancelled() && {NOT_DRAFT} }}}}")
+
+    def test_a_change_without_code_passes_by_the_steps_and_anything_unknown_runs_them(self) -> None:
+        for job in CODE:
+            with self.subTest(job):
+                self.assertIn("changes", self.jobs[job]["needs"])
+                self.assertEqual(self.jobs[job]["env"]["SKIP"], SKIP)
+                for step in self.jobs[job]["steps"]:
+                    self.assertEqual(step["if"], "env.SKIP != 'true'")
 
     def test_every_job_but_the_draft_one_stays_away_from_a_draft(self) -> None:
         for key, job in self.jobs.items():

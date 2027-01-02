@@ -38,11 +38,11 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Decides which job groups a pull request needs, so docs-only PRs skip the
-  # code jobs (CI capacity is limited). The dependent jobs below FAIL CLOSED:
-  # if this job does not succeed they run anyway. GitHub reports a job skipped
-  # by `if` as success for a required check, so a broken classifier must make
-  # jobs run, never skip them. Job ids stay unchanged so required checks report.
+  # Decides which job groups a pull request needs, so docs-only PRs skip the code work (CI
+  # capacity is limited). Everything here FAILS CLOSED: if this job does not succeed, the work
+  # runs. GitHub counts a skipped job as a passed required check, and does not evaluate the name
+  # of a job it skips. So the four code checks always start on a ready pull request, and pass
+  # their steps by where there is no code; the other jobs are skipped as a whole.
   changes:
     name: changes
     if: ${{ !github.event.pull_request.draft }}
@@ -371,51 +371,61 @@ jobs:
   lint:
     name: ${{ github.event.pull_request.draft && 'lint (not run on a draft)' || 'lint' }}
     needs: changes
-    # Fail closed: run unless `changes` succeeded AND said code is 'false'. An empty or unknown output also runs the job.
-    if: ${{ !cancelled() && !github.event.pull_request.draft && (needs.changes.result != 'success' || needs.changes.outputs.code != 'false') }}
+    if: ${{ !cancelled() && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
+      SKIP: ${{ needs.changes.result == 'success' && needs.changes.outputs.code == 'false' }}
       TURBO_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.SKIP != 'true'
         with:
           persist-credentials: false
       # No `version:` input: pnpm/action-setup reads the packageManager field in
       # package.json, so local, CI and Corepack agree on one pnpm version.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: env.SKIP != 'true'
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: env.SKIP != 'true'
         with:
           node-version-file: .nvmrc
           cache: pnpm
       - name: Install dependencies
+        if: env.SKIP != 'true'
         run: pnpm install --frozen-lockfile
       - name: ESLint and Prettier
+        if: env.SKIP != 'true'
         run: pnpm lint
 
   typecheck:
     name: ${{ github.event.pull_request.draft && 'typecheck (not run on a draft)' || 'typecheck' }}
     needs: changes
-    # Fail closed: run unless `changes` succeeded AND said code is 'false'. An empty or unknown output also runs the job.
-    if: ${{ !cancelled() && !github.event.pull_request.draft && (needs.changes.result != 'success' || needs.changes.outputs.code != 'false') }}
+    if: ${{ !cancelled() && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
+      SKIP: ${{ needs.changes.result == 'success' && needs.changes.outputs.code == 'false' }}
       TURBO_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.SKIP != 'true'
         with:
           persist-credentials: false
       # No `version:` input: pnpm/action-setup reads the packageManager field in
       # package.json, so local, CI and Corepack agree on one pnpm version.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: env.SKIP != 'true'
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: env.SKIP != 'true'
         with:
           node-version-file: .nvmrc
           cache: pnpm
       - name: Install dependencies
+        if: env.SKIP != 'true'
         run: pnpm install --frozen-lockfile
       - name: Type-check
+        if: env.SKIP != 'true'
         run: pnpm typecheck
 
   # The whole suite, in parts that run at the same time. `test` below is the one required check.
@@ -487,13 +497,15 @@ jobs:
   test:
     name: ${{ github.event.pull_request.draft && 'test (not run on a draft)' || 'test' }}
     needs: [changes, test-parts]
-    # Same condition as the parts, so a change without code skips both. Any part that did not
-    # succeed, a cancelled or skipped one included, fails this check.
-    if: ${{ !cancelled() && !github.event.pull_request.draft && (needs.changes.result != 'success' || needs.changes.outputs.code != 'false') }}
+    if: ${{ !cancelled() && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    env:
+      SKIP: ${{ needs.changes.result == 'success' && needs.changes.outputs.code == 'false' }}
     steps:
+      # Any part that did not succeed, a cancelled or skipped one included, fails this check.
       - name: Every part passed
+        if: env.SKIP != 'true'
         env:
           RESULT: ${{ needs.test-parts.result }}
         run: |
@@ -503,26 +515,31 @@ jobs:
   build:
     name: ${{ github.event.pull_request.draft && 'build (not run on a draft)' || 'build' }}
     needs: changes
-    # Fail closed: run unless `changes` succeeded AND said code is 'false'. An empty or unknown output also runs the job.
-    if: ${{ !cancelled() && !github.event.pull_request.draft && (needs.changes.result != 'success' || needs.changes.outputs.code != 'false') }}
+    if: ${{ !cancelled() && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
+      SKIP: ${{ needs.changes.result == 'success' && needs.changes.outputs.code == 'false' }}
       TURBO_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.SKIP != 'true'
         with:
           persist-credentials: false
       # No `version:` input: pnpm/action-setup reads the packageManager field in
       # package.json, so local, CI and Corepack agree on one pnpm version.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: env.SKIP != 'true'
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: env.SKIP != 'true'
         with:
           node-version-file: .nvmrc
           cache: pnpm
       - name: Install dependencies
+        if: env.SKIP != 'true'
         run: pnpm install --frozen-lockfile
       - name: Build
+        if: env.SKIP != 'true'
         run: pnpm build
 
   # Supply-chain and image security (threat model T-34, decision D-15). These

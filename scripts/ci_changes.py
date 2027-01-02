@@ -2,7 +2,7 @@
 """Decide which CI job groups a pull request needs, from the files it changes.
 
 CI capacity is limited and most pull requests change only documents, so the
-code jobs (lint, typecheck, test, build, CodeQL) are skipped for those. The
+code work (lint, typecheck, test, build, CodeQL) is skipped for those. The
 decision must FAIL CLOSED: anything uncertain runs everything.
 
 Outputs (written to $GITHUB_OUTPUT as `name=true|false`, and printed):
