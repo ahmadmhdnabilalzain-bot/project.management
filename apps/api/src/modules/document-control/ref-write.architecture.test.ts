@@ -38,6 +38,8 @@ const ALLOWED = new Set([
   'transmittals/transmittal.repository.ts',
   // Copies the numbers of the listed records onto the sheet, and writes none.
   'transmittals/transmittal-sheet.ts',
+  // Reads the number of the transmittal of a send into the response, and writes none.
+  'sends/send.repository.ts',
 ]);
 
 function sourceFiles(directory: string): string[] {

@@ -437,6 +437,7 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   // Contacts and sends belong to the submissions of a project.
   'SubcontractorSendController.addContact',
   'SubcontractorSendController.confirmContact',
+  'SubcontractorSendController.print',
   'SubcontractorSendController.retireContact',
   'SubcontractorSendController.send',
   'SubmittalController.create',
