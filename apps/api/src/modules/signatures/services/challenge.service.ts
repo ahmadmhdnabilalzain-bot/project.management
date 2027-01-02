@@ -3,6 +3,7 @@ import { type IntentCode, type IntentText, latestIntentText } from '@pm/signatur
 import type { PinoLogger } from 'nestjs-pino';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import type { RecordClass } from '../evidence-tables.js';
 import { type Signer, subjectDigest } from '../domain/commit-checks.js';
 import { assertCanBeSigned } from '../domain/signable-record-limits.js';
 import type { DecisionToSign, SignableRecord } from '../ports.js';
@@ -55,7 +56,7 @@ export class ChallengeService {
     request: ChallengeRequest,
   ): Promise<IssuedChallenge> {
     const { projectId, signer } = scope;
-    const record = await this.signable(tx, scope, request);
+    const { record, recordClass } = await this.signable(tx, scope, request);
     assertCanBeSigned(record);
     const intent = latestIntentText(request.intentCode);
 
@@ -63,6 +64,7 @@ export class ChallengeService {
     const subjectSha256 = subjectDigest(record, intent.code);
     const expiresAt = await insertChallenge(
       tx,
+      recordClass,
       {
         id: challengeId,
         tenantId: signer.tenantId,
@@ -100,7 +102,7 @@ export class ChallengeService {
     tx: TenantTransaction,
     scope: SigningScope,
     request: ChallengeRequest,
-  ): Promise<SignableRecord> {
+  ): Promise<{ record: SignableRecord; recordClass: RecordClass }> {
     const port = this.dependencies.records.find(request.recordType);
     const record = await port?.load(tx, {
       recordId: request.recordId,
@@ -111,7 +113,7 @@ export class ChallengeService {
       forUpdate: false,
     });
     // One answer for a record that does not exist and one the caller may not see.
-    if (record?.projectId !== scope.projectId) {
+    if (port === undefined || record?.projectId !== scope.projectId) {
       throw new SignatureRefusedError('referenceInvalid', 'There is no such record to sign.');
     }
     if (!record.fullyVisible) {
@@ -133,6 +135,6 @@ export class ChallengeService {
     if (await hasSignedStep(tx, record, scope.signer.userId, record.context)) {
       throw new SignatureRefusedError('referenceInvalid', 'You have signed this step already.');
     }
-    return record;
+    return { record, recordClass: port.recordClass };
   }
 }

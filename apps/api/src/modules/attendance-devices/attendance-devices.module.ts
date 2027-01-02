@@ -11,7 +11,7 @@ import { setImportDatabase } from '../attendance-imports/import.resource.js';
 import { DeviceMappings } from '../attendance-imports/device-mappings.js';
 import { AttendanceImportService } from '../attendance-imports/import.service.js';
 import { AttachmentsModule } from '../attachments/attachments.module.js';
-import { UploadScreen } from '../attachments/upload-screen.js';
+import { BytesScan } from '../attachments/scan/bytes-scan.js';
 import { HeadcountController } from '../attendance-headcount/headcount.controller.js';
 import { PresenceController, PresenceReads } from '../attendance-presence/index.js';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
@@ -76,17 +76,17 @@ const PRE_AUTH_REQUESTS_PER_MINUTE = 600;
     },
     {
       provide: AttendanceImportService,
-      inject: [Database, AuditWriter, UploadScreen, CLOCK, DeviceMappings],
+      inject: [Database, AuditWriter, BytesScan, CLOCK, DeviceMappings],
       useFactory: (
         database: Database,
         audit: AuditWriter,
-        screen: UploadScreen,
+        scanner: BytesScan,
         clock: Clock,
         mappings: DeviceMappings,
       ): AttendanceImportService => {
         // The decision routes' resolver reads the import it targets.
         setImportDatabase(database);
-        return new AttendanceImportService(audit, screen, clock, mappings);
+        return new AttendanceImportService(audit, scanner, clock, mappings);
       },
     },
     {

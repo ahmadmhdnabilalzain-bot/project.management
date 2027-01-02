@@ -12,7 +12,7 @@ import type { TenantTransaction } from '../../platform/database/tenant-transacti
 import type { Clock } from '../../platform/events/clock.js';
 import { exactInstant, type InstantPosition } from '../../platform/http/cursor/instant-position.js';
 import { ScanFailedError } from '../attachments/scan/virus-scanner.js';
-import type { UploadScreen } from '../attachments/upload-screen.js';
+import type { BytesScan } from '../attachments/scan/bytes-scan.js';
 import { DeviceFileError, type DeviceFileRow, readDeviceFile } from './device-file.js';
 import {
   type AttendanceImport,
@@ -58,7 +58,7 @@ export interface ScreenedFile {
 export class AttendanceImportService {
   constructor(
     private readonly audit: Pick<AuditWriter, 'record'>,
-    private readonly screen: Pick<UploadScreen, 'screen'>,
+    private readonly scanner: Pick<BytesScan, 'scan'>,
     private readonly clock: Clock,
     private readonly mappings: DeviceMappings,
   ) {}
@@ -70,7 +70,10 @@ export class AttendanceImportService {
   ): Promise<ScreenedFile> {
     let verdict;
     try {
-      verdict = await this.screen.screen(scope, bytes, IMPORT_CONTENT_TYPE);
+      verdict = await this.scanner.scan(
+        { tenantId: scope.tenantId, ownerId: scope.projectId },
+        { bytes, contentType: IMPORT_CONTENT_TYPE },
+      );
     } catch (error) {
       if (!(error instanceof ScanFailedError)) throw error;
       throw new ImportError(IMPORT_ERROR_REASONS.scanUnavailable, { cause: error });
