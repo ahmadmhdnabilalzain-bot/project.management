@@ -5,6 +5,15 @@ import { scanForMoney } from './scan.js';
 
 /** A price word with a figure and no currency: the form a wall for prices let through. */
 const REFUSED = [
+  // A month excuses the year after it, never another figure.
+  'Your quotation of 12 Jan 45000',
+  'السعر في يناير 45000',
+  // Only a measure, a ratio from one and an engineering unit are excused.
+  'The value 7200 was agreed',
+  'Contract value 7200',
+  'rate 2:1000',
+  'rate: 1000',
+  'rate 1 : 45000',
   // Reading digits grouped by spaces only ever adds a refusal.
   'Price 45,000 120 days',
   'Price 45000 120 days',
@@ -75,6 +84,20 @@ const REFUSED = [
 ];
 
 const PASSED = [
+  'as per your quotation of 12 Jan 2026',
+  'Your quote dated 3 September 2026 applies',
+  'The price of March 2027 stands',
+  'حسب عرض السعر المؤرخ 12 يناير 2026',
+  'السعر حسب تشرين الأول 2026',
+  'The quote is valid till 2027',
+  'The price holds until 2027',
+  'Glazing R value 1,200',
+  'Water pH value 7200',
+  'Drawing rate 1:1000',
+  'Cooling rate 24000 BTU',
+  'Battery rate 5000 mAh',
+  'Paper rate 1200 gsm',
+  'Energy value 4500 kWh',
   'Rate of 2500 rm',
   'Rate of 2500 r.m.',
   'The value in the budget for 2027',

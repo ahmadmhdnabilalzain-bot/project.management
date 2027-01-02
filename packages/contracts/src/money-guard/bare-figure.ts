@@ -28,7 +28,7 @@ const UNITS = words(
   'm m2 m3 mm mm2 cm km sq sqm sq.m cum l.m lm rm l lt ltr litre litres liter liters ml ' +
     'r.m l/s cfm gpm kg t ton tons tonne tonnes n kn mpa kpa pa psi bar w kw kva mw v kv ma hz ' +
     'rpm lx lux db ohm ω °c % ٪ day days hour hours hrs week weeks month months year years ' +
-    'pcs nos م م2 م3 مم سم كم متر امتار لتر كيلو كغ كجم كغم طن يوم يوما ايام ساعة ساعه شهر ' +
+    'btu mah gsm kwh pcs nos م م2 م3 مم سم كم متر امتار لتر كيلو كغ كجم كغم طن يوم يوما ايام ساعة ساعه شهر ' +
     'اشهر سنة سنه',
 );
 
@@ -55,7 +55,17 @@ const REFERENCE_WORDS = words(
 );
 
 /** Before a year these make it a date: "issued in 2026". "price of 2000" stays a price. */
-const BEFORE_YEAR = words('in since year عام سنة');
+const BEFORE_YEAR = words('in since till until year عام سنة حتى لغاية');
+/** A year after a month is a date: "your quotation of 12 Jan 2026". */
+const MONTHS = words(
+  'january february march april may june july august september october november december ' +
+    'jan feb mar apr jun jul aug sep sept oct nov dec ' +
+    'يناير فبراير مارس ابريل مايو يونيو يوليو اغسطس سبتمبر اكتوبر نوفمبر ديسمبر ' +
+    'شباط اذار نيسان ايار حزيران تموز اب ايلول',
+);
+/** The Levant months of two words: "تشرين الأول", "كانون الثاني". */
+const MONTH_PAIRS = words('تشرين كانون');
+const ORDINALS = words('الاول الثاني');
 /** "report for 2026" is a date; "agreed for 2000" may be a price. */
 const DATED_FOR = words('report budget forecast plan statement summary review schedule');
 
@@ -174,12 +184,24 @@ const isReference = (core: string): boolean =>
 
 function isYearOfDate(figure: string, before: string, earlier: Token | undefined): boolean {
   if (!YEAR.test(figure)) return false;
-  if (BEFORE_YEAR.has(before)) return true;
+  if (BEFORE_YEAR.has(before) || MONTHS.has(before)) return true;
+  if (ORDINALS.has(before) && MONTH_PAIRS.has(unmarked(earlier?.core ?? ''))) return true;
   return before === 'for' && DATED_FOR.has(unmarked(earlier?.core ?? '').toLowerCase());
 }
 
+/** "R value", "pH value": the name of a measure, not a price word. */
+const MEASURES = words('r u k g ph');
+const isMeasure = (word: Token, previous: Token | undefined): boolean =>
+  /^values?$/i.test(unmarked(word.core)) &&
+  MEASURES.has(unmarked(previous?.core ?? '').toLowerCase());
+
+/** "1:1000", a scale or a ratio: written tight, from one. */
+const isRatio = (before: Token | undefined, figure: Token, text: string): boolean =>
+  before?.core === '1' && text.slice(before.end, figure.start) === ':';
+
 /** The figure at `at` is no price: a reference or a date before it, or a unit after it. */
-function isExcused(tokens: readonly Token[], at: number, figure: Token): boolean {
+function isExcused(tokens: readonly Token[], at: number, figure: Token, text: string): boolean {
+  if (isRatio(tokens[at - 1], figure, text)) return true;
   const before = unmarked(tokens[at - 1]?.core ?? '').toLowerCase();
   if (!figure.apart && (isReference(before) || isYearOfDate(figure.core, before, tokens[at - 2]))) {
     return true;
@@ -219,20 +241,26 @@ function findIn(
   if (!/\d/.test(normalised.text)) return undefined;
   const tokens = tokensOf(normalised.text);
   // Both readings are searched, so joining digits can add a refusal and never remove one.
-  const found = findPrice(tokens) ?? findPrice(groupedFigures(tokens, normalised.text));
+  const found =
+    findPrice(tokens, normalised.text) ??
+    findPrice(groupedFigures(tokens, normalised.text), normalised.text);
   if (found === undefined) return undefined;
   const start = normalised.starts[found.word.start] ?? 0;
   return { start, end: normalised.ends[found.figure.end - 1] ?? start };
 }
 
 /** The first price word with its figure. */
-function findPrice(tokens: readonly Token[]): { word: Token; figure: Token } | undefined {
+function findPrice(
+  tokens: readonly Token[],
+  text: string,
+): { word: Token; figure: Token } | undefined {
   for (const [at, word] of tokens.entries()) {
-    if (word.endsSentence || !isPriceWord(word.core)) continue;
+    if (word.endsSentence || !isPriceWord(word.core) || isMeasure(word, tokens[at - 1])) continue;
     for (let next = at + 1; next <= at + WINDOW; next += 1) {
       const figure = tokens[next];
       if (figure === undefined) break;
-      if (FIGURE.test(figure.core) && !isExcused(tokens, next, figure)) return { word, figure };
+      if (FIGURE.test(figure.core) && !isExcused(tokens, next, figure, text))
+        return { word, figure };
       if (figure.endsSentence) break;
     }
   }
