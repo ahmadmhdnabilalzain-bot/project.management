@@ -15,6 +15,12 @@
     "RESPONSIBLE_FIXED": "This work already has recorded progress, so its responsible company cannot change."
   },
   "code": {
+    "LINE_NOT_RECEIVED": "This line has not been received.",
+    "LINE_MATERIAL_SET": "This line already names its material.",
+    "LINE_NOT_QUARANTINED": "Only goods that failed inspection are returned or scrapped.",
+    "INSPECTION_DOES_NOT_COVER": "This inspection is not for the same approved material, unit and quantity.",
+    "STOCK_INSUFFICIENT": "There is not that much in stock.",
+    "STOCK_UNIT_MISMATCH": "This material is kept in stock in another unit.",
     "DELIVERY_NOT_EXPECTED": "This delivery is already received or cancelled.",
     "DELIVERY_NOTE_REQUIRED": "Attach a photo or scan of the delivery note, and wait for the virus scan to pass.",
     "DELIVERY_LINES_MISMATCH": "Give the received quantity of every line, once.",

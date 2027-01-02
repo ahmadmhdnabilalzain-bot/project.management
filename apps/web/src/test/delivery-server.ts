@@ -4,6 +4,8 @@ import {
   type DeliveryChoices,
   deliverySummarySchema,
   type RouteContract,
+  type StockBalance,
+  type StockMovement,
 } from '@pm/contracts';
 import { vi } from 'vitest';
 import type { ApiClient } from '../api/client';
@@ -20,6 +22,33 @@ export const DELIVERY_CHOICES: DeliveryChoices = {
   workPackages: [{ id: PACKAGE_ID, code: 'W1', nameEn: 'Frame', nameAr: null, parents: [] }],
   holders: [],
   materialSubmittals: [{ id: SUBMITTAL_ID, ref: 'SUB-0001', titleEn: 'Rebar', titleAr: null }],
+};
+
+export const BALANCE_ID = '018f3c10-0000-7000-8000-0000000000f1';
+export const INSPECTION_ID = '018f3c10-0000-7000-8000-0000000000f2';
+
+export const balance = (extra: Partial<StockBalance> = {}): StockBalance => ({
+  id: BALANCE_ID,
+  holderOrgId: ORG,
+  holderName: 'Main Contracting',
+  material: { ref: 'SUB-0001', titleEn: 'Rebar', titleAr: null },
+  uom: 'kg',
+  onHand: 100,
+  awaitingInspection: 20,
+  quarantined: 0,
+  canIssue: true,
+  canAdjust: true,
+  ...extra,
+});
+
+export const MOVEMENT: StockMovement = {
+  id: '018f3c10-0000-7000-8000-0000000000f3',
+  type: 'issue',
+  quantity: -30,
+  occurredOn: '2026-12-02',
+  wbsNodeId: PACKAGE_ID,
+  adjustmentKind: null,
+  reason: 'Level 3 slab',
 };
 
 export function delivery(extra: Partial<Delivery> = {}): Delivery {
@@ -51,10 +80,12 @@ export function delivery(extra: Partial<Delivery> = {}): Delivery {
         batchNo: null,
         state: 'expected',
         material: null,
+        inspection: null,
       },
     ],
     rowVersion: 3,
     canEdit: true,
+    canInspect: false,
     ...extra,
   };
 }
@@ -78,13 +109,14 @@ export function file(name: string, status: AttachmentResponse['status']): Attach
 export function deliveryServer(
   record: Delivery,
   choices = DELIVERY_CHOICES,
-  files: readonly AttachmentResponse[] = [],
+  more: Readonly<Record<string, unknown>> = {},
 ) {
   const call = vi.fn((route: RouteContract, _options?: unknown) => {
     const answers: Readonly<Record<string, unknown>> = {
       listDeliveries: { items: [deliverySummarySchema.parse(record)], nextCursor: null },
       getDeliveryChoices: choices,
-      listAttachments: { items: files, nextCursor: null },
+      listAttachments: { items: [], nextCursor: null },
+      ...more,
     };
     return Promise.resolve({ status: 200, data: answers[route.operationId] ?? record });
   });

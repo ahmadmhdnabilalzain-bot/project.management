@@ -548,7 +548,12 @@ describe('a delivery', () => {
           'cancel_reason,delivery_note_no,expected_on,holder_org_id,po_ref,received_on,' +
           'row_version,status,supplier_name,updated_at,updated_by,wbs_node_id',
       },
-      { table_name: 'delivery_lines', columns: 'batch_no,received_qty,state' },
+      {
+        table_name: 'delivery_lines',
+        columns:
+          'batch_no,disposition,disposition_reason,inspection_id,material_submittal_id,' +
+          'quarantined_at,received_qty,state',
+      },
     ]);
   });
 

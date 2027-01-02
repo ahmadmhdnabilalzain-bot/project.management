@@ -1,5 +1,6 @@
 import {
   blockerRaisedV1,
+  deliveryLineQuarantinedV1,
   blockerStatusChangedV1,
   companyAdministratorInvitedV1,
   projectSeatRemovedByHostV1,
@@ -39,6 +40,7 @@ describe('registeredConsumers', () => {
       workflowReturnedV1.type,
       workflowClosedV1.type,
       blockerRaisedV1.type,
+      deliveryLineQuarantinedV1.type,
       blockerStatusChangedV1.type,
       meetingSeriesInvitedV1.type,
       meetingSeriesEndedV1.type,

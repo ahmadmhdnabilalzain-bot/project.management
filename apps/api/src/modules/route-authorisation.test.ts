@@ -454,6 +454,10 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   'DeliveryController.create',
   'DeliveryController.receive',
   'DeliveryController.replace',
+  'DeliveryLineController.disposeLine',
+  'DeliveryLineController.inspectionChoices',
+  'DeliveryLineController.linkInspection',
+  'DeliveryLineController.nameMaterial',
   // Drawings are design work: registering and every move, from the design stage.
   'DrawingController.confirmConversion',
   'DrawingController.create',
@@ -525,6 +529,8 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   'SiteController.putEntry',
   // Submittals are submissions: from award, or from design with early works (tender design 2.2).
   // Contacts and sends belong to the submissions of a project.
+  'StockController.adjust',
+  'StockController.issue',
   'SubcontractorSendController.addContact',
   'SubcontractorSendController.confirmContact',
   'SubcontractorSendController.retireContact',

@@ -23,6 +23,7 @@ export { IconButton, type IconButtonProps } from './icon-button';
 export {
   AlertIcon,
   BellIcon,
+  BoxesIcon,
   BuildingIcon,
   CalendarIcon,
   CheckIcon,

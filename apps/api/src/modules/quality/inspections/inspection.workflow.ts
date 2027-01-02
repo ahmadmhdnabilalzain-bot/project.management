@@ -24,6 +24,7 @@ import {
   noInspector,
   notBookable,
 } from './inspection.errors.js';
+import type { MaterialInspectionRegistry } from '../../../platform/materials/material-inspections.js';
 import type { InspectionRepository } from './inspection.repository.js';
 import type { InspectionReviewers } from './inspection.reviewers.js';
 
@@ -39,6 +40,8 @@ export class InspectionWorkflow implements WorkflowModulePort, AssigneeResolver 
     private readonly repository: InspectionRepository,
     private readonly reviewers: InspectionReviewers,
     private readonly clock: Clock,
+    /** Told of the result of a material inspection, in the decision's transaction. */
+    private readonly outcomes?: Pick<MaterialInspectionRegistry, 'decided'>,
   ) {}
 
   async lockRecord(tx: TenantTransaction, record: RecordRef): Promise<void> {
@@ -147,6 +150,15 @@ export class InspectionWorkflow implements WorkflowModulePort, AssigneeResolver 
         : { result: status, resultComment: comment, inspectedBy: userId, inspectedAt: at },
     );
     await this.repository.update(tx, request.id, { status, updatedBy: userId, updatedAt: at });
+    if (request.kind === 'material' && status !== 'returned') {
+      await this.outcomes?.decided(tx, {
+        tenantId: request.tenantId,
+        projectId: request.projectId,
+        inspectionId: request.id,
+        approved: status !== 'rejected',
+        actor: { userId, organisationId: context.cause.organisationId },
+      });
+    }
   }
 
   /** Everything a close means was written with the decision, or by the cancel that asked for it. */

@@ -32,7 +32,8 @@
     "orgChart": "Organisation",
     "setUp": "Set-up",
     "materialInspections": "Material inspections",
-    "deliveries": "Deliveries"
+    "deliveries": "Deliveries",
+    "siteStock": "Site stock"
   },
   "projects": {
     "none": "No project selected",
@@ -69,7 +70,8 @@
     "rfis": "Questions on the drawings and specifications, and their answers.",
     "orgChart": "Companies, seats and who holds them.",
     "materialInspections": "Delivered material and its inspection results.",
-    "deliveries": "What is expected on site and what arrived."
+    "deliveries": "What is expected on site and what arrived.",
+    "siteStock": "What is on hand on site, per approved material."
   },
   "partyType": {
     "developer": "Developer",

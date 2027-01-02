@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { inspectionNodeSchema } from '../quality/inspections.js';
 import { LIST_CURSOR_MAX } from '../route-contract.js';
 import { typedLine } from '../typed-line.js';
+import { lineInspectionSchema } from './stock.js';
 
 export const DELIVERY_STATUSES = ['expected', 'received', 'cancelled'] as const;
 export type DeliveryStatus = (typeof DELIVERY_STATUSES)[number];
@@ -129,6 +130,8 @@ export const deliveryLineSchema = z.object({
   state: z.enum(DELIVERY_LINE_STATES),
   /** `null` when no material is linked: the screen warns "no approved submittal". */
   material: deliveryMaterialSchema.nullable(),
+  /** The material inspection that decides whether the goods enter stock. */
+  inspection: lineInspectionSchema.nullable(),
 });
 export type DeliveryLine = z.infer<typeof deliveryLineSchema>;
 
@@ -158,6 +161,8 @@ export const deliverySchema = deliverySummarySchema.extend({
   rowVersion: z.number().int(),
   /** Whether the caller may change, receive or cancel it. */
   canEdit: z.boolean(),
+  /** The caller may link an inspection or dispose of quarantined goods: theirs, and received. */
+  canInspect: z.boolean(),
 });
 export type Delivery = z.infer<typeof deliverySchema>;
 

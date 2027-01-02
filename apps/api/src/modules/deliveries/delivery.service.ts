@@ -17,6 +17,7 @@ import type { TenantTransaction } from '../../platform/database/tenant-transacti
 import type { Clock } from '../../platform/events/clock.js';
 import type { InstantPosition } from '../../platform/http/cursor/instant-position.js';
 import type { ApprovedMaterialSource } from '../../platform/materials/approved-materials.js';
+import type { MaterialInspectionSource } from '../../platform/materials/material-inspections.js';
 import type { MoneyGuard } from '../../platform/money-guard/index.js';
 import type { NumberingService } from '../../platform/numbering/index.js';
 import { companyNames } from '../../platform/project-tree/names.js';
@@ -28,19 +29,24 @@ import {
   deliveryNotExpected,
   deliveryNotFound,
 } from './delivery.errors.js';
+import { deliveryView } from './delivery.read.js';
 import { checkedHolder, deliveryChoices } from './delivery.input.js';
 import {
   DELIVERY_RECORD_TYPE,
   type DeliveryRepository,
   type DeliveryRow,
 } from './delivery.repository.js';
-import { headerOf, lineView, keptLinks, linesOf, summaryOf } from './delivery.views.js';
+import { headerOf, keptLinks, linesOf, summaryOf } from './delivery.views.js';
+import type { StockKeeper } from './stock-keeper.js';
 
 /** The number series of a delivery note, `DEL-<project code>-<seq>` (design §2.1). */
 export const DELIVERY_SERIES = 'DEL';
 
 export interface DeliveryDependencies {
   readonly repository: DeliveryRepository;
+  /** Keeps the balance of each approved material that is received. */
+  readonly keeper: Pick<StockKeeper, 'balanceOf'>;
+  readonly inspections: Pick<MaterialInspectionSource, 'visible'>;
   /** Who may name which approved material is one rule, of the module that knows them (DR-3). */
   readonly materials: ApprovedMaterialSource;
   readonly numbering: Pick<NumberingService, 'allocateNumber'>;
@@ -62,7 +68,7 @@ export class DeliveryService {
   }
 
   async get(tx: TenantTransaction, caller: DeliveryCaller, id: string): Promise<Delivery> {
-    return this.view(tx, caller, await this.found(tx, caller, id));
+    return deliveryView(this.deps, tx, caller, await this.found(tx, caller, id), this.today());
   }
 
   async list(
@@ -149,7 +155,7 @@ export class DeliveryService {
     const stored = await this.deps.repository.lines(tx, row.id);
     const linked = new Set(stored.flatMap((line) => line.materialSubmittalId ?? []));
     const holderOrgId = await checkedHolder(this.deps, tx, caller, input, linked);
-    await this.touch(tx, caller, row, { ...headerOf(input), holderOrgId });
+    await this.touch(tx, caller.principal.userId, row, { ...headerOf(input), holderOrgId });
     const lines = keptLinks(input.lines, stored);
     await this.deps.repository.replaceLines(tx, row.id, linesOf(caller, row.id, lines));
     await this.audit(tx, caller, row.id, 'delivery.edited', {});
@@ -177,13 +183,15 @@ export class DeliveryService {
     for (const line of lines) {
       const arrived = received.get(line.id);
       if (arrived === undefined) throw deliveryLinesMismatch();
+      // The unit is checked now, while the storekeeper can still act on a refusal.
+      await this.deps.keeper.balanceOf(tx, row, line);
       await this.deps.repository.updateLine(tx, line.id, {
         receivedQty: arrived.receivedQty,
         batchNo: arrived.batchNo ?? null,
         state: 'received',
       });
     }
-    await this.touch(tx, caller, row, {
+    await this.touch(tx, caller.principal.userId, row, {
       status: 'received',
       receivedOn: this.today(),
       ...(input.deliveryNoteNo === undefined ? {} : { deliveryNoteNo: input.deliveryNoteNo }),
@@ -207,8 +215,42 @@ export class DeliveryService {
     for (const line of await this.deps.repository.lines(tx, row.id)) {
       await this.deps.repository.updateLine(tx, line.id, { state: 'cancelled' });
     }
-    await this.touch(tx, caller, row, { status: 'cancelled', cancelReason: input.reason });
+    await this.touch(tx, caller.principal.userId, row, {
+      status: 'cancelled',
+      cancelReason: input.reason,
+    });
     await this.audit(tx, caller, row.id, 'delivery.cancelled', {});
+  }
+
+  /**
+   * A delivery whose lines the caller may act on, locked: theirs, and received. With a version,
+   * it must be the one they read.
+   */
+  async changeable(
+    tx: TenantTransaction,
+    caller: DeliveryCaller,
+    id: string,
+    at?: Pick<DeliveryChange, 'expectedRowVersion'>,
+  ): Promise<DeliveryRow> {
+    const row = await this.found(tx, caller, id, { lock: true });
+    if (!mayChange(caller, row.ownerOrgId)) throw deliveryForbidden();
+    if (at !== undefined) assertRowVersionMatches(at.expectedRowVersion, row.rowVersion);
+    return row;
+  }
+
+  /** Marks a delivery changed, so that a screen that read it earlier cannot write over it. */
+  touch(
+    tx: TenantTransaction,
+    userId: string,
+    row: DeliveryRow,
+    changes: Parameters<DeliveryRepository['update']>[2] = {},
+  ): Promise<void> {
+    return this.deps.repository.update(tx, row.id, {
+      ...changes,
+      rowVersion: row.rowVersion + 1,
+      updatedBy: userId,
+      updatedAt: this.deps.clock.now(),
+    });
   }
 
   private today(): string {
@@ -238,56 +280,6 @@ export class DeliveryService {
     assertRowVersionMatches(expectedRowVersion, row.rowVersion);
     if (row.status !== 'expected') throw deliveryNotExpected();
     return row;
-  }
-
-  private touch(
-    tx: TenantTransaction,
-    { principal }: DeliveryCaller,
-    row: DeliveryRow,
-    changes: Parameters<DeliveryRepository['update']>[2],
-  ): Promise<void> {
-    return this.deps.repository.update(tx, row.id, {
-      ...changes,
-      rowVersion: row.rowVersion + 1,
-      updatedBy: principal.userId,
-      updatedAt: this.deps.clock.now(),
-    });
-  }
-
-  private async view(
-    tx: TenantTransaction,
-    caller: DeliveryCaller,
-    row: DeliveryRow,
-  ): Promise<Delivery> {
-    const lines = await this.deps.repository.lines(tx, row.id);
-    const nameOf = await companyNames(tx, [row.holderOrgId]);
-    const counts = {
-      lines: lines.length,
-      unlinked: lines.filter((line) => line.materialSubmittalId === null).length,
-    };
-    const materials = new Map<string, Delivery['lines'][number]['material']>();
-    for (const id of new Set(lines.flatMap((line) => line.materialSubmittalId ?? []))) {
-      materials.set(id, await this.material(tx, caller, id));
-    }
-    return {
-      ...summaryOf(row, nameOf(row.holderOrgId).nameEn, counts, this.today()),
-      wbsNodeId: row.wbsNodeId,
-      deliveryNoteNo: row.deliveryNoteNo,
-      poRef: row.poRef,
-      cancelReason: row.cancelReason,
-      lines: lines.map((line) => lineView(line, materials)),
-      rowVersion: row.rowVersion,
-      canEdit: row.status === 'expected' && mayChange(caller, row.ownerOrgId),
-    };
-  }
-
-  /** The linked submittal, or "restricted" for a reader who may not see it (DR-3). */
-  private async material(
-    tx: TenantTransaction,
-    { principal, projectId }: DeliveryCaller,
-    id: string,
-  ): Promise<Delivery['lines'][number]['material']> {
-    return { submittal: await this.deps.materials.named(tx, principal, projectId, id) };
   }
 
   private audit(

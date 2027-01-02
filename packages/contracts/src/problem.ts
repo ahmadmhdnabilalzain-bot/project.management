@@ -144,6 +144,12 @@ export const PROBLEM_CODES = {
   moneyInText: 'MONEY_IN_TEXT',
   /** Only a delivery that is still expected is changed, received or cancelled. */
   deliveryNotExpected: 'DELIVERY_NOT_EXPECTED',
+  stockUnitMismatch: 'STOCK_UNIT_MISMATCH',
+  stockInsufficient: 'STOCK_INSUFFICIENT',
+  inspectionDoesNotCover: 'INSPECTION_DOES_NOT_COVER',
+  lineNotQuarantined: 'LINE_NOT_QUARANTINED',
+  lineMaterialSet: 'LINE_MATERIAL_SET',
+  lineNotReceived: 'LINE_NOT_RECEIVED',
   /** Goods are not received without a photo or scan of the delivery note (DR-2). */
   deliveryNoteRequired: 'DELIVERY_NOTE_REQUIRED',
   /** A receipt names every line of the delivery exactly once. */

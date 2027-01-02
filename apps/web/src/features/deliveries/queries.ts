@@ -5,6 +5,12 @@ import {
   type Delivery,
   type DeliveryChoices,
   type DeliveryList,
+  disposeDeliveryLineRoute,
+  type DisposeLineRequest,
+  getInspectionChoicesForLineRoute,
+  type InspectionChoiceList,
+  linkLineInspectionRoute,
+  nameLineMaterialRoute,
   getDeliveryChoicesRoute,
   getDeliveryRoute,
   listDeliveriesRoute,
@@ -110,7 +116,10 @@ export function useCreateDelivery(scope: ProjectScope, projectId: string) {
 export type Command =
   | { readonly kind: 'edit'; readonly body: PutDeliveryRequest }
   | { readonly kind: 'receive'; readonly body: ReceiveDeliveryRequest }
-  | { readonly kind: 'cancel'; readonly reason: string };
+  | { readonly kind: 'cancel'; readonly reason: string }
+  | { readonly kind: 'name'; readonly lineId: string; readonly materialSubmittalId: string }
+  | { readonly kind: 'link'; readonly lineId: string; readonly inspectionId: string }
+  | { readonly kind: 'dispose'; readonly lineId: string; readonly body: DisposeLineRequest };
 
 export function useDeliveryCommand(scope: ProjectScope, projectId: string, deliveryId: string) {
   const client = useApiClient();
@@ -136,8 +145,59 @@ export function useDeliveryCommand(scope: ProjectScope, projectId: string, deliv
             ...versioned,
             body: { reason: command.reason },
           });
+          return;
+        case 'name':
+          await client.call(nameLineMaterialRoute, {
+            ...versioned,
+            params: { ...versioned.params, lineId: command.lineId },
+            body: { materialSubmittalId: command.materialSubmittalId },
+          });
+          return;
+        case 'link':
+          await client.call(linkLineInspectionRoute, {
+            ...versioned,
+            params: { ...versioned.params, lineId: command.lineId },
+            body: { inspectionId: command.inspectionId },
+          });
+          return;
+        case 'dispose':
+          await client.call(disposeDeliveryLineRoute, {
+            ...versioned,
+            params: { ...versioned.params, lineId: command.lineId },
+            body: command.body,
+          });
       }
     },
     onSettled: () => queries.invalidateQueries({ queryKey: deliveriesKey(scope, projectId) }),
+  });
+}
+
+export function useInspectionChoices(
+  scope: ProjectScope,
+  projectId: string,
+  deliveryId: string,
+  lineId: string,
+) {
+  const client = useApiClient();
+  return useQuery({
+    // Outside the deliveries' key: saving a link must not ask again for a line that now has one.
+    queryKey: [
+      ...projectQueryKeys.detail(scope, projectId),
+      'line-inspections',
+      deliveryId,
+      lineId,
+    ],
+    // Each opening of the dialog asks anew.
+    gcTime: 0,
+    queryFn: async ({ signal }): Promise<InspectionChoiceList> => {
+      const answer = await client.call(getInspectionChoicesForLineRoute, {
+        signal,
+        params: { projectId, deliveryId, lineId },
+      });
+      if (!('items' in answer.data)) {
+        throw unexpectedAnswer(getInspectionChoicesForLineRoute.operationId, answer.status);
+      }
+      return answer.data;
+    },
   });
 }

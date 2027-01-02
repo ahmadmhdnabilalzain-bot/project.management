@@ -5,6 +5,7 @@ import {
   deliveries,
   deliveryLines,
   participants,
+  projects,
 } from '../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { exactInstant, type InstantPosition } from '../../platform/http/cursor/instant-position.js';
@@ -136,6 +137,45 @@ export class DeliveryRepository {
     await tx.update(deliveryLines).set(changes).where(eq(deliveryLines.id, id));
   }
 
+  async findLine(
+    tx: TenantTransaction,
+    deliveryId: string,
+    lineId: string,
+  ): Promise<DeliveryLineRow | null> {
+    const [row] = await tx
+      .select()
+      .from(deliveryLines)
+      .where(and(eq(deliveryLines.deliveryId, deliveryId), eq(deliveryLines.id, lineId)));
+    return row ?? null;
+  }
+
+  async lineOfInspection(
+    tx: TenantTransaction,
+    projectId: string,
+    inspectionId: string,
+  ): Promise<DeliveryLineRow | null> {
+    const [row] = await tx
+      .select()
+      .from(deliveryLines)
+      .where(
+        and(eq(deliveryLines.projectId, projectId), eq(deliveryLines.inspectionId, inspectionId)),
+      );
+    return row ?? null;
+  }
+
+  /** Which of these inspections already decide on a line. */
+  async linkedInspections(
+    tx: TenantTransaction,
+    inspectionIds: readonly string[],
+  ): Promise<ReadonlyMap<string, string>> {
+    if (inspectionIds.length === 0) return new Map();
+    const rows = await tx
+      .select({ lineId: deliveryLines.id, inspectionId: deliveryLines.inspectionId })
+      .from(deliveryLines)
+      .where(inArray(deliveryLines.inspectionId, [...inspectionIds]));
+    return new Map(rows.flatMap((r) => (r.inspectionId ? [[r.inspectionId, r.lineId]] : [])));
+  }
+
   /**
    * The companies on record only whose goods this company may record: all of them for an active
    * main contractor, none for anyone else (L-061, design section 4).
@@ -180,5 +220,13 @@ export class DeliveryRepository {
       )
       .limit(1);
     return rows.length > 0;
+  }
+
+  async projectName(tx: TenantTransaction, projectId: string): Promise<string> {
+    const [row] = await tx
+      .select({ name: projects.name })
+      .from(projects)
+      .where(eq(projects.id, projectId));
+    return row?.name ?? '';
   }
 }
