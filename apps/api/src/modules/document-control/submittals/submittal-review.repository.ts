@@ -43,6 +43,7 @@ interface RoundRow extends Record<string, unknown> {
   readonly opened_at: string | null;
   readonly due_at: string | null;
   readonly decided_at: string | null;
+  readonly decided_by: string | null;
   readonly row_version: string;
   readonly candidates: readonly { readonly userId: string }[];
   readonly submitter_ids: readonly string[];
@@ -193,7 +194,9 @@ export class SubmittalReviewRepository {
              s.step_key, s.stage_index, s.status, o.id as organisation_id,
              o.legal_name_en as organisation_name, s.outcome, r.code_letter, s.opened_at,
              s.due_at, s.decided_at, s.row_version, s.candidates, i.submitter_ids, i.submitter_id,
-             i.template_key, i.template_version
+             i.template_key, i.template_version,
+             (select d.actor_id from workflow_decision_all d
+               where d.step_id = s.id and d.cycle = s.cycle) as decided_by
         from submittal_revisions v
          -- A recalled revision is sent again on a new instance, whose cycles start over.
         join workflow_step_all s
@@ -225,6 +228,7 @@ export class SubmittalReviewRepository {
         decidedAt: dateOf(row.decided_at),
         rowVersion: Number(row.row_version),
         candidateUserIds: row.candidates.map((candidate) => candidate.userId),
+        decidedById: row.decided_by,
         submitterIds: row.submitter_ids,
         submitterId: row.submitter_id,
         outcomePermissions: stepOutcomePermissions(step),
