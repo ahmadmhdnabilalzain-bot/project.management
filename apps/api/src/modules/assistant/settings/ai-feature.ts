@@ -17,6 +17,8 @@ export interface AiFeature {
   readonly projectDefaultOn: boolean;
   /** Whether a project needs the confirmation that its invited companies were told. */
   readonly needsGuestTerms: boolean;
+  /** The most one person may ask in an hour; a feature without it is limited elsewhere. */
+  readonly turnsPerHour?: number;
 }
 
 export const ASSISTANT: AiFeature = {
@@ -26,4 +28,5 @@ export const ASSISTANT: AiFeature = {
   defaultMonthlyBudgetMicroUsd: ASSISTANT_LIMITS.defaultMonthlyBudgetMicroUsd,
   projectDefaultOn: true,
   needsGuestTerms: false,
+  turnsPerHour: ASSISTANT_LIMITS.turnsPerHour,
 };

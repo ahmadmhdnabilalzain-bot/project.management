@@ -74,7 +74,8 @@ export class AssistantAskService {
 
   async status(asker: Asker): Promise<AssistantStatusResponse> {
     const { gate, tenant } = await this.switches(asker);
-    const retentionDays = tenant?.retentionDays ?? tenantDefaults(this.deps.settings.of).retentionDays;
+    const retentionDays =
+      tenant?.retentionDays ?? tenantDefaults(this.deps.settings.of).retentionDays;
     const closed = evaluateGate(gate);
     const reason =
       closed === 'statement_pending'

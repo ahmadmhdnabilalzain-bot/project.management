@@ -12,6 +12,7 @@ import { classifyFailure } from './error-sanitiser.js';
 import { EVENT_ERROR_CODES } from '../errors.js';
 import type { ConsumedEvent, HandlerContext } from './handler.js';
 import type { JobEnd, JobLease } from './leased-job-store.js';
+import { isFinalFailure } from './retry-policy.js';
 import type { OutsideEffectConsumerDefinition } from './outside-effect.js';
 
 /** Added to a deferral so the lease has really run out when the delivery returns. */
@@ -31,6 +32,8 @@ export interface OutsideEffectDelivery {
   readonly transaction: <T>(fn: (tx: TenantTransaction) => Promise<T>) => Promise<T>;
   readonly emitIn: (tx: TenantTransaction) => HandlerContext['emit'];
   readonly logger: EventLogger;
+  /** This delivery's number, counted from 1. */
+  readonly attempt: number;
 }
 
 /**
@@ -72,6 +75,7 @@ async function claim(
       return result;
     }
     await consumer.jobs.finish(tx, lease, { status: 'failed', code: LEASE_EXPIRED });
+    await consumer.abandon?.({ tx, event, jobId: lease.jobId });
     return { status: 'exhausted' as const };
   });
   switch (claimed.status) {
@@ -154,9 +158,17 @@ async function settleFailure(
     code: verdict.code,
     ...(verdict.detail === undefined ? {} : { detail: verdict.detail }),
   };
+  const failure = EffectDeliveryError.of(verdict, error);
+  const givenUp = isFinalFailure(failure.code, delivery.attempt, consumer.maxAttempts);
   let held: boolean;
   try {
-    held = await delivery.transaction((tx) => consumer.jobs.finish(tx, lease, end));
+    held = await delivery.transaction(async (tx) => {
+      const finished = await consumer.jobs.finish(tx, lease, end);
+      if (finished && givenUp) {
+        await consumer.abandon?.({ tx, event: delivery.event, jobId: lease.jobId });
+      }
+      return finished;
+    });
   } catch (recordingError) {
     // The lease stays and runs out by itself, so the retry can still take the job over.
     throw new EffectDeliveryError(classifyFailure(recordingError), verdict.code, recordingError);
@@ -165,7 +177,7 @@ async function settleFailure(
     logSuperseded(consumer, delivery, lease, verdict.code);
     return 'duplicate';
   }
-  throw EffectDeliveryError.of(verdict, error);
+  throw failure;
 }
 
 /** Races the effect against its timeout, so one that ignores the signal cannot hold the worker. */

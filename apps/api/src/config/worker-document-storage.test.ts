@@ -96,7 +96,7 @@ describe('the storage identity of the document jobs', () => {
       ...WORKER,
       ...BUCKET,
       ...SWEEP,
-      MODULES_DISABLED: 'quality,document-control,tendering',
+      MODULES_DISABLED: 'quality,document-control,hints,tendering',
     };
 
     expect(refused(off)).toContain('S3_DOCUMENT_ACCESS_KEY_ID');
@@ -105,7 +105,7 @@ describe('the storage identity of the document jobs', () => {
   it('is not asked for while the module is off and there is no scanner', () => {
     const config = load({
       ...UNSCANNED,
-      MODULES_DISABLED: 'quality,document-control,tendering',
+      MODULES_DISABLED: 'quality,document-control,hints,tendering',
     });
 
     expect(config.documentStorage).toBeNull();

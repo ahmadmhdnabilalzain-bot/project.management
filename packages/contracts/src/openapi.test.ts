@@ -39,6 +39,9 @@ describe('buildOpenApiDocument', () => {
       '/ready',
       '/v1/ai-settings/assistant',
       '/v1/ai-settings/hints',
+      '/v1/projects/{projectId}/ai-hint-runs/{runId}',
+      '/v1/projects/{projectId}/ai-hints',
+      '/v1/projects/{projectId}/ai-hints/{hintId}',
       '/v1/projects/{projectId}/ai-settings/assistant',
       '/v1/projects/{projectId}/ai-settings/hints',
       '/v1/projects/{projectId}/assistant/conversations',
@@ -81,6 +84,7 @@ describe('buildOpenApiDocument', () => {
       '/v1/projects/{projectId}/signatures/verify-file',
       '/v1/projects/{projectId}/signatures/{signatureId}/evidence-bundle',
       '/v1/projects/{projectId}/signatures/{signatureId}/verify',
+      '/v1/projects/{projectId}/submittal-revisions/{revisionId}/ai-hint-runs',
       '/v1/projects/{projectId}/workflow/steps/{stepId}/decisions',
       '/v1/projects/{projectId}/workflow/steps/{stepId}/reassign',
     ]);

@@ -1,4 +1,5 @@
 import { tableClasses as assistant } from '../../modules/assistant/assistant.table-classes.js';
+import { tableClasses as hints } from '../../modules/hints/hints.table-classes.js';
 import { tableClasses as attachments } from '../../modules/attachments/attachments.table-classes.js';
 import { tableClasses as attendanceDevices } from '../../modules/attendance-devices/attendance-devices.table-classes.js';
 import { tableClasses as attendanceEvents } from '../../modules/attendance-events/attendance-events.table-classes.js';
@@ -89,6 +90,7 @@ export const TABLE_CLASS_AREAS: readonly TableClassArea[] = [
   { area: 'forms', tableClasses: forms },
   { area: 'grants', tableClasses: grants },
   { area: 'handover', tableClasses: handover },
+  { area: 'hints', tableClasses: hints },
   { area: 'notifications', tableClasses: notifications },
   { area: 'numbering', tableClasses: numbering },
   { area: 'org-chart', tableClasses: orgChart },

@@ -1,4 +1,4 @@
-import { ASSISTANT_FEATURE, ASSISTANT_LIMITS } from '@pm/contracts';
+import { ASSISTANT_LIMITS } from '@pm/contracts';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import type { Database } from '../../../platform/database/database.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
@@ -35,6 +35,7 @@ export class AiBudgetService {
   async reserve(
     turn: BudgetTurn,
     amount: number = ASSISTANT_LIMITS.reservationMicroUsd,
+    ttlSeconds: number = ASSISTANT_LIMITS.reservationTtlSeconds,
   ): Promise<void> {
     const { database, repository } = this.deps;
     const { tenantId, projectId } = turn;
@@ -44,12 +45,7 @@ export class AiBudgetService {
       if (projectId !== undefined && !(await repository.isProjectOpen(tx, tenantId, projectId))) {
         throw new AssistantNotEnabledError();
       }
-      if (turn.userId !== null) {
-        await repository.lockAsker(tx, turn.userId);
-        const since = new Date(this.now().getTime() - HOUR_MS);
-        const asked = await repository.askedSince(tx, turn.userId, since);
-        if (asked >= ASSISTANT_LIMITS.turnsPerHour) throw new AssistantRateLimitedError();
-      }
+      if (turn.userId !== null) await this.holdRate(tx, turn.userId);
       const periodStart = periodStartOf(this.now());
       await repository.ensurePeriod(tx, periodStart);
       const periodId = await repository.periodId(tx, periodStart);
@@ -57,7 +53,7 @@ export class AiBudgetService {
       if (!(await repository.take(tx, periodId, amount, budget))) {
         throw new AssistantBudgetExhaustedError();
       }
-      const ttl = ASSISTANT_LIMITS.reservationTtlSeconds * 1_000;
+      const ttl = ttlSeconds * 1_000;
       await repository.insertReservation(tx, {
         tenantId: turn.tenantId,
         turnId: turn.turnId,
@@ -74,6 +70,17 @@ export class AiBudgetService {
     await (projectId === undefined
       ? database.withTenant(tenantId, take)
       : database.withScope({ tenantId, projectId }, take));
+  }
+
+  /**
+   * Keeps a reservation alive before the money is spent. `false`: it was released, so the model
+   * must not be called. A settled one is already paid for, so a repeat may go on.
+   */
+  async renew(turn: BudgetTurn, ttlSeconds: number): Promise<boolean> {
+    const expiresAt = new Date(this.now().getTime() + ttlSeconds * 1_000);
+    return this.deps.database.withTenant(turn.tenantId, (tx) =>
+      this.deps.repository.extend(tx, turn.turnId, expiresAt),
+    );
   }
 
   /** Books what the turn cost. Safe to repeat, and safe after the sweeper released it. */
@@ -110,11 +117,23 @@ export class AiBudgetService {
     return released;
   }
 
+  /** The feature's own limit on how much one person may ask in an hour, if it has one. */
+  private async holdRate(tx: TenantTransaction, userId: string): Promise<void> {
+    const { repository } = this.deps;
+    const limit = repository.of.turnsPerHour;
+    if (limit === undefined) return;
+    await repository.lockAsker(tx, userId);
+    const since = new Date(this.now().getTime() - HOUR_MS);
+    if ((await repository.askedSince(tx, userId, since)) >= limit) {
+      throw new AssistantRateLimitedError();
+    }
+  }
+
   private async releaseIn(tx: TenantTransaction, turn: BudgetTurn): Promise<boolean> {
     const closed = await this.deps.repository.close(tx, turn.turnId, null);
     if (!closed) return false;
     await this.deps.repository.book(tx, { ...closed }, 0);
-    await this.record(tx, turn, 'ai.budget.released', { feature: ASSISTANT_FEATURE });
+    await this.record(tx, turn, 'ai.budget.released', { feature: this.deps.repository.of.feature });
     return true;
   }
 

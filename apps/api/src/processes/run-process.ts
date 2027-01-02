@@ -39,6 +39,8 @@ export type BuildConsumers = (
   documents: DeferredDocumentJobs,
   /** Bound by the worker when it has a mail server; unbound, a send fails and says so. */
   mail?: DeferredMail,
+  /** What kind of client this is; only the worker, which runs jobs, is told. */
+  sector?: 'commercial' | 'government',
 ) => readonly ConsumerDefinition[];
 
 const WITH_RELAY_FLAG = '--with-relay';
@@ -118,7 +120,14 @@ export async function startWorker(
   const logger = createProcessLogger(config, 'worker');
   const documents = deferredDocumentJobs();
   const mail = deferredMail();
-  const consumers = build(logger, config.moduleSwitches, database, documents, mail);
+  const consumers = build(
+    logger,
+    config.moduleSwitches,
+    database,
+    documents,
+    mail,
+    config.aiClientSector,
+  );
   if (config.relay === null) {
     const only = await startWorkerProcess(config, consumers, { database, documents, mail });
     return only;

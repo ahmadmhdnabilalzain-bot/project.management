@@ -3,7 +3,6 @@
  * reservation row changes state once: it decides, and the period follows only when it changed.
  */
 import { and, count, eq, gt, lt, sql } from 'drizzle-orm';
-import { ASSISTANT_FEATURE, ASSISTANT_STATEMENT_VERSION } from '@pm/contracts';
 import {
   aiBudgetPeriods,
   aiBudgetReservations,
@@ -11,6 +10,7 @@ import {
   aiProjectFeatureSettings,
 } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import { type AiFeature, ASSISTANT } from '../settings/ai-feature.js';
 
 /** The first day of the month of an instant, in UTC. */
 export const periodStartOf = (at: Date): string => `${at.toISOString().slice(0, 7)}-01`;
@@ -23,6 +23,8 @@ export interface ClosedReservation {
 const ofTurn = (turnId: string) => eq(aiBudgetReservations.turnId, turnId);
 
 export class AiBudgetRepository {
+  constructor(readonly of: AiFeature = ASSISTANT) {}
+
   /**
    * The monthly budget as set now, or `undefined` while nothing may be spent. The month's row
    * outlives a change of the setting, so the setting decides; the share lock makes a switch-off or
@@ -34,9 +36,9 @@ export class AiBudgetRepository {
       .from(aiFeatureSettings)
       .where(
         and(
-          eq(aiFeatureSettings.feature, ASSISTANT_FEATURE),
+          eq(aiFeatureSettings.feature, this.of.feature),
           eq(aiFeatureSettings.enabled, true),
-          eq(aiFeatureSettings.statementVersion, ASSISTANT_STATEMENT_VERSION),
+          eq(aiFeatureSettings.statementVersion, this.of.statementVersion),
         ),
       )
       .for('share');
@@ -44,25 +46,27 @@ export class AiBudgetRepository {
   }
 
   /**
-   * Whether the project still has the assistant on, held until the transaction ends. A project
-   * without a row is on; the row is made here so that a first switch-off has something to wait for.
+   * Whether the project still has the feature on, held until the transaction ends. Where a project
+   * without a row is on, the row is made here so that a first switch-off has something to wait for.
    */
   async isProjectOpen(
     tx: TenantTransaction,
     tenantId: string,
     projectId: string,
   ): Promise<boolean> {
-    await tx
-      .insert(aiProjectFeatureSettings)
-      .values({ tenantId, projectId, feature: ASSISTANT_FEATURE, enabled: true })
-      .onConflictDoNothing();
+    if (this.of.projectDefaultOn) {
+      await tx
+        .insert(aiProjectFeatureSettings)
+        .values({ tenantId, projectId, feature: this.of.feature, enabled: true })
+        .onConflictDoNothing();
+    }
     const rows = await tx
       .select({ enabled: aiProjectFeatureSettings.enabled })
       .from(aiProjectFeatureSettings)
       .where(
         and(
           eq(aiProjectFeatureSettings.projectId, projectId),
-          eq(aiProjectFeatureSettings.feature, ASSISTANT_FEATURE),
+          eq(aiProjectFeatureSettings.feature, this.of.feature),
           eq(aiProjectFeatureSettings.enabled, true),
         ),
       )
@@ -77,7 +81,7 @@ export class AiBudgetRepository {
       select ${aiFeatureSettings.tenantId}, ${aiFeatureSettings.feature}, ${periodStart}::date,
              ${aiFeatureSettings.monthlyBudgetMicroUsd}
         from ${aiFeatureSettings}
-       where ${aiFeatureSettings.feature} = ${ASSISTANT_FEATURE} and ${aiFeatureSettings.enabled}
+       where ${aiFeatureSettings.feature} = ${this.of.feature} and ${aiFeatureSettings.enabled}
       on conflict (tenant_id, feature, period_start) do nothing`);
   }
 
@@ -87,7 +91,7 @@ export class AiBudgetRepository {
       .from(aiBudgetPeriods)
       .where(
         and(
-          eq(aiBudgetPeriods.feature, ASSISTANT_FEATURE),
+          eq(aiBudgetPeriods.feature, this.of.feature),
           eq(aiBudgetPeriods.periodStart, periodStart),
         ),
       );
@@ -122,6 +126,21 @@ export class AiBudgetRepository {
     values: typeof aiBudgetReservations.$inferInsert,
   ): Promise<void> {
     await tx.insert(aiBudgetReservations).values(values);
+  }
+
+  /** `false`: there is no reservation left to spend from. */
+  async extend(tx: TenantTransaction, turnId: string, expiresAt: Date): Promise<boolean> {
+    const rows = await tx
+      .update(aiBudgetReservations)
+      .set({ expiresAt })
+      .where(and(ofTurn(turnId), eq(aiBudgetReservations.state, 'reserved')))
+      .returning({ turnId: aiBudgetReservations.turnId });
+    if (rows.length > 0) return true;
+    const [row] = await tx
+      .select({ state: aiBudgetReservations.state })
+      .from(aiBudgetReservations)
+      .where(ofTurn(turnId));
+    return row?.state === 'settled';
   }
 
   /** `undefined`: the reservation was already settled or released. */
@@ -204,13 +223,20 @@ export class AiBudgetRepository {
     );
   }
 
-  /** How many turns this person has started since `since`, whatever became of them. */
+  /**
+   * How many turns of this feature the person has started since `since`, whatever became of them.
+   */
   async askedSince(tx: TenantTransaction, userId: string, since: Date): Promise<number> {
     const [row] = await tx
       .select({ asked: count() })
       .from(aiBudgetReservations)
+      .innerJoin(aiBudgetPeriods, eq(aiBudgetPeriods.id, aiBudgetReservations.periodId))
       .where(
-        and(eq(aiBudgetReservations.askedBy, userId), gt(aiBudgetReservations.reservedAt, since)),
+        and(
+          eq(aiBudgetPeriods.feature, this.of.feature),
+          eq(aiBudgetReservations.askedBy, userId),
+          gt(aiBudgetReservations.reservedAt, since),
+        ),
       );
     return row?.asked ?? 0;
   }
