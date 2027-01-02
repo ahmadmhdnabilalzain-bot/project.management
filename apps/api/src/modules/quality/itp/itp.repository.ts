@@ -28,10 +28,10 @@ export class ItpRepository {
   async find(
     tx: TenantTransaction,
     id: string,
-    options: { readonly lock?: boolean } = {},
+    options: { readonly lock?: 'update' | 'share' } = {},
   ): Promise<ItpRow | null> {
     const query = tx.select().from(itp).where(eq(itp.id, id));
-    const [row] = options.lock === true ? await query.for('update') : await query;
+    const [row] = options.lock === undefined ? await query : await query.for(options.lock);
     return row ?? null;
   }
 

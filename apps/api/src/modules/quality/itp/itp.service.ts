@@ -56,6 +56,19 @@ export interface ItpServiceDependencies {
   readonly clock: Clock;
 }
 
+/** The free text of one point, each field under its own path: the guard bounds one value. */
+function pointTexts(
+  point: WriteItpRequest['points'][number],
+  index: number,
+): [string, string | undefined][] {
+  const at = `points[${String(index)}]`;
+  const items = point.checklist.flatMap((item, position): [string, string][] => [
+    [`${at}.checklist[${String(position)}].textEn`, item.textEn],
+    [`${at}.checklist[${String(position)}].textAr`, item.textAr],
+  ]);
+  return [[`${at}.title`, point.title], [`${at}.criteria`, point.criteria], ...items];
+}
+
 export class ItpService {
   constructor(private readonly deps: ItpServiceDependencies) {}
 
@@ -123,8 +136,8 @@ export class ItpService {
     if (points.length === 0 || points.some((point) => point.criteria === null)) {
       throw itpIncomplete();
     }
-    const reviewerOrgId =
-      plan.reviewerOrgId ?? (await reviewers.consultant(tx, change.caller.projectId));
+    // Asked at every send: the consultant may have been replaced since the plan came back.
+    const reviewerOrgId = await reviewers.consultant(tx, change.caller.projectId);
     if (reviewerOrgId === null) throw noApprover();
     // Before the engine: it asks who may approve, which reads the plan's state.
     await this.touch(tx, change.caller, plan.id, {
@@ -173,7 +186,7 @@ export class ItpService {
     { caller, id, expectedRowVersion }: ItpChange,
     rule: Rule,
   ): Promise<ItpRow> {
-    const plan = await this.deps.reads.visible(tx, caller, id, { lock: true });
+    const plan = await this.deps.reads.visible(tx, caller, id, { lock: 'update' });
     const { principal, projectId } = caller;
     const theirs = plan.ownerOrgId === principal.orgId;
     if (!theirs || !mayActOnItp(principal, projectId, rule.permission, plan)) {
@@ -203,17 +216,7 @@ export class ItpService {
     this.deps.moneyGuard.checkAll({
       title: input.title,
       specClause: input.specClause,
-      ...Object.fromEntries(
-        input.points.flatMap((point, index) => {
-          const at = `points[${String(index)}]`;
-          const items = point.checklist.flatMap((item) => [item.textEn, item.textAr]);
-          return [
-            [`${at}.title`, point.title],
-            [`${at}.criteria`, point.criteria],
-            [`${at}.checklist`, items.join('\n')],
-          ];
-        }),
-      ),
+      ...Object.fromEntries(input.points.flatMap(pointTexts)),
     });
   }
 

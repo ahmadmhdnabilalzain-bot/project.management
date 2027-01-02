@@ -31,8 +31,8 @@ import { ZodValidationPipe } from '../../../platform/http/zod-validation.pipe.js
 import { IDEMPOTENCY_KEY_HEADER } from '../../../platform/idempotency/index.js';
 import { inspectionRoute as onProject } from '../inspections/inspection.resource.js';
 import type { Caller } from '../inspections/inspection.read.js';
-import type { Answered, RecordCommands } from '../record.commands.js';
-import { ItpCommands } from './itp.commands.js';
+import type { Command, RecordCommands } from '../record.commands.js';
+import { ItpCommands, type ItpReceipt } from './itp.commands.js';
 import { itpForbidden } from './itp.errors.js';
 import { ItpReads } from './itp.read.js';
 import { type ItpChange, ItpService } from './itp.service.js';
@@ -54,12 +54,6 @@ const keyOf = (request: FastifyRequest): string | undefined => {
   return Array.isArray(header) ? header[0] : header;
 };
 
-function answer(reply: FastifyReply, result: Answered<ItpDetail>): ItpDetail {
-  reply.status(result.status);
-  void reply.headers(result.headers);
-  return result.body;
-}
-
 interface At {
   readonly request: FastifyRequest;
   readonly reply: FastifyReply;
@@ -73,7 +67,7 @@ export class ItpController {
   constructor(
     @Inject(ItpService) private readonly service: ItpService,
     @Inject(ItpReads) private readonly reads: ItpReads,
-    @Inject(ItpCommands) private readonly commands: RecordCommands<ItpDetail>,
+    @Inject(ItpCommands) private readonly commands: RecordCommands<ItpReceipt>,
     @Inject(Database) private readonly database: Database,
     @Inject(CursorSigner) private readonly cursors: CursorSigner,
   ) {}
@@ -123,22 +117,19 @@ export class ItpController {
     @Body(new ZodValidationPipe(writeItpRequestSchema)) body: WriteItpRequest,
   ): Promise<ItpDetail> {
     const { caller, scope } = callerOf(request, projectId);
-    return answer(
-      reply,
-      await this.commands.run({
-        caller,
-        scope,
-        keyHeader: keyOf(request),
-        route: { template: createItpRoute.path, params: {} },
-        body,
-        status: 201,
-        authorise: () => {
-          this.service.assertMayCreate(caller);
-          return Promise.resolve();
-        },
-        work: (tx) => this.service.create(tx, caller, body),
-      }),
-    );
+    return this.answer(reply, {
+      caller,
+      scope,
+      keyHeader: keyOf(request),
+      route: { template: createItpRoute.path, params: {} },
+      body,
+      status: 201,
+      authorise: () => {
+        this.service.assertMayCreate(caller);
+        return Promise.resolve();
+      },
+      work: (tx) => this.service.create(tx, caller, body),
+    });
   }
 
   @Route(editItpRoute)
@@ -212,23 +203,31 @@ export class ItpController {
     work: (tx: TenantTransaction, change: ItpChange) => Promise<void>,
   ): Promise<ItpDetail> {
     const { caller, scope } = callerOf(request, projectId);
-    return answer(
-      reply,
-      await this.commands.run({
-        caller,
-        scope,
-        keyHeader: keyOf(request),
-        route: { template, params: { itpId } },
-        body: {},
-        status: 200,
-        authorise: (tx) => this.reads.visible(tx, caller, itpId),
-        work: async (tx) => {
-          // Read inside the work: a replay returns the stored answer and checks no version.
-          const expectedRowVersion = parseIfMatch(request.headers['if-match']);
-          await work(tx, { caller, id: itpId, expectedRowVersion });
-          return itpId;
-        },
-      }),
+    return this.answer(reply, {
+      caller,
+      scope,
+      keyHeader: keyOf(request),
+      route: { template, params: { itpId } },
+      body: {},
+      status: 200,
+      authorise: (tx) => this.reads.visible(tx, caller, itpId),
+      work: async (tx) => {
+        // Read inside the work: a repeated request changes nothing and checks no version.
+        const expectedRowVersion = parseIfMatch(request.headers['if-match']);
+        await work(tx, { caller, id: itpId, expectedRowVersion });
+        return itpId;
+      },
+    });
+  }
+
+  /** Runs the write once, then answers with the plan as the caller may read it now. */
+  private async answer(reply: FastifyReply, command: Command): Promise<ItpDetail> {
+    const { status, headers, body } = await this.commands.run(command);
+    const detail = await this.database.withScope(command.scope, (tx) =>
+      this.reads.detail(tx, command.caller, body.id),
     );
+    reply.status(status);
+    void reply.headers({ ...headers, etag: formatRowVersionEtag(detail.rowVersion) });
+    return detail;
   }
 }

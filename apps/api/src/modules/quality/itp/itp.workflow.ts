@@ -26,7 +26,8 @@ export class ItpWorkflow implements WorkflowModulePort, AssigneeResolver {
   ) {}
 
   async lockRecord(tx: TenantTransaction, record: RecordRef): Promise<void> {
-    if ((await this.repository.find(tx, record.id, { lock: true })) === null) throw itpNotFound();
+    if ((await this.repository.find(tx, record.id, { lock: 'update' })) === null)
+      throw itpNotFound();
   }
 
   classify(): Promise<{ readonly recordClass: 'wsh'; readonly contractId: null }> {

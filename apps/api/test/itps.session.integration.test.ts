@@ -2,17 +2,17 @@
  * Inspection and test plans (ITP-1, design 04-itp), with real sessions: who writes, sends, approves,
  * returns and puts a plan to use, what each company sees, and what the database refuses by itself.
  */
-import { type ItpDetail, itpDetailSchema, type ItpList } from '@pm/contracts';
+import type { ItpDetail } from '@pm/contracts';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { describeItps } from '../src/modules/quality/itp/itp.describe.js';
 import {
-  activity,
   closeStage,
   colleague,
   company,
   contractorQa,
   database,
+  fixture,
   developer as representative,
   get,
   manager,
@@ -27,74 +27,26 @@ import {
   send,
   TENANT,
 } from './support/ncr-stage.js';
+import {
+  act,
+  decide,
+  draft,
+  hidden,
+  idsSeenBy,
+  limit,
+  listed,
+  plan,
+  point,
+  read,
+  rewrite,
+} from './support/itp-plans.js';
 import type { Person } from './support/seats.js';
 
 beforeAll(openStage);
 afterAll(closeStage);
 
-const point = (stepNo: number, extra: object = {}) => ({
-  stepNo,
-  pointType: 'witness',
-  title: 'Reinforcement before the pour',
-  criteria: 'Bar size and cover as the approved drawing.',
-  noticeHours: 24,
-  checklist: [
-    { itemKey: 'cover', textEn: 'Cover is right', textAr: 'الغطاء صحيح', mandatory: true },
-  ],
-  ...extra,
-});
-
-const plan = (extra: object = {}) => ({
-  title: 'Concrete of the columns',
-  disciplineCode: 'CIVIL',
-  wbsNodeId: activity,
-  lang: 'en',
-  points: [point(1), point(2, { pointType: 'surveillance' })],
-  ...extra,
-});
-
-async function draft(extra: object = {}, writer: Person = contractorQa): Promise<string> {
-  const response = await ok(send(writer, 'POST', '/itps', plan(extra)), 201);
-  return (response.json() as ItpDetail).id;
-}
-
-async function read(person: Person, id: string): Promise<ItpDetail> {
-  const response = await ok(get(person, `/itps/${id}`));
-  return itpDetailSchema.strict().parse(response.json());
-}
-
-const listed = async (person: Person, query = '?limit=100') =>
-  (await ok(get(person, `/itps${query}`))).json() as ItpList;
-
-const idsSeenBy = async (person: Person) => (await listed(person)).items.map((item) => item.id);
-
-const versionOf = async (id: string) => {
-  const { rows } = await run(`select row_version from itp where id = $1`, [id]);
-  return (rows[0] as { row_version: number }).row_version;
-};
-
-const act = async (person: Person, id: string, action: string) =>
-  send(person, 'POST', `/itps/${id}/${action}`, {}, await versionOf(id));
-
-const rewrite = async (person: Person, id: string, body: object, version?: number) =>
-  send(person, 'PUT', `/itps/${id}`, body, version ?? (await versionOf(id)));
-
-async function decide(person: Person, id: string, outcome: string, comment?: string) {
-  const { openStep } = await read(person, id);
-  if (openStep === null) throw new Error('No open step for this person.');
-  return send(
-    person,
-    'POST',
-    `/workflow/steps/${openStep.stepId}/decisions`,
-    { outcome, ...(comment === undefined ? {} : { comment }) },
-    openStep.rowVersion,
-  );
-}
-
-const hidden = async (person: Person, id: string) => {
-  await refused(get(person, `/itps/${id}`), 404);
-  expect(await idsSeenBy(person)).not.toContain(id);
-};
+/** Long enough for a read that does not wait to have answered. */
+const READ_MUST_WAIT_MS = 300;
 
 describe('a plan from draft to use', () => {
   it('is read by each side only from its stage, and never by another contractor', async () => {
@@ -196,12 +148,6 @@ describe('what a plan may hold and who may write it', () => {
   it('follows the trade limit, and a person limited to places only reads', async () => {
     const id = await draft();
     const mechanical = await colleague(manager, 'qa_qc_engineer');
-    const limit = (person: Person, conditions: string) =>
-      run(
-        `update project_member_roles set abac_conditions = $2::jsonb where project_member_id in
-           (select id from project_members where user_id = $1)`,
-        [person.userId, conditions],
-      );
     await limit(mechanical, '{"disciplines":["MECH"],"locations":"all"}');
     await hidden(mechanical, id);
     await refused(send(mechanical, 'POST', '/itps', plan()), 403);
@@ -248,7 +194,86 @@ describe('what a plan may hold and who may write it', () => {
   });
 });
 
+describe('a large plan, a repeated request and a read beside a write', () => {
+  const long = (length: number) => 'a'.repeat(length);
+  const checklist = Array.from({ length: 10 }, (_, index) => ({
+    itemKey: `item_${String(index)}`,
+    textEn: long(500),
+    textAr: long(500),
+    mandatory: true,
+  }));
+  const large = () =>
+    plan({ points: Array.from({ length: 12 }, (_, index) => point(index + 1, { checklist })) });
+
+  it('takes ten checklist items at their full length and sends the plan', async () => {
+    const id = await draft(large(), manager);
+    expect((await read(manager, id)).points).toHaveLength(12);
+    await ok(act(manager, id, 'submit'));
+  });
+
+  it('answers a repeated request with the plan, as long as the caller may read it', async () => {
+    const writer = await colleague(manager, 'qa_qc_engineer');
+    const key = randomUUID();
+    const again = () => send(writer, 'POST', '/itps', plan(), undefined, key);
+    const first = await again();
+    const second = await again();
+    expect([first.statusCode, second.statusCode]).toEqual([201, 201]);
+    expect(second.headers['idempotent-replayed']).toBe('true');
+    expect(second.headers.etag).toBe(first.headers.etag);
+    expect(second.json<ItpDetail>().id).toBe(first.json<ItpDetail>().id);
+
+    await limit(writer, '{"disciplines":["MECH"],"locations":"all"}');
+    await refused(again(), 404);
+  });
+
+  it('gives a sent-back plan to the consultant who is appointed now', async () => {
+    const id = await draft();
+    await ok(act(contractorQa, id, 'submit'));
+    await ok(decide(resident, id, 'revise_and_resubmit', 'Name the cover.'));
+    const former = await company('supervision_consultant', 'inspector');
+    await run(`update itp set reviewer_org_id = $2 where id = $1`, [id, former.organisationId]);
+    await ok(act(contractorQa, id, 'submit'));
+    await ok(decide(resident, id, 'approved'));
+  });
+
+  it('shows the plan and its points as one write left them', async () => {
+    const id = await draft();
+    const writer = await fixture.adminPool.connect();
+    try {
+      await writer.query('begin');
+      await writer.query(`update itp set title = 'Later title' where id = $1`, [id]);
+      await writer.query(`update itp_points set title = 'Later point' where itp_id = $1`, [id]);
+      const pending = read(manager, id);
+      await new Promise((resolve) => setTimeout(resolve, READ_MUST_WAIT_MS));
+      await writer.query('commit');
+      const seen = await pending;
+      expect([seen.title, seen.points[0]?.title]).toEqual(['Later title', 'Later point']);
+    } finally {
+      writer.release();
+    }
+  });
+});
+
 describe('what the database refuses by itself', () => {
+  it('starts a plan as a draft and closes none over a hold point', async () => {
+    const id = await draft({ points: [point(1, { pointType: 'hold' })] });
+    await expect(
+      run(
+        `insert into itp (tenant_id, project_id, ref, title, discipline_code, wbs_node_id, lang,
+           status, owner_org_id, reviewer_org_id, submitted_at, created_by, updated_by)
+         select tenant_id, project_id, 'ITP-FORGED', title, discipline_code, wbs_node_id, lang,
+           'submitted', owner_org_id, $2, now(), created_by, updated_by from itp where id = $1`,
+        [id, resident.organisationId],
+      ),
+    ).rejects.toThrow(/starts as a draft/);
+    await ok(act(contractorQa, id, 'submit'));
+    await ok(decide(resident, id, 'approved'));
+    await ok(act(manager, id, 'activate'));
+    await expect(run(`update itp set status = 'closed' where id = $1`, [id])).rejects.toThrow(
+      /hold point/,
+    );
+  });
+
   it('keeps a sent plan and its points as they were sent', async () => {
     const id = await draft();
     await ok(act(contractorQa, id, 'submit'));

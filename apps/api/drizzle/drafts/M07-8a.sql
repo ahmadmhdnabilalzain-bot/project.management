@@ -97,9 +97,26 @@ BEGIN
 	) THEN
 		RAISE EXCEPTION 'a plan is sent with points, each with criteria' USING ERRCODE = 'check_violation';
 	END IF;
+	-- Until releases exist (ITP-2), a hold point is never released.
+	IF NEW.status = 'closed' AND EXISTS (SELECT 1 FROM public.itp_points p
+		WHERE p.tenant_id = NEW.tenant_id AND p.itp_id = NEW.id AND p.point_type = 'hold') THEN
+		RAISE EXCEPTION 'a plan with an unreleased hold point stays open' USING ERRCODE = 'check_violation';
+	END IF;
 	RETURN NEW;
 END;
 $$;
+--> statement-breakpoint
+CREATE FUNCTION "itp_starts_as_draft"() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+	IF NEW.status <> 'draft' THEN
+		RAISE EXCEPTION 'a plan starts as a draft' USING ERRCODE = 'check_violation';
+	END IF;
+	RETURN NEW;
+END;
+$$;
+--> statement-breakpoint
+CREATE TRIGGER "itp_starts_as_draft" BEFORE INSERT ON "itp" FOR EACH ROW EXECUTE FUNCTION "itp_starts_as_draft"();
 --> statement-breakpoint
 CREATE TRIGGER "itp_guard" BEFORE UPDATE ON "itp" FOR EACH ROW EXECUTE FUNCTION "itp_guard"();
 --> statement-breakpoint

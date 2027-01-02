@@ -4,6 +4,7 @@ import type { TenantTransaction } from '../../../platform/database/tenant-transa
 import type { InstantPosition } from '../../../platform/http/cursor/instant-position.js';
 import type { Caller, OpenStepOf } from '../inspections/inspection.read.js';
 import { itpSideOf, mayReadTrade, seesItp } from './itp.access.js';
+import type { ItpReceipt } from './itp.commands.js';
 import { itpNotFound } from './itp.errors.js';
 import type { ItpFilter, ItpRepository, ItpRow } from './itp.repository.js';
 
@@ -31,7 +32,7 @@ export class ItpReads {
     tx: TenantTransaction,
     { principal, projectId }: Caller,
     id: string,
-    options: { readonly lock?: boolean } = {},
+    options: { readonly lock?: 'update' | 'share' } = {},
   ): Promise<ItpRow> {
     const plan = await this.repository.find(tx, id, options);
     if (plan?.projectId !== projectId || !seesItp(principal, projectId, plan)) throw itpNotFound();
@@ -60,8 +61,14 @@ export class ItpReads {
     return { items: shown.map(summaryOf), next };
   }
 
+  async receipt(tx: TenantTransaction, caller: Caller, id: string): Promise<ItpReceipt> {
+    const { rowVersion } = await this.visible(tx, caller, id);
+    return { id, rowVersion };
+  }
+
   async detail(tx: TenantTransaction, caller: Caller, id: string): Promise<ItpDetail> {
-    const plan = await this.visible(tx, caller, id);
+    // Shared lock: the plan and its points are read as one write left them.
+    const plan = await this.visible(tx, caller, id, { lock: 'share' });
     const { principal } = caller;
     const openStep =
       plan.workflowInstanceId === null

@@ -80,7 +80,7 @@ const reviewers = () => new InspectionReviewers(new ParticipationRepository());
       provide: ItpCommands,
       inject: [ItpReads, IdempotencyService],
       useFactory: (reads: ItpReads, idempotency: IdempotencyService) =>
-        new ItpCommands(reads, idempotency),
+        new ItpCommands({ detail: (tx, caller, id) => reads.receipt(tx, caller, id) }, idempotency),
     },
     {
       provide: ItpWorkflow,
