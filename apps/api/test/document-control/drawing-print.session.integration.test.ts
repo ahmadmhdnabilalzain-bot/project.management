@@ -296,6 +296,35 @@ describe('printing a published drawing', () => {
     expect(rows[0]?.after_hash).toMatch(/^[0-9a-f]{64}$/);
   });
 
+  it('says on the sheet that no contract revision is published yet', async () => {
+    const author = await signedIn();
+    const reviewer = await signedIn();
+    const { at, drawingId } = await issued(author, reviewer);
+    // An IFC drawing whose published revision is a preliminary one: issued for construction, or
+    // registered so before contract codes. The issue itself is the consultant's, tested apart.
+    // Past the guard, which never turns a shop drawing into this one.
+    const client = await fixture.adminPool.connect();
+    try {
+      await client.query('begin');
+      await client.query('set local session_replication_role = replica');
+      await client.query(
+        `update drawings set drawing_type = 'ifc', revision_phase = 'contract' where id = $1`,
+        [drawingId],
+      );
+      await client.query('commit');
+    } finally {
+      client.release();
+    }
+
+    const answer = await print(reviewer, at);
+
+    expect(answer.statusCode, answer.body).toBe(200);
+    const text = await words(answer.rawPayload);
+    expect(text).toContain('Issued for construction, no contract revision published yet');
+    expect(text).toContain('Preliminary revision');
+    expect(text).not.toContain('Current when printed');
+  });
+
   it('marks a revision that was superseded', async () => {
     const author = await signedIn();
     const reviewer = await signedIn();

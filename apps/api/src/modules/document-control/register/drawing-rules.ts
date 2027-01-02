@@ -32,6 +32,20 @@ export const mayIssueForConstruction = (drawing: {
 }): boolean =>
   drawing.revisionPhase === 'preliminary' && DESIGN_TYPES.includes(drawing.drawingType);
 
+/**
+ * A drawing that is for construction before any contract revision (C) of it is published: what it
+ * holds is not to be built from, and every place that shows or prints it says so.
+ */
+export const isContractRevisionPending = (drawing: {
+  readonly drawingType: DrawingType;
+  readonly currentPublishedRevisionId: string | null;
+  readonly currentIsContract: boolean;
+  readonly constructionIssuedAt: Date | null;
+}): boolean =>
+  drawing.drawingType === 'ifc' &&
+  !drawing.currentIsContract &&
+  (drawing.currentPublishedRevisionId !== null || drawing.constructionIssuedAt !== null);
+
 const MOVES = {
   share: { from: 'wip', to: 'shared' },
   'withdraw-to-wip': { from: 'shared', to: 'wip' },

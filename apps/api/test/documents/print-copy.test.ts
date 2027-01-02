@@ -94,6 +94,26 @@ describe('the controlled print copy', () => {
     expect(await sizes(made.pdf)).toEqual([[A1[0] + 66, A1[1]]]);
   });
 
+  it.each([
+    ['in the empty margin', false],
+    ['on an added strip', true],
+  ])('writes the notices above the mark %s', async (_where, full) => {
+    const notices = ['No contract revision published yet', 'لم تُنشر مراجعة تعاقدية بعد'];
+
+    const made = await compositor.printCopy({
+      canonical: await sheet({ full }),
+      mark: { ...mark, notices },
+      fonts,
+    });
+
+    const seen = await seenText(made.pdf);
+    const down = (words: string) => seen.find((text) => text.text.includes(words))?.down ?? NaN;
+    // Measured from the top of the sheet: the warning is higher up than what it warns about.
+    expect(down('No contract revision published yet')).toBeLessThan(down('UNCONTROLLED'));
+    expect(down('UNCONTROLLED')).toBeLessThan(down('Printed 2026-12-23'));
+    expect(made.stripPages).toBe(full ? 1 : 0);
+  });
+
   it('writes the watermark of a superseded revision across the sheet', async () => {
     const made = await compositor.printCopy({
       canonical: await sheet(),

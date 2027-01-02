@@ -4,6 +4,10 @@ ALTER TABLE "drawings" ADD COLUMN "construction_issued_at" timestamp with time z
 --> statement-breakpoint
 ALTER TABLE "drawings" ADD COLUMN "construction_issued_by" uuid;
 --> statement-breakpoint
+-- Whether the current published revision is a contract one (C). Kept on the drawing row, which a
+-- company reads also when it holds no grant on that revision. No revision is one before this.
+ALTER TABLE "drawings" ADD COLUMN "current_is_contract" boolean DEFAULT false NOT NULL;
+--> statement-breakpoint
 -- Existing IFC drawings. Their codes stay; the next revision is C01. FORCE row security would hide
 -- every row from this role.
 ALTER TABLE "drawings" NO FORCE ROW LEVEL SECURITY;
@@ -36,6 +40,17 @@ BEGIN
 					IS DISTINCT FROM ROW(OLD.construction_issued_at, OLD.construction_issued_by)) THEN
 			RAISE EXCEPTION 'a drawing issued for construction stays so' USING ERRCODE = 'DC007';
 		END IF;
+		-- Follows the pointer, and nothing else writes it. The originator, who alone moves the
+		-- pointer, holds every revision of the drawing.
+		IF NEW.current_published_revision_id IS DISTINCT FROM OLD.current_published_revision_id THEN
+			NEW.current_is_contract := EXISTS (
+				SELECT 1 FROM public.drawing_revisions r
+				WHERE r.tenant_id = NEW.tenant_id AND r.id = NEW.current_published_revision_id
+					AND r.code LIKE 'C%'
+			);
+		ELSE
+			NEW.current_is_contract := OLD.current_is_contract;
+		END IF;
 	ELSE
 		IF NOT EXISTS (
 			SELECT 1 FROM public.record_number_issue i
@@ -47,6 +62,7 @@ BEGIN
 		IF NEW.drawing_type = 'ifc' THEN
 			NEW.revision_phase := 'contract';
 		END IF;
+		NEW.current_is_contract := false;
 	END IF;
 	RETURN NEW;
 END $$;

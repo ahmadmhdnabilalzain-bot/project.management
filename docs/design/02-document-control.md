@@ -147,6 +147,7 @@ The register row exposes only S0 data. The drawing number is allocated when the 
 - The published design revision stays current until a contract revision is published.
 - Shop drawings and as-built drawings keep the `P` series; their approval says what they are worth.
 - Codes that exist never change. The migration put existing `ifc` drawings in the contract phase, so their next revision is `C01`.
+- Until a contract revision is published, a drawing that is for construction says **"Issued for construction, no contract revision published yet"** on the register, on its page and on the print copy, in English and Arabic. Its published `P` revision is called preliminary, never current. This covers a drawing issued for construction and an existing `ifc` drawing whose published revision is a `P` one. `drawings.current_is_contract`, written only by the database when the published pointer moves, says it to a company that holds no grant on the contract revision.
 
 The drawing number keeps the type code it was issued with.
 

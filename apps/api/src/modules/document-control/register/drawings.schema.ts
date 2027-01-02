@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
   foreignKey,
   index,
@@ -70,6 +71,8 @@ export const drawings = pgTable(
     /** When and by whom a design drawing was issued for construction; `NULL` if it never was. */
     constructionIssuedAt: timestamp('construction_issued_at', { withTimezone: true }),
     constructionIssuedBy: uuid('construction_issued_by'),
+    /** Maintained by the database with `current_published_revision_id`. */
+    currentIsContract: boolean('current_is_contract').notNull().default(false),
     status: text('status', { enum: DRAWING_STATUSES }).notNull().default('active'),
     ...envelopeColumns(),
     ...actorColumns(),

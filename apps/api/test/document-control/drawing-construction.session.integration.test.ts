@@ -55,6 +55,7 @@ const post = (who: SignedIn, url: string, payload: object, headers: Record<strin
 interface Shown {
   readonly drawingType: string;
   readonly rowVersion: number;
+  readonly contractRevisionPending: boolean;
   readonly actions: readonly string[];
   readonly constructionIssue: { readonly at: string; readonly byName: string | null } | null;
   readonly revisions: readonly { readonly code: string; readonly seq: number }[];
@@ -317,6 +318,16 @@ describe('issuing a design drawing for construction', () => {
     });
   });
 
+  it('is refused to a consultant who may send drawings for review but not publish them', async () => {
+    const author = await signedIn('design_subconsultant', 'consultant_document_controller');
+    const id = await register(author, 'detailed_design');
+
+    const answer = await issue(author, id);
+
+    expect(answer.statusCode, answer.body).toBe(403);
+    expect((await stored(id))['revision_phase']).toBe('preliminary');
+  });
+
   // No route makes one: a design drawing of a contractor can only come from imported records.
   it('is refused for a contractor even on a design drawing it originates', async () => {
     const contractor = await signedIn('main_contractor', 'contractor_document_controller');
@@ -373,5 +384,70 @@ describe('issuing a design drawing for construction', () => {
       [200, 'contract', 'C01'],
       [422, 'preliminary', 'P01'],
     ]).toContainEqual([issued.statusCode, phase, code]);
+  });
+});
+
+describe('between the issue for construction and the first contract revision', () => {
+  /** As the register lists it and as its page reads it: the two never differ. */
+  const pending = async (who: SignedIn, id: string) => {
+    const answer = await who.browser.request('GET', `${base}?limit=100`);
+    expect(answer.statusCode, answer.body).toBe(200);
+    const listed = answer
+      .json<{ data: { id: string; contractRevisionPending: boolean }[] }>()
+      .data.find((drawing) => drawing.id === id);
+    const shown = await read(who, id);
+    expect(listed?.contractRevisionPending).toBe(shown.contractRevisionPending);
+    return shown.contractRevisionPending;
+  };
+
+  it('says so to every company until a contract revision is published', async () => {
+    const author = await consultant();
+    const reviewer = await consultant();
+    const outsider = await signedIn('main_contractor', 'contractor_document_controller');
+    const id = await register(author, 'detailed_design');
+    await publishRevision(author, id, reviewer);
+    const beforeIssue = await pending(reviewer, id);
+
+    await issue(author, id);
+    const issued = [await pending(author, id), await pending(outsider, id)];
+    await publishRevision(author, id, reviewer);
+
+    expect(beforeIssue).toBe(false);
+    expect(issued).toEqual([true, true]);
+    // Also for a company that holds no grant on the contract revision.
+    expect([await pending(author, id), await pending(outsider, id)]).toEqual([false, false]);
+  });
+
+  it('reads as not published for a drawing registered so, before and after a withdrawal', async () => {
+    const author = await consultant();
+    const reviewer = await consultant();
+    const id = await register(author, 'ifc');
+    const unpublished = await pending(author, id);
+    const first = await publishRevision(author, id, reviewer);
+    const { version } = (
+      await run(`select version from drawing_revisions where id = $1`, [first.id])
+    ).rows[0] as { version: number };
+
+    const withdrawn = await post(
+      author,
+      `${base}/${id}/revisions/${first.id}/withdraw`,
+      { reason: 'Issued in error' },
+      { 'if-match': `"${String(version)}"` },
+    );
+
+    expect(withdrawn.statusCode, withdrawn.body).toBe(200);
+    // Registered as for construction with nothing published yet is simply not published.
+    expect(unpublished).toBe(false);
+    // Withdrawn: no current revision, and no issue action was ever taken on this one.
+    expect(await pending(author, id)).toBe(false);
+  });
+
+  it('says so of a drawing issued before it had any revision', async () => {
+    const author = await consultant();
+    const id = await register(author, 'concept');
+
+    await issue(author, id);
+
+    expect(await pending(author, id)).toBe(true);
   });
 });

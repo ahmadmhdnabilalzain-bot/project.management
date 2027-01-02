@@ -32,6 +32,8 @@ export const drawingSchema = z.object({
   originatorOrgId: z.uuid(),
   originatorName: z.string(),
   status: z.string(),
+  /** For construction, with no contract revision (C) published yet: nothing of it is to be built. */
+  contractRevisionPending: z.boolean(),
   /** The number printed on the sheet of the newest revision given to you that says one. */
   sheetNumber: z.string().nullable(),
   currentRevision: z

@@ -136,6 +136,60 @@ describe('the revision phase of a drawing', () => {
     ).rejects.toMatchObject(sqlState('DC007'));
   });
 
+  const refusedBy = (constraint: string) => ({ cause: { code: '23514', constraint } });
+
+  it('is contract for an IFC drawing only', async () => {
+    const id = newId();
+    const ref = await issueNumber();
+
+    await expect(
+      fixture.asParty(IDS.contractor, (tx) =>
+        tx.execute(sql`
+          insert into drawings (id, tenant_id, project_id, owner_org_id, ref, title_en,
+            discipline_code, drawing_type, revision_phase)
+          values (${id}, ${IDS.tenantA}, ${IDS.projectA1}, ${IDS.contractor}, ${ref}, 'Plan',
+            'ARC', 'shop_drawing', 'contract')`),
+      ),
+    ).rejects.toMatchObject(refusedBy('drawings_contract_is_ifc'));
+  });
+
+  it.each([
+    ['a moment without a person', 'ifc', sql`construction_issued_at = now()`],
+    ['a person without a moment', 'ifc', sql`construction_issued_by = ${IDS.user}`],
+    [
+      'both on a drawing that is not for construction',
+      'concept',
+      sql`construction_issued_at = now(), construction_issued_by = ${IDS.user}`,
+    ],
+  ])('records no issue for construction with %s', async (_what, type, assignment) => {
+    const id = await createDrawing(IDS.contractor, type);
+
+    await expect(
+      change(sql`update drawings set ${assignment} where id = ${id}`),
+    ).rejects.toMatchObject(refusedBy('drawings_construction_issue_complete'));
+  });
+
+  it('says whether the current revision is a contract one, whoever writes the row', async () => {
+    const id = await createDrawing();
+    const revisionId = await createRevision(id);
+    const isContract = async () =>
+      (
+        await fixture.postgres.adminPool.query<{ current_is_contract: boolean }>(
+          'select current_is_contract from drawings where id = $1',
+          [id],
+        )
+      ).rows[0]?.current_is_contract;
+
+    await change(sql`update drawings set current_is_contract = true where id = ${id}`);
+    const claimed = await isContract();
+    await publish(revisionId);
+    await change(sql`update drawings set current_published_revision_id = ${revisionId},
+      current_is_contract = true where id = ${id}`);
+
+    // The fixture's code is P01, which is no contract revision.
+    expect([claimed, await isContract()]).toEqual([false, false]);
+  });
+
   it('keeps the moment and the person of an issue for construction', async () => {
     const id = await createDrawing(IDS.contractor, 'concept');
     await change(sql`update drawings set drawing_type = 'ifc', revision_phase = 'contract',

@@ -53,8 +53,8 @@ export function Revisions({
                   {drawing.status === 'void' ? (
                     <Badge>{t('register.void')}</Badge>
                   ) : (
-                    <Badge tone={revisionTone(revision)}>
-                      {t(`state.${revisionState(revision)}`)}
+                    <Badge tone={revisionTone(revision, drawing.contractRevisionPending)}>
+                      {t(`state.${revisionState(revision, drawing.contractRevisionPending)}`)}
                     </Badge>
                   )}
                 </span>

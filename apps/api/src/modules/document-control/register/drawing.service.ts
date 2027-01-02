@@ -32,6 +32,7 @@ import { revisionContext } from './drawing.resource.js';
 import { seriesOf } from '../document-control.numbering.js';
 import { decodeDrawingCursor, encodeDrawingCursor } from './drawing-cursor.js';
 import {
+  isContractRevisionPending,
   mayIssueForConstruction,
   mayMove,
   needsApproval,
@@ -767,6 +768,7 @@ export class DrawingService {
       originatorOrgId: drawing.ownerOrgId,
       originatorName: row.originatorName,
       status: drawing.status,
+      contractRevisionPending: isContractRevisionPending(drawing),
       sheetNumber: row.sheetNumber,
       currentRevision:
         row.current === null
