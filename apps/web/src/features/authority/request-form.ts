@@ -5,16 +5,15 @@ import {
   type AuthorityVisitCreate,
 } from '@pm/contracts';
 import type { useTranslation } from 'react-i18next';
-import { atSite } from '../quality/names';
+import { atSite, type useNames } from '../quality/names';
 import type { Field, Values } from './form-dialog';
 import { readable, VISIT_TYPES } from './names';
 
 export function requestFields(
   t: ReturnType<typeof useTranslation<'authority'>>['t'],
   choices: AuthorityChoices,
+  path: ReturnType<typeof useNames>['path'],
 ): readonly Field[] {
-  const path = (node: AuthorityChoices['locations'][number]) =>
-    [...node.parents, node].map((part) => `${part.code} · ${part.nameEn}`).join(' / ');
   return [
     {
       name: 'authorityKey',
@@ -49,6 +48,7 @@ export function requestFields(
       name: 'locationNodeId',
       label: t('visit.place'),
       type: 'select',
+      searchLabel: t('visit.placeSearch'),
       options: choices.locations.map((node) => ({ value: node.id, label: path(node) })),
     },
     {

@@ -118,6 +118,10 @@
     "noDate": "Date not set"
   },
   "visit": {
+    "placeSearch": "Search the places",
+    "takeOver": "Hand to a contractor",
+    "newHost": "Main contractor",
+    "takeOverHint": "The contractor that hosted this visit has left the project.",
     "requested": "Requested",
     "scheduled": "Scheduled",
     "held": "Held",

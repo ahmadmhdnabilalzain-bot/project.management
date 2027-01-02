@@ -7,7 +7,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import type { AuthorityMutation } from './commands';
 import { FormDialog } from './form-dialog';
-import { useAuthorityNames } from './names';
+import { useAuthorityNames, offeredCompanies } from './names';
 import { UploadNote } from './upload-note';
 import { useFileUpload } from './use-file-upload';
 
@@ -27,7 +27,7 @@ export function NewPenaltyDialog({
   const { t } = useTranslation('authority');
   const { name } = useAuthorityNames(choices);
   const upload = useFileUpload(projectId);
-  const companies = (choices?.companies ?? []).map((one) => ({ value: one.id, label: name(one) }));
+  const companies = offeredCompanies(choices).map((one) => ({ value: one.id, label: name(one) }));
   return (
     <FormDialog
       title={t('penalties.new')}

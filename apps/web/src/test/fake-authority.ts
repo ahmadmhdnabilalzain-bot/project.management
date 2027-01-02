@@ -27,8 +27,15 @@ export const AUTHORITY_CHOICES: AuthorityChoices = {
       nameEn: 'Gulf Build',
       nameAr: 'الخليج للبناء',
       partyTypes: ['main_contractor'],
+      isActive: true,
     },
-    { id: CONSULTANT, nameEn: 'Harbour Consult', nameAr: null, partyTypes: ['lead_consultant'] },
+    {
+      id: CONSULTANT,
+      nameEn: 'Harbour Consult',
+      nameAr: null,
+      partyTypes: ['lead_consultant'],
+      isActive: true,
+    },
   ],
   locations: [PLACE],
   authorityKeys: ['demo.municipality'],
@@ -127,6 +134,7 @@ export const visit = (over: Partial<AuthorityVisitDetail> = {}): AuthorityVisitD
     reinspect: false,
     addAttendee: false,
   },
+  takeOverOrgIds: [],
   attendees: [],
   actions: [
     {

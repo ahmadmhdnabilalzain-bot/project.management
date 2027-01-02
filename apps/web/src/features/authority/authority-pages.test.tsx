@@ -191,8 +191,9 @@ describe('the list of visits', () => {
   it('reads_on_to_the_older_visits_where_the_server_has_more', async () => {
     const fake = server();
     const answer = fake.call.getMockImplementation();
+    if (!answer) throw new Error('The fake answers nothing.');
     fake.call.mockImplementation((route: RouteContract, options?: unknown) => {
-      if (route.operationId !== 'listAuthorityVisits') return answer!(route, options);
+      if (route.operationId !== 'listAuthorityVisits') return answer(route, options);
       const { query } = options as { query: { cursor?: string } };
       const first = query.cursor === undefined;
       const item = first ? visit() : visit({ id: OLDER, ref: 'AIN-CT1-0000' });

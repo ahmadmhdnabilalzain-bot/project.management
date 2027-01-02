@@ -6,6 +6,7 @@ import {
   type AuthorityChoices,
   type AuthorityVisitResult,
 } from '@pm/contracts';
+import { offeredCompanies } from './names';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNames } from '../quality/names';
@@ -31,7 +32,7 @@ export function ResultDialog({
   const { name } = useNames();
   const upload = useFileUpload(projectId);
   const [comments, setComments] = useState(1);
-  const companies = (choices?.companies ?? []).map((one) => ({ value: one.id, label: name(one) }));
+  const companies = offeredCompanies(choices).map((one) => ({ value: one.id, label: name(one) }));
   const numbers = Array.from({ length: comments }, (_, index) => index + 1);
   const hasComments = (values: Values) => WITH_COMMENTS.has(values['result'] ?? '');
   const wasHeld = (values: Values) => values['result'] !== 'not_held';

@@ -67,6 +67,10 @@ export function useAuthorityNames(choices: AuthorityChoices | undefined) {
   return { company, place, authority, visitType, name };
 }
 
+/** The companies a form may name: those still on the project. */
+export const offeredCompanies = (choices: AuthorityChoices | undefined) =>
+  (choices?.companies ?? []).filter((one) => one.isActive);
+
 export const VISIT_TYPES = [
   'structural_pour',
   'piling',

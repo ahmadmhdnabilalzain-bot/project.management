@@ -876,6 +876,35 @@ describe('the names for the screens', () => {
     }
   });
 
+  it('names every place, past the first five hundred', async () => {
+    await run(
+      `insert into location_nodes
+         (id, tenant_id, project_id, node_type, code, name_en, path, depth, created_by, updated_by)
+       select gen_random_uuid(), $1, $2, 'plot', 'Z' || n, 'Plot', '/Z' || n, 0, $3, $3
+         from generate_series(1, 600) n`,
+      [TENANT, PROJECT, liaison.userId],
+    );
+    const { locations } = await choices(liaison);
+    expect(locations.map((one) => one.code)).toContain('Z600');
+    expect(locations.length).toBeGreaterThan(600);
+    await run(`delete from location_nodes where code like 'Z%'`);
+  });
+
+  it('still names a company that has left, and marks it as not to be offered', async () => {
+    const stateOf = async () =>
+      (await choices(liaison)).companies.find((one) => one.id === rival.organisationId)?.isActive;
+    const seat = (status: string) =>
+      run(`update participants set status = $1 where project_id = $2 and organisation_id = $3`, [
+        status,
+        PROJECT,
+        rival.organisationId,
+      ]);
+    expect(await stateOf()).toBe(true);
+    await seat('removed');
+    expect(await stateOf()).toBe(false);
+    await seat('active');
+  });
+
   it('answers nothing to somebody of another project', async () => {
     expect(await code(get(stranger, '/authority-choices'))).toEqual([404, 'NOT_FOUND']);
   });
@@ -884,7 +913,6 @@ describe('the names for the screens', () => {
 /** The rules a review asked for: each starts from a project with no visit. */
 describe('a chain, its report and who accepts it', () => {
   beforeEach(async () => {
-    await run('delete from authority_visit_notices');
     await run('delete from authority_inspection_attendees');
     await run('delete from authority_inspection_actions');
     await run('delete from authority_visit_notices');

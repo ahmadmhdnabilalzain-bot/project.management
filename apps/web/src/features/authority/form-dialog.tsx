@@ -20,11 +20,25 @@ export type Field = {
   readonly isShown?: (values: Values) => boolean;
 } & (
   | { readonly type: 'text' | 'area' | 'date' | 'time' | 'file' }
-  | { readonly type: 'select'; readonly options: readonly SelectOption[] }
+  | {
+      readonly type: 'select';
+      readonly options: readonly SelectOption[];
+      /** Given for a long list: a box of this name above it narrows what it offers. */
+      readonly searchLabel?: string;
+    }
 );
 
 export type Values = Readonly<Record<string, string>>;
 export type Files = Readonly<Record<string, File>>;
+
+/** The options whose words hold the term. The one already chosen stays, so it is not lost. */
+function narrowed(options: readonly SelectOption[], term: string, chosen: string) {
+  const wanted = term.trim().toLocaleLowerCase();
+  if (wanted === '') return options;
+  return options.filter(
+    (one) => one.value === chosen || one.label.toLocaleLowerCase().includes(wanted),
+  );
+}
 
 /** The forms of this area: labelled fields, each required unless said, and one submit. */
 export function FormDialog({
@@ -56,6 +70,7 @@ export function FormDialog({
     Object.fromEntries(fields.map((field) => [field.name, field.initial ?? ''])),
   );
   const [files, setFiles] = useState<Files>({});
+  const [searches, setSearches] = useState<Values>({});
   const [problems, setProblems] = useState<Readonly<Record<string, string>>>({});
   const shown = fields.filter((field) => field.isShown?.(values) ?? true);
 
@@ -74,10 +89,12 @@ export function FormDialog({
     };
     setProblems(found);
     if (Object.keys(found).length > 0) return;
-    // A hidden field is not part of what is sent.
+    // A hidden field is not part of what is sent, nor is a file picked in it before it was hidden.
     onSave(
       Object.fromEntries(shown.map((field) => [field.name, (values[field.name] ?? '').trim()])),
-      files,
+      Object.fromEntries(
+        Object.entries(files).filter(([name]) => shown.some((f) => f.name === name)),
+      ),
     );
   };
 
@@ -93,14 +110,29 @@ export function FormDialog({
     };
     const value = values[field.name] ?? '';
     if (field.type === 'select') {
-      return (
+      const select = (
         <Select
           {...common}
           value={value}
           placeholder={t('choose')}
-          options={field.options}
+          options={narrowed(field.options, searches[field.name] ?? '', value)}
           onChange={set}
         />
+      );
+      if (field.searchLabel === undefined) return select;
+      return (
+        <div className="flex flex-col gap-2">
+          <TextField
+            label={field.searchLabel}
+            type="search"
+            value={searches[field.name] ?? ''}
+            onChange={(event) => {
+              const term = event.target.value;
+              setSearches((now) => ({ ...now, [field.name]: term }));
+            }}
+          />
+          {select}
+        </div>
       );
     }
     if (field.type === 'area') return <TextArea {...common} value={value} onChange={set} />;

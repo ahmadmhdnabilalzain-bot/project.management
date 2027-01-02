@@ -18,6 +18,7 @@ import {
   requestAuthorityReinspectionRoute,
   requestAuthorityWaiverRoute,
   scheduleAuthorityVisitRoute,
+  takeOverAuthorityVisitRoute,
   uploadAuthorityDocumentRoute,
   type AuthorityAttendeeInput,
   type AuthorityDocumentRequest,
@@ -49,6 +50,7 @@ export type Command =
   | { kind: 'cancel'; inspectionId: string; version: number; reason: string }
   | { kind: 'result'; inspectionId: string; version: number; body: AuthorityVisitResultRequest }
   | { kind: 'reinspect'; inspectionId: string }
+  | { kind: 'takeOver'; inspectionId: string; orgId: string }
   | { kind: 'attend'; inspectionId: string; body: AuthorityAttendeeInput }
   | { kind: 'done' | 'confirm'; actionId: string; version: number }
   | { kind: 'reopen'; actionId: string; version: number; reason: string }
@@ -146,6 +148,13 @@ async function send(
           idempotencyKey,
         }),
       );
+    case 'takeOver':
+      await client.call(takeOverAuthorityVisitRoute, {
+        params: { ...at, inspectionId: command.inspectionId },
+        body: { orgId: command.orgId },
+        idempotencyKey,
+      });
+      return undefined;
     case 'attend':
       await client.call(addAuthorityAttendeeRoute, {
         params: { ...at, inspectionId: command.inspectionId },

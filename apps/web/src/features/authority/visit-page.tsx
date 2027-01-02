@@ -17,10 +17,10 @@ import { VISIT_PATH } from './paths';
 import { PenaltiesCard } from './penalties-card';
 import { useChoices, useVisit } from './queries';
 import { ResultDialog } from './result-dialog';
-import { CancelDialog, ScheduleDialog } from './visit-dialogs';
+import { CancelDialog, ScheduleDialog, TakeOverDialog } from './visit-dialogs';
 import { useVisitWhen } from './visit-when';
 
-type Asking = 'schedule' | 'result' | 'cancel';
+type Asking = 'schedule' | 'result' | 'cancel' | 'takeOver';
 
 /** One visit: when and where, its result, the comments to close and what was imposed. */
 export function VisitPage() {
@@ -126,6 +126,15 @@ function Record({
                 {t('visit.recordResult')}
               </Button>
             )}
+            {visit.takeOverOrgIds.length > 0 && (
+              <Button
+                onClick={() => {
+                  ask('takeOver');
+                }}
+              >
+                {t('visit.takeOver')}
+              </Button>
+            )}
             {visit.may.reinspect && (
               <Button
                 disabled={command.isPending}
@@ -189,6 +198,12 @@ function Record({
       {asking === 'schedule' && <ScheduleDialog {...dialog} />}
       {asking === 'cancel' && <CancelDialog {...dialog} />}
       {asking === 'result' && <ResultDialog {...dialog} />}
+      {asking === 'takeOver' && (
+        <TakeOverDialog
+          {...dialog}
+          companies={visit.takeOverOrgIds.map((id) => ({ value: id, label: company(id) }))}
+        />
+      )}
     </>
   );
 }

@@ -26,6 +26,7 @@ import { FormDialog } from './form-dialog';
 import { useAuthorityNames, VISIT_TONE } from './names';
 import { REGISTER_PATH, VISIT_PATH } from './paths';
 import { useChoices, useVisits } from './queries';
+import { useNames } from '../quality/names';
 import { requestBody, requestFields } from './request-form';
 import { useVisitWhen } from './visit-when';
 
@@ -34,6 +35,7 @@ export function VisitsPage() {
   const { t } = useTranslation('authority');
   useDocumentTitle(t('visits.title'));
   const projectId = useProjectId() ?? '';
+  const { path } = useNames();
   const user = useSignedInUser();
   const navigate = useNavigate();
   const [status, setStatus] = useState<AuthorityVisitStatus>();
@@ -107,7 +109,7 @@ export function VisitsPage() {
       {isCreating && choices.data && (
         <FormDialog
           title={t('visits.new')}
-          fields={requestFields(t, choices.data)}
+          fields={requestFields(t, choices.data, path)}
           isBusy={command.isPending}
           error={command.error}
           onClose={() => {

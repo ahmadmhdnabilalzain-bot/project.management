@@ -10,7 +10,7 @@ import { CommandError } from './command-error';
 import { useAuthorityCommand, type Command } from './commands';
 import { Fact } from './fact';
 import { FormDialog } from './form-dialog';
-import { STATE_TONE, useAuthorityNames } from './names';
+import { STATE_TONE, useAuthorityNames, offeredCompanies } from './names';
 import { useChoices, useRequirement } from './queries';
 import { DocumentEntry, documentFields, Source } from './requirement-documents';
 import { UploadNote } from './upload-note';
@@ -282,7 +282,10 @@ function Record({
               name: 'obtainedByOrgId',
               label: t('company'),
               type: 'select',
-              options: choices.companies.map((one) => ({ value: one.id, label: name(one) })),
+              options: offeredCompanies(choices).map((one) => ({
+                value: one.id,
+                label: name(one),
+              })),
               initial: row.obtainedByOrgId ?? '',
             },
             { name: 'obtainedByReason', label: t('reason'), type: 'area' },

@@ -5,13 +5,15 @@ import { defineRoute } from '../route-contract.js';
 import { problemDetailsSchema, PROBLEM_CONTENT_TYPE } from '../problem.js';
 
 export const authorityChoicesSchema = z.object({
-  /** The companies on the project. */
+  /** The companies that are or were on the project. */
   companies: z.array(
     z.object({
       id: z.uuid(),
       nameEn: z.string(),
       nameAr: z.string().nullable(),
       partyTypes: z.array(z.string()),
+      /** Still on the project. Only such a company is offered; all of them are named. */
+      isActive: z.boolean(),
     }),
   ),
   /** The places of the project a visit may name, in tree order. */

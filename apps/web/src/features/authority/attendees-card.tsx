@@ -9,7 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { Button, Card } from '../../components/ui';
 import type { AuthorityMutation } from './commands';
 import { FormDialog } from './form-dialog';
-import { useAuthorityNames } from './names';
+import { useAuthorityNames, offeredCompanies } from './names';
 
 /** Who came, by side. No person of an authority is named. */
 export function AttendeesCard({
@@ -76,7 +76,7 @@ export function AttendeesCard({
               name: 'orgId',
               label: t('company'),
               type: 'select',
-              options: (choices?.companies ?? []).map((one) => ({
+              options: offeredCompanies(choices).map((one) => ({
                 value: one.id,
                 label: name(one),
               })),

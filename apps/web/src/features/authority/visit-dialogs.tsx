@@ -1,5 +1,6 @@
 import type { AuthorityVisitDetail } from '@pm/contracts';
 import { useTranslation } from 'react-i18next';
+import type { SelectOption } from '../../components/ui';
 import { atSite } from '../quality/names';
 import type { AuthorityMutation } from './commands';
 import { FormDialog } from './form-dialog';
@@ -78,6 +79,36 @@ export function CancelDialog({ visit, command, onClose }: VisitDialogProps) {
           { kind: 'cancel', inspectionId: visit.id, version: visit.rowVersion, reason },
           { onSuccess: onClose },
         );
+      }}
+    />
+  );
+}
+
+/** The host has left the project: another main contractor takes the visits and comments over. */
+export function TakeOverDialog({
+  visit,
+  command,
+  companies,
+  onClose,
+}: VisitDialogProps & { readonly companies: readonly SelectOption[] }) {
+  const { t } = useTranslation('authority');
+  return (
+    <FormDialog
+      title={t('visit.takeOver')}
+      fields={[
+        {
+          name: 'orgId',
+          label: t('visit.newHost'),
+          hint: t('visit.takeOverHint'),
+          type: 'select',
+          options: companies,
+        },
+      ]}
+      isBusy={command.isPending}
+      error={command.error}
+      onClose={onClose}
+      onSave={({ orgId = '' }) => {
+        command.mutate({ kind: 'takeOver', inspectionId: visit.id, orgId }, { onSuccess: onClose });
       }}
     />
   );
