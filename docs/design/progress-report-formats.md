@@ -19,7 +19,7 @@ third entry, never a code branch.
 | --- | --- |
 | `key`, `version` | Stored on the report, so a later export uses the same layout (AC-19) |
 | `verificationStatus` | `template_pending` until a real form is loaded; it drives the banner (R-30) |
-| `frequencyDays` | 14 for `dxb.dm.periodic_inspection` (circular 11-6-1 of 2021) |
+| `period` | How often it is due and the day it falls on (table below). A number of days cannot say "monthly" |
 | `signers` | Party, role and order. Shown only; signing is M04-7a certification |
 | `sections` | Ordered list of sections, each an ordered list of field keys from one fixed union |
 | `requiredFields` | Field keys that must have a value before the report can be issued (AC-17) |
@@ -30,6 +30,20 @@ list of field keys until a writer needs sections.
 
 Profiles are constants beside the module until they move into a rule pack (ADR-0006). The field
 union is a contract type, so a profile cannot name a field the loader does not know.
+
+| Profile | Due | Falls on | Required before issue |
+| --- | --- | --- | --- |
+| `generic.developer_monthly` | `P1M` | The last day of the month | Project name, report number and period, overall progress, work packages |
+| `dxb.dm.periodic_inspection` | `P14D` (circular 11-6-1 of 2021) | Friday of every second week, counted from the first report | The same. Plot number and permit reference join with M04-9a |
+
+A weekly format is `P7D` with its weekday. `period` and `signers` enter the code with the slices that
+read them (the reminder of §6.1, M04-8c).
+
+**A required field is never a dead end.** A profile may require only a field the platform has a way to
+fill, and a test holds that: a complete snapshot misses nothing required. When one is missing, the
+refusal to issue (`REPORT_PROFILE_FIELDS_MISSING`, AC-17) lists every missing field, so the person
+knows what to enter or measure, and a new report is then frozen. The report that lacks it stays as it
+was sealed.
 
 ## 3. Where the values come from
 
@@ -46,14 +60,26 @@ is its own slice.
 No section holds money (DD-3). A section that was not sealed (daily report, delays, photographs,
 inspections) is printed as "not in this report", never as nothing having happened.
 
+M04-8e seals those four. Every party of the project may read a report, so a sealed section holds only
+what all of them may see: no subcontractor is named, and labour is counted by trade and not by company.
+
+| Section | Sealed from | Holds |
+| --- | --- | --- |
+| `daily_report` | Submitted daily reports of the period | Manpower by trade, equipment, weather, days with no report |
+| `delays` | Site blockers open in the period | Cause, place, days open, cleared or not |
+| `photos` | Photographs on those daily reports that are clean and shared | File reference, hash, date, place |
+| `inspections` | Inspection requests of the period | Counts by result, open ones by number |
+
 ## 4. Slices
 
 | Slice | What | Waits for |
 | --- | --- | --- |
 | M04-8a | Profile registry, field union, `identity` section in the freeze, `profileVersion` on the report, missing fields on the report's detail | M04-7a (freeze) |
 | M04-8b | XLSX of a frozen report: data set `progress_report` of the exports module (filter `reportId`), right `progress_report:export` | M04-8a, P-DOC2 |
-| M04-8c | Bilingual PDF and evidence pack | M04-7a certification, ADR-0017 templates |
+| M04-8c | Bilingual PDF and evidence pack, site sections included | M04-7a certification, ADR-0017 templates |
 | M04-8d | A client's own format, once one is supplied | The form |
+| M04-8e | The four site sections above, sealed by the freeze | M04-8a; the daily report sections of #494 |
+| M04-9a | Plot number, area, permit and registration reference on the project, sealed in `identity`; the Dubai profile then requires the first and third | M04-8a |
 
 Until certification exists, every export carries both "Not certified" and "Format not officially
 verified", in English and Arabic.
