@@ -173,6 +173,31 @@ describe('one person, one step of a group', () => {
     expect(done.state.status).toBe('closed');
   });
 
+  it.each([
+    ['the person decided for', { a: ['anna', 'carl'], b: ['anna'] }],
+    ['the delegate', { a: ['anna', 'carl'], b: ['dina'] }],
+  ])(
+    'refuses a delegated decision that would leave %s as the only one elsewhere',
+    async (_who, candidates) => {
+      const { state } = await start(chain, { candidates });
+      const delegated = decide(state, chain, 'a', { actorId: 'dina', actingForId: 'anna' });
+      await expect(delegated).rejects.toMatchObject({ rule: 'DECISION_WOULD_STRAND_STEP' });
+    },
+  );
+
+  it('takes the work item of both from the other steps after a delegated decision', async () => {
+    const { state } = await start(chain, {
+      candidates: { a: ['anna', 'carl'], b: ['anna', 'dina', 'ben'] },
+    });
+    const { effects } = await decide(state, chain, 'a', { actorId: 'dina', actingForId: 'anna' });
+
+    const stepId = stepOf(state, 'b').id;
+    expect(effects.filter((effect) => effect.type === 'assignees_changed')).toEqual([
+      { type: 'assignees_changed', stepId, userId: 'dina' },
+      { type: 'assignees_changed', stepId, userId: 'anna' },
+    ]);
+  });
+
   it('shows a step no one person can be left for as unassignable, so that it can be reassigned', async () => {
     const { state, effects } = await start(chain, { candidates: { a: ['one'], b: ['one'] } });
     expect(statusOf(state)).toEqual({ a: 'open', b: 'unassignable' });

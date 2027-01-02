@@ -4,7 +4,7 @@ import { WORKFLOW_RULES, WorkflowRuleError, WorkflowUsageError } from './errors.
 import { advanceAfterDecision } from './lifecycle.js';
 import { violatedRule } from './rules.js';
 import { entryFor, newRun } from './stage.js';
-import { announceNarrowedSiblings, strandsSibling } from './stranding.js';
+import { announceNarrowedSiblings, strandsSibling, takenByDecision } from './stranding.js';
 import {
   type EngineDeps,
   type StepState,
@@ -123,7 +123,8 @@ export function assertDecisionAllowed(
       { ruleKey: rule },
     );
   }
-  if (strandsSibling(newRun(draft(current), definition, deps), existing, input.actorId)) {
+  const taken = takenByDecision(input.actorId, input.actingForId ?? null);
+  if (strandsSibling(newRun(draft(current), definition, deps), existing, taken)) {
     throw new WorkflowRuleError(
       WORKFLOW_RULES.wouldStrandStep,
       'Your decision would leave another step of this stage with nobody who may take it.',
@@ -189,6 +190,7 @@ export async function decideStep(
   });
   run.effects.push({ type: 'step_decided', stepId: step.id, decisionId });
   await advanceAfterDecision(run, step.stageIndex, 'user');
-  announceNarrowedSiblings(run, step.stageIndex, input.actorId);
+  const taken = takenByDecision(input.actorId, input.actingForId ?? null);
+  announceNarrowedSiblings(run, step.stageIndex, taken);
   return { state, effects: run.effects };
 }

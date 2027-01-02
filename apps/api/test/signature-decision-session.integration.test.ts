@@ -969,7 +969,8 @@ describe('an old sign-in with one database connection', () => {
     expect(JSON.parse(sealed.statement)).toMatchObject({
       signer: { userId: users.get('deputy'), actingForUserId: users.get('resident') },
     });
-    expect(sealed.signedName).toBe('deputy for resident');
-    expect(sealed.reviewer).toBe('deputy for resident');
+    // The marks keep the delegate first in any script.
+    expect(sealed.signedName).toBe('\u200edeputy\u200e for resident');
+    expect(sealed.reviewer).toBe('\u200edeputy\u200e for resident');
   });
 });

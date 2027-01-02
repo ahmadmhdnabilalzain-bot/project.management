@@ -1,6 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { answerClarification, requestClarification } from './clarification.js';
+import { fireTimer } from './tick.js';
 import { defaultWorkingCalendar } from '../../../../platform/calendar/index.js';
 import { tenantBusinessCalendar } from '../tenant-business-calendar.js';
 import { definition, group, serial, step } from './fixtures.js';
@@ -335,6 +336,33 @@ describe('clarification', () => {
       ['breach', 'pending', at(10)],
       ['deemed', 'pending', at(12)],
     ]);
+  });
+
+  it('closes the open question when an already due timer decides the step', async () => {
+    const deeming = definition(
+      serial(
+        step('review', {
+          clarification: { max: 1 },
+          allowDeemed: true,
+          sla: {
+            due: { unit: 'hours', amount: 10 },
+            reminders: [],
+            escalation: [],
+            deemedAfter: { unit: 'hours', amount: 2 },
+            pauseOn: ['request_clarification'],
+          },
+        }),
+      ),
+      { deemedBasis: 'template' },
+    );
+    const asked = ask((await start(deeming)).state, at(13), deeming).state;
+    const due = asked.timers.find((timer) => timer.kind === 'deemed');
+
+    const fired = await fireTimer(asked, deeming, due?.id ?? '', makeDeps({ now: at(13) }));
+
+    const decided = stepOf(fired.state, 'review');
+    expect(decided).toMatchObject({ status: 'decided', awaitingSince: null });
+    expect(decided.dueAt).not.toBeNull();
   });
 
   it('counts each later timer in its own unit from the new due moment', async () => {
