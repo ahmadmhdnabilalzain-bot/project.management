@@ -358,6 +358,30 @@ export class ReportRepository {
   }
 
   /** The company's reports of a day, with their places: all its own, so no visibility applies. */
+  /** The sent reports of these companies in a period, and the reader's own whatever their state. */
+  async ofPeriod(
+    tx: TenantTransaction,
+    projectId: string,
+    readerOrgId: string,
+    { from, to }: { readonly from: string; readonly to: string },
+    ownerOrgIds: readonly string[],
+  ): Promise<readonly ListedReport[]> {
+    if (ownerOrgIds.length === 0) return [];
+    return tx
+      .select(withPath(readerOrgId))
+      .from(dailySiteReports)
+      .leftJoin(locationNodes, eq(locationNodes.id, dailySiteReports.locationId))
+      .where(
+        and(
+          eq(dailySiteReports.projectId, projectId),
+          inArray(dailySiteReports.ownerOrgId, [...ownerOrgIds]),
+          gte(dailySiteReports.reportDate, from),
+          lte(dailySiteReports.reportDate, to),
+          visibleTo({ orgId: readerOrgId }),
+        ),
+      );
+  }
+
   async ofCompanyDay(
     tx: TenantTransaction,
     projectId: string,

@@ -171,6 +171,23 @@ export class SiteSettingsRepository {
    * Which of these organisations can report: an active participation with a login, not deleted
    * (RULINGS sections 14 and 15). A record-only company never types anything.
    */
+  /** The main contractors that work on the project with a login: who reports when none is named. */
+  async mainContractors(tx: TenantTransaction, projectId: string): Promise<readonly string[]> {
+    const rows = await tx
+      .selectDistinct({ organisationId: participants.organisationId })
+      .from(participants)
+      .where(
+        and(
+          eq(participants.projectId, projectId),
+          eq(participants.partyType, 'main_contractor'),
+          eq(participants.status, 'active'),
+          eq(participants.accessMode, 'user'),
+          isNull(participants.deletedAt),
+        ),
+      );
+    return rows.map((row) => row.organisationId);
+  }
+
   async eligibleReporters(
     tx: TenantTransaction,
     projectId: string,

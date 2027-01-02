@@ -32,6 +32,7 @@ import { ReportVisitorController } from './reports/report-visitor.controller.js'
 import { ReportController } from './reports/report.controller.js';
 import { ReportRepository } from './reports/report.repository.js';
 import { ReportService } from './reports/report.service.js';
+import { ReportComplianceService } from './reports/report-compliance.service.js';
 import { PinoLogger } from 'nestjs-pino';
 import { type AppConfig, APP_CONFIG } from '../../config/index.js';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
@@ -89,6 +90,17 @@ import { WeatherService } from './weather/weather.service.js';
       provide: ReportRepository,
       inject: [BlockerVisibility],
       useFactory: (blockers: BlockerVisibility) => new ReportRepository(blockers),
+    },
+    {
+      provide: ReportComplianceService,
+      inject: [Database, ReportRepository, SiteSettingsRepository, CalendarService],
+      useFactory: (
+        database: Database,
+        reports: ReportRepository,
+        settings: SiteSettingsRepository,
+        calendar: CalendarService,
+      ): ReportComplianceService =>
+        new ReportComplianceService({ database, reports, settings, calendar }),
     },
     {
       provide: ReportService,

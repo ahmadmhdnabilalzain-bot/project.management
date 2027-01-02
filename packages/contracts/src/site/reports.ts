@@ -327,6 +327,53 @@ const problem = (description: string) => ({
 });
 const tags = ['site'];
 
+export const DSR_COMPLIANCE_STATES = ['sent', 'returned', 'due', 'missing'] as const;
+/** Two months and a day, so that any two calendar months can be asked for at once. */
+export const MAX_DSR_COMPLIANCE_DAYS = 62;
+
+export const dsrComplianceQuerySchema = z
+  .strictObject({ from: z.iso.date(), to: z.iso.date() })
+  .refine(
+    ({ from, to }) => {
+      const days = (Date.parse(to) - Date.parse(from)) / 86_400_000;
+      return days >= 0 && days < MAX_DSR_COMPLIANCE_DAYS;
+    },
+    { path: ['to'], message: `a period holds 1 to ${MAX_DSR_COMPLIANCE_DAYS} days` },
+  );
+
+const dsrComplianceDaySchema = z.object({
+  date: z.iso.date(),
+  state: z.enum(DSR_COMPLIANCE_STATES),
+  lateEntry: z.boolean(),
+});
+
+export const dsrComplianceResponseSchema = z.object({
+  from: z.iso.date(),
+  to: z.iso.date(),
+  companies: z.array(
+    z.object({
+      organisationId: z.uuid(),
+      missing: z.number().int().min(0),
+      days: z.array(dsrComplianceDaySchema),
+    }),
+  ),
+});
+
+export type DsrComplianceQuery = z.infer<typeof dsrComplianceQuerySchema>;
+export type DsrComplianceDay = z.infer<typeof dsrComplianceDaySchema>;
+export type DsrComplianceResponse = z.infer<typeof dsrComplianceResponseSchema>;
+
+export const dsrComplianceRoute = defineRoute({
+  operationId: 'getDailyReportCompliance',
+  method: 'get',
+  path: `${REPORTS}/compliance`,
+  summary: 'Working days of a period, per company that reports, with and without its report',
+  tags,
+  responses: {
+    200: { description: 'One calendar per company.', schema: dsrComplianceResponseSchema },
+  },
+});
+
 export const listDsrRoute = defineRoute({
   operationId: 'listDailyReports',
   method: 'get',
@@ -613,6 +660,7 @@ export const submitDsrRoute = defineRoute({
 
 export const DSR_ROUTES = [
   listDsrRoute,
+  dsrComplianceRoute,
   getDsrRoute,
   ensureDsrRoute,
   updateDsrRoute,
