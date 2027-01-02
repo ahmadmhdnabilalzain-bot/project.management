@@ -21,6 +21,8 @@ REQUIRED = (
 CHEAP = REQUIRED[:4]
 DRAFT_JOB = "draft-checks"
 NOT_DRAFT = "!github.event.pull_request.draft"
+# Every workflow that skips drafts, and so has runs of both kinds for one pull request.
+SKIPS_DRAFTS = ("ci.yml", "codeql.yml", "story.yml", "web-e2e.yml")
 # The required checks that a change without code may pass by.
 CODE = REQUIRED[4:]
 SKIP = "${{ needs.changes.result == 'success' && needs.changes.outputs.code == 'false' }}"
@@ -52,9 +54,20 @@ class DraftTests(unittest.TestCase):
     def test_a_late_event_of_a_draft_push_cannot_cancel_the_run_of_the_ready_pull_request(self) -> None:
         # A push and "ready for review" right after it arrive in either order, and the push still
         # says "draft". In one group it then cancelled the only full run (seen on #683).
-        self.assertIn(
-            "${{ github.event.pull_request.draft && '-draft' || '' }}", self.flow["concurrency"]["group"]
-        )
+        skipping = [
+            path.name
+            for path in sorted(WORKFLOW.parent.glob("*.yml"))
+            if "pull_request.draft" in path.read_text(encoding="utf-8")
+        ]
+        self.assertEqual(skipping, list(SKIPS_DRAFTS))  # a new one joins the rule
+        for name in SKIPS_DRAFTS:
+            with self.subTest(name):
+                flow = yaml.safe_load((WORKFLOW.parent / name).read_text(encoding="utf-8"))
+                self.assertTrue(
+                    flow["concurrency"]["group"].endswith(
+                        "${{ github.event.pull_request.draft && '-draft' || '' }}"
+                    )
+                )
 
     def test_no_job_skipped_on_a_draft_bears_the_name_of_a_required_check(self) -> None:
         for job in REQUIRED:
