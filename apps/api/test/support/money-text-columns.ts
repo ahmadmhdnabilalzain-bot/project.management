@@ -200,6 +200,11 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
       'updateDsrRequestSchema.typedManpower.tradeCode (moneyFreeText); the rest is numbers',
   },
   'daily_site_reports.weather_basis': { notFreeText: 'set by the server, from a fixed list' },
+  'dsr_amendments.field_changes': {
+    guardedBy: 'amendDsrRequestSchema: every corrected word (moneyFreeText); the rest is numbers',
+  },
+  'dsr_amendments.lang': { notFreeText: 'CHECK list' },
+  'dsr_amendments.reason': { guardedBy: 'amendDsrRequestSchema.reason (moneyFreeText)' },
   'dsr_manpower_lines.trade_code': {
     notFreeText: "a trade code the service found in the tenant's list",
   },

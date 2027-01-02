@@ -4,6 +4,7 @@ import type { AreaTableClasses } from '../../platform/database/table-class.js';
 export const tableClasses: AreaTableClasses = {
   agenda_items: 'GRT',
   daily_site_reports: 'WSH',
+  dsr_amendments: 'WSH',
   dsr_evidence: 'WSH',
   dsr_manpower_lines: 'WSH',
   dsr_sections: 'WSH',

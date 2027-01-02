@@ -17,6 +17,7 @@ import type { CursorList } from '../../../platform/http/cursor/signed-cursor.js'
 import { z } from 'zod';
 import {
   dailySiteReports,
+  dsrAmendments,
   dsrEvidence,
   dsrManpowerLines,
   dsrSections,
@@ -45,12 +46,15 @@ export interface ListedReport {
   readonly ownSection: boolean;
 }
 
+export type AmendmentRow = typeof dsrAmendments.$inferSelect;
+
 export interface ReportFamily extends ListedReport {
   readonly weather: WeatherSummaryRow | null;
   readonly sections: readonly SectionRow[];
   readonly workLines: readonly WorkLineRow[];
   readonly evidence: readonly EvidenceRow[];
   readonly manpower: readonly ManpowerRow[];
+  readonly amendments: readonly AmendmentRow[];
 }
 
 /**
@@ -253,7 +257,20 @@ export class ReportRepository {
         and(eq(dsrManpowerLines.reportId, id), eq(dsrManpowerLines.submissionNo, submissionNo)),
       )
       .orderBy(asc(dsrManpowerLines.organisationId), asc(dsrManpowerLines.tradeCode));
-    return { ...found, weather: weather ?? null, sections, workLines, evidence, manpower };
+    const amendments = await tx
+      .select()
+      .from(dsrAmendments)
+      .where(eq(dsrAmendments.reportId, id))
+      .orderBy(asc(dsrAmendments.number));
+    const parts = { sections, workLines, evidence, manpower, amendments };
+    return { ...found, weather: weather ?? null, ...parts };
+  }
+
+  async insertAmendment(
+    tx: TenantTransaction,
+    values: typeof dsrAmendments.$inferInsert,
+  ): Promise<void> {
+    await tx.insert(dsrAmendments).values(values);
   }
 
   /** Serialises the reports one company opens for one day, so none covers another's place. */
@@ -312,6 +329,25 @@ export class ReportRepository {
         ),
       );
     return row;
+  }
+
+  /** The paths of several places at once, by id. A place that was removed is left out. */
+  async locationPaths(
+    tx: TenantTransaction,
+    projectId: string,
+    locationIds: readonly string[],
+  ): Promise<ReadonlyMap<string, string>> {
+    const rows = await tx
+      .select({ id: locationNodes.id, path: locationNodes.path })
+      .from(locationNodes)
+      .where(
+        and(
+          eq(locationNodes.projectId, projectId),
+          inArray(locationNodes.id, [...locationIds]),
+          isNull(locationNodes.deletedAt),
+        ),
+      );
+    return new Map(rows.map((row) => [row.id, row.path]));
   }
 
   async isActivity(tx: TenantTransaction, projectId: string, nodeId: string): Promise<boolean> {

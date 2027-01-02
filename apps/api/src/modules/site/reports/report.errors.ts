@@ -24,6 +24,10 @@ export const ReportNotEditableError = refusal(
   PROBLEM_CODES.dsrNotEditable,
   'The report or the section is sent or locked.',
 );
+export const ReportNotLockedError = refusal(
+  PROBLEM_CODES.dsrNotLocked,
+  'Only a locked report is amended.',
+);
 export const ReportDuplicateError = refusal(
   PROBLEM_CODES.dsrDuplicate,
   'A report of this company for the day already covers that place.',

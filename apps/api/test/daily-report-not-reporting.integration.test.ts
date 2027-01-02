@@ -380,6 +380,55 @@ describe('the files of a section the report goes without', () => {
   });
 });
 
+describe('a locked report that went without a company', () => {
+  it('takes no amendment of its section, from the service or the database', async () => {
+    const report = await withWords(await draft(10));
+    const { id: sectionId } = sectionOf(report);
+    dsr(await mark(report.id));
+    expect((await send(report.id)).statusCode).toBe(201);
+    // Only a test winds a report to its lock by hand.
+    // Time passes: the triggers are for the application, not for a test that winds the clock.
+    const client = await w.fixture.adminPool.connect();
+    await client.query('set session_replication_role = replica');
+    await client.query(
+      `update daily_site_reports set lock_due_at = now() - interval '1 minute' where id = $1`,
+      [report.id],
+    );
+    await client.query('reset session_replication_role');
+    client.release();
+    await database.withScope(
+      { tenantId: TENANT, projectId: PROJECT, partyOrgId: w.members.manager.organisationId },
+      (tx) =>
+        tx.execute(sql`update daily_site_reports
+            set status = 'locked', locked_at = now(), locked_hash = ${'a'.repeat(64)}
+          where id = ${report.id}`),
+    );
+
+    const amended = await w.call('sectionWriter', 'POST', `daily-reports/${report.id}/amendments`, {
+      sectionId,
+      reason: 'Added after all.',
+      section: { summaryText: 'We were there.' },
+    });
+    const written = database.withScope(
+      { tenantId: TENANT, projectId: PROJECT, partyOrgId: subcontractor() },
+      (tx) =>
+        tx.execute(sql`insert into dsr_amendments
+            (tenant_id, project_id, report_id, section_id, owner_org_id, amendment_no, reason, lang,
+             field_changes, created_by)
+          values (${TENANT}, ${PROJECT}, ${report.id}, ${sectionId}, ${subcontractor()}, 1, 'x',
+            'en', '[]'::jsonb, ${w.members.sectionWriter.userId})`),
+    );
+
+    expect([amended.statusCode, amended.json<{ code: string }>().code]).toEqual([
+      422,
+      'DSR_NOT_EDITABLE',
+    ]);
+    await expect(written).rejects.toMatchObject({
+      cause: { message: expect.stringContaining('went without this section') as string },
+    });
+  });
+});
+
 describe('a section that says there was no activity', () => {
   let report: Dsr;
   beforeAll(async () => {
