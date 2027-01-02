@@ -18,6 +18,9 @@ function compiled(document: unknown): CompiledForm | null {
   }
 }
 
+/** A preview belongs to no project: its place fields offer nothing. */
+const NO_PLACES = { projectId: '', submissionId: '', places: [], morePlaces: false };
+
 /** The form as whoever fills it in will see it; nothing typed here is kept. */
 function Filled({ document }: { readonly document: unknown }) {
   const { t } = useTranslation('formBuilder');
@@ -31,7 +34,7 @@ function Filled({ document }: { readonly document: unknown }) {
         values={values}
         resolution={resolveForm(form, values)}
         errors={new Map()}
-        places={[]}
+        places={NO_PLACES}
         files={NOWHERE}
         onChange={setValues}
       />
