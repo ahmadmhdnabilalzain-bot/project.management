@@ -165,6 +165,10 @@ describe('who hears of a PRO case', () => {
       { tenantId: fixture.tenantId, userId: ours.officer, organisationId: ours.id, locale: 'ar' },
       [{ type: 'pro_case', id: pooled }],
     );
-    expect(title.get(pooled)).toMatchObject({ title: 'معاملة المندوب', dueDate: null });
+    expect(title.get(pooled)).toMatchObject({
+      title: 'معاملة المندوب',
+      dueDate: null,
+      deepLink: `/company/pro-cases/${pooled}`,
+    });
   });
 });
