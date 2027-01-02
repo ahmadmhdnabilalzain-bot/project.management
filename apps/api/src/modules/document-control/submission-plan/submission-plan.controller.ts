@@ -19,15 +19,15 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { RequirePermission, getRequestPrincipal } from '../../../platform/authz/index.js';
 import { formatRowVersionEtag } from '../../../platform/concurrency/index.js';
-import { Route } from '../../../platform/openapi/route.decorator.js';
-import { ZodValidationPipe } from '../../../platform/validation/zod-validation.pipe.js';
+import { Route } from '../../../platform/http/route.decorator.js';
+import { ZodValidationPipe } from '../../../platform/http/zod-validation.pipe.js';
 import { submittalRouteResource } from '../submittals/submittal.resource.js';
 import { planCaller } from './submission-plan.access.js';
 import { SubmissionPlanService, type PlanTarget } from './submission-plan.service.js';
 
 const idPipe = new ZodValidationPipe(z.uuid());
-const view = 'submittal:view';
-const create = 'submittal:create';
+const view = 'submission_plan:view';
+const edit = 'submission_plan:edit';
 
 function targetOf(request: FastifyRequest, projectId: string): PlanTarget {
   const principal = getRequestPrincipal(request);
@@ -54,7 +54,7 @@ export class SubmissionPlanController {
   }
 
   @Route(createSubmissionPlanItemRoute)
-  @RequirePermission(create, submittalRouteResource(create))
+  @RequirePermission(edit, submittalRouteResource(edit))
   async create(
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
@@ -65,7 +65,7 @@ export class SubmissionPlanController {
   }
 
   @Route(saveSubmissionPlanItemRoute)
-  @RequirePermission(create, submittalRouteResource(create))
+  @RequirePermission(edit, submittalRouteResource(edit))
   async save(
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
@@ -79,7 +79,7 @@ export class SubmissionPlanController {
   }
 
   @Route(withdrawSubmissionPlanItemRoute)
-  @RequirePermission(create, submittalRouteResource(create))
+  @RequirePermission(edit, submittalRouteResource(edit))
   @HttpCode(200)
   async withdraw(
     @Req() request: FastifyRequest,
@@ -88,14 +88,11 @@ export class SubmissionPlanController {
     @Param('itemId', idPipe) itemId: string,
     @Headers('if-match') ifMatch: string | undefined,
   ): Promise<SubmissionPlanItem> {
-    return tagged(
-      reply,
-      await this.plan.withdraw(targetOf(request, projectId), itemId, ifMatch),
-    );
+    return tagged(reply, await this.plan.withdraw(targetOf(request, projectId), itemId, ifMatch));
   }
 
   @Route(importSubmissionPlanRoute)
-  @RequirePermission(create, submittalRouteResource(create))
+  @RequirePermission(edit, submittalRouteResource(edit))
   @HttpCode(200)
   import(
     @Req() request: FastifyRequest,

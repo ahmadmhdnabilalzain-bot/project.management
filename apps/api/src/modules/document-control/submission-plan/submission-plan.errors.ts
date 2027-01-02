@@ -4,13 +4,6 @@ import { DomainError } from '../../../platform/errors/domain-error.js';
 export const planItemNotFound = () =>
   new DomainError(PROBLEM_CODES.notFound, 404, 'This planned submission does not exist.');
 
-export const notThePlanner = () =>
-  new DomainError(
-    PROBLEM_CODES.forbidden,
-    403,
-    'The main contractor plans its own submissions; the others read them.',
-  );
-
 export const plannedAlready = (line?: number) =>
   new DomainError(
     PROBLEM_CODES.conflict,

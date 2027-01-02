@@ -1,6 +1,6 @@
 /**
- * Who reads and who writes the schedule (design M23 section 3.1). The main contractor plans its own
- * submissions. A contractor reads only its own rows; the consultants and the client read all.
+ * Who reads and who writes the schedule (design M23 section 3.1). A contractor plans its own
+ * submissions and reads only its own rows; the consultants and the client read all.
  */
 import { PARTY_TYPE_CATALOGUE, partyTypeSchema } from '@pm/contracts';
 import type { Principal } from '@pm/policy';
@@ -28,8 +28,6 @@ export function planCaller(principal: Principal, projectId: string): PlanCaller 
     userId: principal.userId,
     orgId: principal.orgId,
     reads: partyClass === 'developer' || partyClass === 'consultant' ? 'all' : 'own',
-    mayPlan:
-      principal.partyTypeId === 'main_contractor' &&
-      mayOnSomeSubmittal(principal, projectId, 'submittal:create'),
+    mayPlan: mayOnSomeSubmittal(principal, projectId, 'submission_plan:edit'),
   };
 }

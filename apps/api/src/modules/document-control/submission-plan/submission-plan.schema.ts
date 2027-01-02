@@ -64,10 +64,7 @@ export const submissionPlanItems = pgTable(
         .on(table.tenantId, table.projectId, table.responsibleOrgId, table.kind, table.titleEn)
         .where(sql`${table.status} = 'planned'`),
       check('submission_plan_items_kind_valid', inList(table.kind, SUBMITTAL_KINDS)),
-      check(
-        'submission_plan_items_status_valid',
-        inList(table.status, SUBMISSION_PLAN_STATUSES),
-      ),
+      check('submission_plan_items_status_valid', inList(table.status, SUBMISSION_PLAN_STATUSES)),
       check(
         'submission_plan_items_days_valid',
         sql`${table.reviewDays} between 1 and 90 and ${table.leadTimeDays} between 0 and 730`,

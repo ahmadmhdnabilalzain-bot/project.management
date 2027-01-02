@@ -16,7 +16,6 @@ import { defaultReviewDays } from './domain/plan-dates.js';
 import { readPlanFile, type PlanRow } from './domain/plan-file.js';
 import type { PlanCaller } from './submission-plan.access.js';
 import {
-  notThePlanner,
   planItemNotFound,
   planItemWithdrawn,
   plannedAlready,
@@ -52,7 +51,7 @@ export class SubmissionPlanService {
   }
 
   create(target: PlanTarget, item: CreateSubmissionPlanItem): Promise<SubmissionPlanItem> {
-    return this.planning(target, async (tx) => {
+    return this.scoped(target, async (tx) => {
       await this.assertReferences(tx, target, item);
       const row = await this.insert(tx, target, item);
       if (row === undefined) throw plannedAlready();
@@ -67,7 +66,7 @@ export class SubmissionPlanService {
     change: SaveSubmissionPlanItem,
     ifMatch: string | undefined,
   ): Promise<SubmissionPlanItem> {
-    return this.planning(target, async (tx) => {
+    return this.scoped(target, async (tx) => {
       const before = await this.changeable(tx, target, itemId, ifMatch);
       await this.assertReferences(tx, target, change);
       const reviewDays = change.reviewDays ?? defaultReviewDays(change.kind);
@@ -82,7 +81,7 @@ export class SubmissionPlanService {
     itemId: string,
     ifMatch: string | undefined,
   ): Promise<SubmissionPlanItem> {
-    return this.planning(target, async (tx) => {
+    return this.scoped(target, async (tx) => {
       const before = await this.changeable(tx, target, itemId, ifMatch);
       await repository.updateItem(tx, before, { status: 'withdrawn' }, target.caller.userId);
       await this.record(tx, target, 'submission_plan_item.withdrawn', itemId, {});
@@ -92,7 +91,7 @@ export class SubmissionPlanService {
 
   /** All or nothing: one wrong line, and no row is added. */
   import(target: PlanTarget, csv: string): Promise<SubmissionPlanImport> {
-    return this.planning(target, async (tx) => {
+    return this.scoped(target, async (tx) => {
       const { rows, ignoredColumns } = readPlanFile(csv);
       for (const { line, item } of await this.resolved(tx, target.projectId, rows)) {
         const row = await this.insert(tx, target, item);
@@ -113,7 +112,9 @@ export class SubmissionPlanService {
     const subcontractors = await repository.subcontractorIds(tx, projectId);
     const faults: Fault[] = [];
     const unknown = (line: number, column: string) =>
-      faults.push({ error: { path: `csv.line.${line}.${column}`, message: 'Not in this project.' } });
+      faults.push({
+        error: { path: `csv.line.${line}.${column}`, message: 'Not in this project.' },
+      });
     const found = rows.map(({ line, item, systemCode, subcontractor }) => {
       const systemId = systemCode === undefined ? null : systems.get(systemCode);
       const subcontractorOrgId =
@@ -166,14 +167,14 @@ export class SubmissionPlanService {
     if (!(await repository.isOwnSubmittal(tx, own))) throw unknownPlanReference('submittalId');
   }
 
-  /** The caller's own planned row, as the caller read it. */
+  /** The caller's own planned row, as the caller read it. Who may change at all, the route says. */
   private async changeable(
     tx: TenantTransaction,
-    { caller, projectId }: PlanTarget,
+    { projectId }: PlanTarget,
     itemId: string,
     ifMatch: string | undefined,
   ): Promise<repository.PlanItemRow> {
-    const row = await repository.lockItem(tx, projectId, caller.orgId, itemId);
+    const row = await repository.lockItem(tx, projectId, itemId);
     if (row === undefined) throw planItemNotFound();
     assertRowVersionMatches(row.rowVersion, parseIfMatch(ifMatch));
     if (row.status === 'withdrawn') throw planItemWithdrawn();
@@ -209,15 +210,6 @@ export class SubmissionPlanService {
       recordId,
       after: { ...after },
     });
-  }
-
-  /** For a change: refused before anything is read unless the caller plans. */
-  private async planning<T>(
-    target: PlanTarget,
-    work: (tx: TenantTransaction) => Promise<T>,
-  ): Promise<T> {
-    if (!target.caller.mayPlan) throw notThePlanner();
-    return this.scoped(target, work);
   }
 
   private scoped<T>(

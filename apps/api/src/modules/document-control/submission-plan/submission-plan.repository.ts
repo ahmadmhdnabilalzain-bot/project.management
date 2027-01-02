@@ -18,19 +18,29 @@ export interface ReadPlanItem {
   readonly responsibleName: string;
   readonly subcontractorName: string | null;
   readonly submitted: boolean;
+  readonly unseen: boolean;
 }
 
 const SUBCONTRACTOR_TYPES = Object.entries(PARTY_TYPE_CATALOGUE)
-  .filter(([, { class: partyClass }]) => partyClass === 'subcontractor' || partyClass === 'supplier')
+  .filter(
+    ([, { class: partyClass }]) => partyClass === 'subcontractor' || partyClass === 'supplier',
+  )
   .map(([type]) => type);
 
 const responsible = alias(organisations, 'plan_responsible');
 const subcontractor = alias(organisations, 'plan_subcontractor');
 
-/** The linked submittal has been sent at least once and is not withdrawn. */
+/**
+ * A revision of the linked submittal has reached the reviewer, which is when its review due date is
+ * set. That is also when the consultants and the client are given the submittal to read.
+ */
 const submitted = sql<boolean>`exists (select 1 from ${submittalRevisions} r
   where r.tenant_id = ${items.tenantId} and r.submittal_id = ${items.submittalId}
-    and r.submitted_at is not null and r.state <> 'withdrawn')`;
+    and r.review_due_on is not null and r.state <> 'withdrawn')`;
+
+/** Row security decides what the reader sees of the linked submittal. */
+const unseen = sql<boolean>`${items.submittalId} is not null and not exists (select 1
+  from ${submittals} s where s.tenant_id = ${items.tenantId} and s.id = ${items.submittalId})`;
 
 /** In the order they are due to be submitted. `ownedBy` leaves out every other company's rows. */
 export const readItems = (
@@ -44,6 +54,7 @@ export const readItems = (
       responsibleName: responsible.legalNameEn,
       subcontractorName: subcontractor.legalNameEn,
       submitted,
+      unseen,
     })
     .from(items)
     .innerJoin(responsible, eq(responsible.id, items.responsibleOrgId))
@@ -57,23 +68,19 @@ export const readItems = (
     )
     .orderBy(asc(items.plannedSubmitDate), asc(items.titleEn), asc(items.id));
 
-/** Held against another change until the transaction ends. */
+/**
+ * Held against another change until the transaction ends. The update policy of the table lets a
+ * company lock its own rows only, so another company's row is not found here.
+ */
 export async function lockItem(
   tx: TenantTransaction,
   projectId: string,
-  ownedBy: string,
   itemId: string,
 ): Promise<PlanItemRow | undefined> {
   const [row] = await tx
     .select()
     .from(items)
-    .where(
-      and(
-        eq(items.projectId, projectId),
-        eq(items.responsibleOrgId, ownedBy),
-        eq(items.id, itemId),
-      ),
-    )
+    .where(and(eq(items.projectId, projectId), eq(items.id, itemId)))
     .for('update');
   return row;
 }
