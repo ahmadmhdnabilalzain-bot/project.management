@@ -65,7 +65,12 @@ export function CaseActions({
         )}
       </div>
       {changes.move.error !== null && asking === undefined && (
-        <ErrorState title={t('failed')} error={changes.move.error} headingLevel={2} />
+        <ErrorState
+          title={t('failed')}
+          description={t('notSaved')}
+          error={changes.move.error}
+          headingLevel={2}
+        />
       )}
       {asking && (
         <ReasonDialog
