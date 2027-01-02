@@ -173,6 +173,46 @@ describe('a recorded check', () => {
   });
 });
 
+describe('a flagged action that is then accepted', () => {
+  it('is_no_longer_shown_or_listed_as_flagged', async () => {
+    const { held, action } = await asked('CHKF');
+    await checked(consultant, action.id, { result: 'not_done', note: 'Nothing' });
+    const version = (await seen(consultant, action.id)).rowVersion;
+    const accepted = await write(consultant, 'POST', `${url(action.id)}/accept`, {}, version);
+    expect(accepted.statusCode, accepted.body).toBe(200);
+
+    expect((await seen(consultant, action.id)).flagged).toBe(false);
+    const series = `seriesId=${held.seriesId}`;
+    expect(await listed(consultant, `${series}&flagged=true`)).toEqual([]);
+    expect(await listed(consultant, `${series}&flagged=false`)).toEqual([action.id]);
+  });
+});
+
+describe('a company that checks its own action', () => {
+  it('does_not_let_one_person_report_and_then_record_it_done', async () => {
+    const held = await meeting('CHKS');
+    const page = await drafted(held.id, [
+      task('Issue the sketch', { organisationId: consultant.person.organisationId }),
+    ]);
+    const issued = parsed(await issue(consultant, held.id, page.draft?.rowVersion ?? 0));
+    const id = issued.issued?.items[0]?.action?.id ?? '';
+    const second = await colleagueOf(consultant, 'resident_engineer');
+    const version = (await seen(consultant, id)).rowVersion;
+    const reported = await write(
+      consultant,
+      'POST',
+      `${url(id)}/report-done`,
+      { note: 'Done' },
+      version,
+    );
+    expect(reported.statusCode, reported.body).toBe(200);
+
+    const own = await check(consultant, id, { result: 'done' });
+    expect(own.statusCode, own.body).toBe(422);
+    expect((await checked(second, id, { result: 'done' })).status).toBe('accepted');
+  });
+});
+
 describe('a named checker', () => {
   it('is_whoever_issues_unless_a_person_is_named_and_alone_finds_it_in_my_work', async () => {
     const second = await colleagueOf(consultant, 'resident_engineer');
