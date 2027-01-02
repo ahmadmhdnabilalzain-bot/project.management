@@ -102,6 +102,8 @@ describe('route entries', () => {
       'document-control-add',
       'document-control-drawing',
       'home',
+      'incident',
+      'incidents',
       'inspection',
       'meeting',
       'meeting-series',

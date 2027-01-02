@@ -52,6 +52,8 @@ export const incidentSummarySchema = z.object({
   reportedKind: z.enum(REPORTED_KINDS),
   occurredAt: instant,
   locationNodeId: z.uuid(),
+  /** The place with its ancestors, as a screen names it. */
+  location: inspectionNodeSchema,
   ownerOrgId: z.uuid(),
   ownerName: companyName,
   workStopped: z.boolean(),

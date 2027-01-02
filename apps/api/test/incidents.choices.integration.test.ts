@@ -2,11 +2,7 @@
  * What a new incident report may name, with real sessions: who is offered it, which places a person
  * limited to some is offered, and the company names an incident is read with.
  */
-import {
-  incidentChoicesSchema,
-  incidentDetailSchema,
-  incidentListSchema,
-} from '@pm/contracts';
+import { incidentChoicesSchema, incidentDetailSchema, incidentListSchema } from '@pm/contracts';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
   adviser,
@@ -109,6 +105,7 @@ describe('the company names an incident is read with', () => {
     const subName = { en: await englishNameOf(sub.organisationId), ar: null };
     expect(written.ownerName).toEqual(holderName);
     expect(written.cases.map((one) => one.employerName)).toEqual([subName]);
+    expect(written.location.id).toBe(written.locationNodeId);
 
     const listed = incidentListSchema.parse((await get(developer, '/incidents?limit=100')).json());
     expect(listed.items.find((item) => item.id === written.id)?.ownerName).toEqual(holderName);

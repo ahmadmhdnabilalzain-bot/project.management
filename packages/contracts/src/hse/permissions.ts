@@ -10,3 +10,8 @@ export const PTW_PERMISSIONS = {
   suspend: 'ptw:suspend',
   close: 'ptw:close',
 } as const;
+
+export const INCIDENT_PERMISSIONS = {
+  view: 'incident:view',
+  create: 'incident:create',
+} as const;

@@ -1,0 +1,98 @@
+{
+  "title": "Incidents",
+  "description": "Report what happened, and follow it until it is closed.",
+  "reportOnly": "Report what happened. Your role does not read the incident register.",
+  "new": "Report an incident",
+  "sent": "Your report was sent as {{ref}}.",
+  "list": {
+    "status": "Status",
+    "allStatuses": "All statuses",
+    "emptyTitle": "No incidents",
+    "emptyBody": "An incident shows here once somebody reports it.",
+    "noMatch": "No incident has this status",
+    "more": "Show more",
+    "loadFailed": "The incidents could not be loaded",
+    "workStopped": "Work is stopped"
+  },
+  "one": {
+    "loadFailed": "The incident could not be loaded",
+    "occurred": "Happened",
+    "place": "Place",
+    "reporter": "Reported by",
+    "class": "Class",
+    "notClassified": "Not classified yet",
+    "work": "Work",
+    "workResumed": "Work was stopped and has resumed",
+    "workNotStopped": "Work was not stopped",
+    "shared": "What every company reads",
+    "summary": "What happened",
+    "sharedView": "Your company sees the shared account of this incident.",
+    "injured": "Injured people",
+    "case": "Person {{number}}, employed by"
+  },
+  "form": {
+    "title": "Report an incident",
+    "siteClock": "Times are the site's, in the UAE.",
+    "cancel": "Cancel",
+    "send": "Send report",
+    "choose": "Choose",
+    "none": "Not said",
+    "required": "This is needed",
+    "kind": "What kind of event",
+    "day": "Day",
+    "time": "Time",
+    "place": "Place",
+    "workPackage": "Work package (optional)",
+    "summary": "What happened",
+    "summaryHint": "Only your company reads this. Write no identity numbers.",
+    "shared": "What other companies read",
+    "sharedHint": "Other companies on the project, the client among them, read this. Write no names.",
+    "injured": "Injured people",
+    "injuredHint": "One line for each person, with their employer only. No names here.",
+    "employer": "Employer of injured person {{number}}",
+    "remove": "Remove",
+    "removeInjured": "Remove injured person {{number}}",
+    "addInjured": "Add an injured person",
+    "severity": "How bad could it have been (optional)",
+    "behalf": "Reported for which crew (optional)",
+    "workStopped": "Work was stopped because of it",
+    "failed": "The report was not sent",
+    "failedBody": "Read the reason below, put it right and try again."
+  },
+  "problem": {
+    "PERSONAL_IDENTIFIER_IN_TEXT": "Take the identity or passport number out of the text, then send again.",
+    "INCIDENT_OCCURRED_IN_FUTURE": "The day and time are in the future. Correct them."
+  },
+  "kind": {
+    "injury": "Injury",
+    "near_miss": "Near miss",
+    "property_damage": "Property damage",
+    "fire_or_explosion": "Fire or explosion",
+    "environmental": "Environmental",
+    "other": "Other"
+  },
+  "severity": {
+    "minor": "Minor",
+    "major": "Major",
+    "critical": "Critical"
+  },
+  "class": {
+    "near_miss": "Near miss",
+    "dangerous_occurrence": "Dangerous occurrence",
+    "property_damage": "Property damage",
+    "environmental": "Environmental",
+    "first_aid": "First aid",
+    "medical_treatment": "Medical treatment",
+    "restricted_work": "Restricted work",
+    "lost_time": "Lost time",
+    "fatality": "Fatality"
+  },
+  "state": {
+    "reported": "Reported",
+    "classified": "Classified",
+    "investigating": "Being investigated",
+    "actions_open": "Actions open",
+    "closed": "Closed",
+    "void": "Void"
+  }
+}

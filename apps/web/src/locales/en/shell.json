@@ -34,7 +34,8 @@
     "progress": "Progress",
     "paymentClaims": "Payment claims",
     "setUp": "Set-up",
-    "permits": "Permits"
+    "permits": "Permits",
+    "incidents": "Incidents"
   },
   "projects": {
     "none": "No project selected",
@@ -73,7 +74,8 @@
     "responsibility": "Who answers for each trade and work package.",
     "progress": "Planned against real progress.",
     "paymentClaims": "Where each payment claim stands, and how late it is.",
-    "permits": "Permits to work, and stopping unsafe work."
+    "permits": "Permits to work, and stopping unsafe work.",
+    "incidents": "Reporting incidents and near misses."
   },
   "partyType": {
     "developer": "Developer",
