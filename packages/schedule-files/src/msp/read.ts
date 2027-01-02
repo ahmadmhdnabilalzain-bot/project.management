@@ -16,6 +16,7 @@ import type {
 import { dayOf, daysOfHours, durationDays, numberOf, orNull, textOf } from '../values.js';
 import { readCalendars } from './calendar.js';
 import { child, childrenOf, readTree, value, type XmlElement } from './tree.js';
+import { ELAPSED_FORMATS } from './write-format.js';
 
 /** By `PredecessorLink/Type`. */
 const LINKS: readonly LinkType[] = ['FF', 'FS', 'SF', 'SS'];
@@ -125,7 +126,16 @@ function readTasks(project: XmlElement, context: Context): Tasks {
     seen.add(key);
     while (above.length > 0 && (above.at(-1)?.level ?? 0) >= level) above.pop();
     const parentKey = above.at(-1)?.key ?? null;
+    // Deactivated in Project: it takes no part in the plan. Its links then lead nowhere.
+    if (value(task, 'Active') === '0') {
+      context.report.warn('ACTIVITY_SKIPPED', refOf(key, row));
+      continue;
+    }
     if (value(task, 'Summary') === '1') {
+      // A summary has no bar of its own, so a link onto it cannot be held.
+      for (const _ of childrenOf(task, 'PredecessorLink')) {
+        context.report.warn('LINK_SKIPPED', refOf(key, row));
+      }
       above.push({ level, key });
       wbs.push({
         key,
@@ -156,6 +166,9 @@ function readActivity(
   if (!calendars.has(calendarKey)) report.fault('Task', key, 'CalendarUID');
   const dated = (field: string): IsoDate | null => optionalDay(task, field, 'Task', key, report);
 
+  // Working days cannot say "also on days off": the calendar days are taken, and said.
+  const elapsed = ELAPSED_FORMATS.has(value(task, 'DurationFormat'));
+  if (elapsed) report.warn('DURATION_ELAPSED', key);
   const days = (field: string): number => {
     const text = value(task, field);
     const parts = DURATION.exec(text === '' ? 'PT0H' : text);
@@ -166,7 +179,7 @@ function readActivity(
     }
     const [, d = '0', h = '0', m = '0', s = '0'] = parts;
     const hours = Number(d) * 24 + Number(h) + Number(m) / 60 + Number(s) / 3600;
-    const result = durationDays(hours, context.hoursPerDay);
+    const result = durationDays(hours, elapsed ? 24 : context.hoursPerDay);
     if (result.days > FILE_LIMITS.days) report.fault('Task', key, field);
     if (result.rounded) report.warn('DURATION_ROUNDED', key);
     return result.days;

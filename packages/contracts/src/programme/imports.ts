@@ -18,6 +18,8 @@ export type ProgrammeCodePage = (typeof PROGRAMME_CODE_PAGES)[number];
 
 /** Names, on a download, the activities whose second constraint the file could not hold. */
 export const CONSTRAINTS_NOT_KEPT_HEADER = 'x-pm-constraints-not-kept';
+/** What else a written file does not hold, as counts by kind: `CODE_NOT_KEPT=12`. */
+export const NOT_KEPT_HEADER = 'x-pm-not-kept';
 
 export const createProgrammeImportSchema = z.strictObject({
   format: z.enum(PROGRAMME_FILE_FORMATS),
@@ -29,6 +31,11 @@ export const applyProgrammeImportSchema = z.strictObject({
   defaultWbsNodeId: z.uuid(),
   /** For an XER whose code page cannot be told (`FILE_ENCODING_UNKNOWN` in the report). */
   codePage: z.enum(PROGRAMME_CODE_PAGES).optional(),
+  /**
+   * Applies although activities that hold an Arabic name or a responsible company have no match by
+   * code in the file. Without it the report lists them and nothing changes.
+   */
+  discardUnmatched: z.boolean().optional(),
 });
 
 /** Places and codes only: nothing read from the file is repeated, but an id or an activity code. */

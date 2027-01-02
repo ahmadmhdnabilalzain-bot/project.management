@@ -4,6 +4,11 @@ import { ScheduleFileError } from '../errors.js';
 import type { FileCalendar, FileConstraints } from '../model.js';
 import { escape } from './xml.js';
 
+/** `DurationFormat` of elapsed time, certain and estimated: its hours are of the whole day. */
+export const ELAPSED_FORMATS = new Set(['4', '6', '8', '10', '12', '36', '38', '40', '42', '44']);
+/** `DurationFormat` of working days. */
+export const WORKING_DAYS = '7';
+
 /** The order the schema gives the elements of a task, as far as they are written here. */
 export const TASK_ORDER = [
   'UID',
@@ -15,6 +20,7 @@ export const TASK_ORDER = [
   'OutlineNumber',
   'OutlineLevel',
   'Duration',
+  'DurationFormat',
   'Milestone',
   'Summary',
   'PercentComplete',

@@ -41,7 +41,7 @@ export function ProgrammePage() {
   const programme = useProgramme(user, projectId);
   const [open, setOpen] = useState<Open>();
   const mayEdit = can(PROGRAMME_PERMISSIONS.edit);
-  const data = programme.data;
+  const data = programme.data === 'anothers' ? undefined : programme.data;
   const close = () => {
     setOpen(undefined);
   };
@@ -129,6 +129,9 @@ export function ProgrammePage() {
         />
       )}
       {programme.isPending && <Skeleton />}
+      {programme.data === 'anothers' && (
+        <EmptyState headingLevel={2} title={t('anothers.title')} description={t('anothers.body')} />
+      )}
       {data === null && <NotStarted projectId={projectId} mayStart={mayEdit} />}
       {data != null && (
         <Activities

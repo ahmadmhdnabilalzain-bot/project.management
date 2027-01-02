@@ -3,7 +3,7 @@
  * made is read back by M04's own reader, so the two cannot drift apart unseen.
  */
 import { describe, expect, it } from 'vitest';
-import { readProgramme } from '../progress/baseline/programme.js';
+import { readProgramme, weightsFor } from '../progress/baseline/programme.js';
 import {
   type BaselineActivity,
   baselineFile,
@@ -34,6 +34,7 @@ const node = (id: string, parentId: string | null, more: Partial<BaselineNode> =
 });
 
 const activity = (wbsNodeId: string, more: Partial<BaselineActivity> = {}): BaselineActivity => ({
+  code: `ACT-${wbsNodeId}`,
   wbsNodeId,
   earlyStart: '2027-01-04',
   earlyFinish: '2027-01-15',
@@ -175,6 +176,48 @@ describe('the baseline file of a programme', () => {
       });
     },
   );
+
+  it('refuses_an_arabic_name_that_starts_like_a_formula', () => {
+    const changed = nodes.map((n) => (n.id === 'sub' ? { ...n, nameAr: '=الأساسات' } : n));
+
+    expect(refusal(input({ nodes: changed }))).toEqual({
+      code: 'PROGRAMME_BASELINE_TEXT',
+      nodes: 'SUB',
+    });
+  });
+
+  it('starts_with_the_mark_excel_needs_for_arabic_and_M04_reads_it', () => {
+    const bytes = new TextEncoder().encode(baselineFile(input()));
+
+    expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
+    expect(readBack(input()).get('SUB')?.nameAr).toBe('الأساسات');
+  });
+
+  it('names_the_activities_of_a_removed_node_instead_of_leaving_them_out', () => {
+    const activities = [activity('caps'), activity('removed', { code: 'A900' })];
+
+    expect(refusal(input({ activities }))).toEqual({
+      code: 'PROGRAMME_BASELINE_NODE_GONE',
+      activities: 'A900',
+    });
+  });
+
+  it('gives_no_weights_so_the_import_drafts_equal_shares', () => {
+    const planned = [...readBack(input()).values()];
+    const places = [
+      { key: 'root', parentKey: null },
+      ...planned.map((row) => ({ key: row.code, parentKey: row.code === 'SUB' ? 'root' : 'SUB' })),
+    ];
+    const declared = new Map(
+      planned.flatMap((row) => (row.weightBp === null ? [] : [[row.code, row.weightBp] as const])),
+    );
+
+    const { basis, weights } = weightsFor(places, declared, new Map());
+
+    expect(declared.size).toBe(0);
+    expect(basis).toBe('equal');
+    expect([weights.get('PILES'), weights.get('CAPS')]).toEqual([5000, 5000]);
+  });
 
   it('refuses_more_rows_than_M04_takes', () => {
     const many = Array.from({ length: 5001 }, (_, i) => node(`n${String(i)}`, 'root'));

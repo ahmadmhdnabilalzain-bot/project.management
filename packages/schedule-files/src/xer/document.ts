@@ -4,6 +4,7 @@
  */
 import type { CodePage, Decoded } from '../decode.js';
 import { ScheduleFileError } from '../errors.js';
+import { assertLines } from './tables.js';
 
 export interface Row {
   readonly table: Table;
@@ -40,6 +41,7 @@ export class XerDocument {
 
   constructor(bytes: Uint8Array) {
     const text = Buffer.from(bytes).toString('latin1');
+    assertLines(text);
     this.newline = /\r\n|\n|\r/.exec(text)?.[0] ?? '\r\n';
     this.lines = [...text.matchAll(/([^\r\n]*)(\r\n|\n|\r|$)/g)]
       .filter((match) => match[0] !== '')
