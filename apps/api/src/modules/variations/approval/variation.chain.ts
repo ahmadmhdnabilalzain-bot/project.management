@@ -14,7 +14,7 @@ export const VARIATION_TEMPLATE_KEY = '05.variation';
  */
 export const DEFAULT_VARIATION_CHAIN = {
   // Raise it with every change below, or no tenant that holds the chain gets the change.
-  revision: 1,
+  revision: 2,
   financial: true,
   stages: [
     {
@@ -37,7 +37,10 @@ export const DEFAULT_VARIATION_CHAIN = {
         key: VARIATION_STEPS.owner,
         label: { en: 'Owner approval', ar: 'موافقة المالك' },
         permission: 'variation:approve',
-        constraints: { actorNot: ['instance.submitter'] },
+        // Two signatures of judgement, two people: whoever assessed does not also approve.
+        constraints: {
+          actorNot: ['instance.submitter', `step:${VARIATION_STEPS.assessment}.actor`],
+        },
         signatureRequired: true,
         allowDeemed: false,
         outcomes: [

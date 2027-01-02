@@ -1,6 +1,7 @@
 import {
   createVariationRoute,
   decideWorkflowStepRoute,
+  getVariationPriceRoute,
   putVariationPriceRoute,
   submitVariationRoute,
   type RouteContract,
@@ -83,11 +84,22 @@ describe('one variation', () => {
   });
 
   it('tells_a_consultant_only_that_there_is_a_price', async () => {
-    await open(RECORD, { price: 403 }, ['variation:view']);
+    const records = [variation({ mayReadPrice: false })];
+    const { sent } = await open(RECORD, { records, price: 403 }, ['variation:view']);
 
     const price = await screen.findByRole('region', { name: 'Price' });
     expect(price).toHaveTextContent('Only the two contracting parties see it.');
     expect(document.body).not.toHaveTextContent(/AED|45,000|40,000/);
+    // Never asked for: a refusal in the audit log then means somebody tried.
+    expect(sent(getVariationPriceRoute)).toEqual([]);
+  });
+
+  it('offers_the_employer_who_reads_a_price_no_way_to_change_it', async () => {
+    await open(RECORD, {}, ['variation:view']);
+
+    const price = await screen.findByRole('region', { name: 'Price' });
+    expect(price).toHaveTextContent(/45,000\.00/);
+    expect(within(price).queryByRole('button')).not.toBeInTheDocument();
   });
 
   it('records_a_price_in_minor_units', async () => {

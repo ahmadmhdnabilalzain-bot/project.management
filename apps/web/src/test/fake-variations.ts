@@ -44,6 +44,7 @@ export function variation(changes: Partial<VariationDetail> = {}): VariationDeta
     actions: [],
     decidedAt: null,
     openStep: null,
+    mayReadPrice: true,
     ...changes,
   };
 }

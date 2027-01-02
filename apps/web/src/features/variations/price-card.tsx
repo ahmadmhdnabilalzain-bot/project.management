@@ -25,14 +25,18 @@ export function PriceCard({
   const format = useFormatters();
   const user = useSignedInUser();
   const address = { contractId: variation.contractId, variationId: variation.id };
-  const { data, error, refetch, isFetched } = useVariationPrice(user, projectId, address);
+  const { mayReadPrice } = variation;
+  const { data, error, refetch, isFetched } = useVariationPrice(user, projectId, address, {
+    enabled: mayReadPrice,
+  });
   const [isEditing, setEditing] = useState(false);
   const status = error instanceof ApiError ? error.status : undefined;
   const canWrite = variation.actions.includes('edit');
 
   // Not `isPending`: reading again after "none entered" is pending too, and would close the dialog.
-  if (!isFetched) return null;
-  if (status === 403) {
+  if (mayReadPrice && !isFetched) return null;
+  // The server's own refusal still counts: a right can end while the page is open.
+  if (!mayReadPrice || status === 403) {
     return variation.hasCost ? (
       <Card title={t('price.title')}>
         <p className="text-text-muted">{t('price.hidden')}</p>

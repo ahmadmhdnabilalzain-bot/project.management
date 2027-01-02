@@ -285,6 +285,13 @@ describe('a variation in review', () => {
     expect(await rows('developer', set(id, sql`status = 'rejected'`))).toHaveLength(1);
   });
 
+  it('keeps saying it carries a price after it is sent back', async () => {
+    const id = await inReview();
+    await rows('developer', set(id, sql`status = 'returned'`));
+
+    expect(await refused('mainContractor', set(id, sql`has_cost = false`))).toBe(CHECK);
+  });
+
   it('is approved by the employer alone, and always with its date', async () => {
     const id = await inReview();
     expect(await refused('supervision', set(id, approve))).toBe(CHECK);

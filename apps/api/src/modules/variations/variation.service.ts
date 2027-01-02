@@ -32,7 +32,7 @@ import {
   variationNotEditable,
   variationNotFound,
 } from './variation.errors.js';
-import { contractOfContractor } from './contracting-contractor.js';
+import { contractOfContractor, onMoneySide } from './contracting-contractor.js';
 import type { VariationRecords } from './variation.records.js';
 import * as repository from './variation.repository.js';
 import type { StoredVariation } from './variation.repository.js';
@@ -300,6 +300,7 @@ export class VariationService {
       row,
       (action) => own && this.deps.decisions.may(caller, PERMISSION_OF[action]),
       await this.deps.rounds.openStep(tx, caller, row),
+      await onMoneySide(tx, caller, row.contractId, this.deps.decisions),
     );
   }
 }

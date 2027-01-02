@@ -10,15 +10,14 @@ import type {
   VariationPrice,
   VariationPriceInput,
 } from '@pm/contracts';
-import type { Permission } from '@pm/policy';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import {
   contractParties,
   getContract,
-  MONEY_SIDE_ROLES,
   type ContractCaller,
   type ContractHeader,
 } from '../contracts/index.js';
+import { onMoneySide } from './contracting-contractor.js';
 import { isEditable, isPriceStated } from './domain/lifecycle.js';
 import type { VariationPriceStore } from './variation-price.store.js';
 import type { VariationDecisions } from './variation.decisions.js';
@@ -61,7 +60,7 @@ export class VariationMoneyService {
   ): Promise<boolean> {
     await this.deps.decisions.require(tx, caller, 'variation:view');
     await this.visible(tx, address);
-    return this.onMoneySide(tx, caller, address.contractId);
+    return onMoneySide(tx, caller, address.contractId, this.deps.decisions);
   }
 
   async mayOpenPolicy(
@@ -70,7 +69,7 @@ export class VariationMoneyService {
     contractId: string,
   ): Promise<boolean> {
     await this.contractOf(tx, contractId);
-    return this.onMoneySide(tx, caller, contractId);
+    return onMoneySide(tx, caller, contractId, this.deps.decisions);
   }
 
   /** In a transaction of its own, so that it stands although the request is then refused. */
@@ -231,19 +230,5 @@ export class VariationMoneyService {
     const contract = await getContract(tx, contractId);
     if (contract === null) throw variationNotFound();
     return contract;
-  }
-
-  private async onMoneySide(
-    tx: TenantTransaction,
-    caller: ContractCaller,
-    contractId: string,
-  ): Promise<boolean> {
-    const permission: Permission = 'contract:view_value';
-    const parties = await contractParties(tx, contractId);
-    const moneySide = parties.some(
-      (party) =>
-        party.participantId === caller.participantId && MONEY_SIDE_ROLES.includes(party.role),
-    );
-    return moneySide && this.deps.decisions.may(caller, permission);
   }
 }

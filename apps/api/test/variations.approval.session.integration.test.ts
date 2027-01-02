@@ -17,6 +17,8 @@ import {
   BASE,
   browserOf,
   command,
+  draft,
+  VARIATIONS,
   price,
   priceUrl,
   call,
@@ -134,6 +136,15 @@ describe('a submitted variation', () => {
     expect(await statusOf(sent.id)).toBe('under_assessment');
   });
 
+  it('says who may open the price, so that a screen asks for nobody else', async () => {
+    const sent = await submitted();
+    for (const name of WALLED) {
+      expect((await read(who[name], sent.id)).mayReadPrice, name).toBe(false);
+    }
+    expect((await read(who.surveyor, sent.id)).mayReadPrice).toBe(true);
+    expect((await read(who.director, sent.id)).mayReadPrice).toBe(true);
+  });
+
   it('moves to the owner when the consultant agrees, without showing a price', async () => {
     const sent = await assessed();
     expect(sent.status).toBe('awaiting_owner');
@@ -177,6 +188,36 @@ describe('a rejection', () => {
     });
     expect(returned.statusCode, returned.body).toBe(200);
     expect(await statusOf(sent.id)).toBe('returned');
+  });
+
+  it('of a variation without a price is the consultant’s to give', async () => {
+    const { id } = await draft({ timeEffectDaysClaimed: 5, affectsCompletion: true });
+    const sentAnswer = await command(who.surveyor, id, 'submit');
+    expect(sentAnswer.statusCode, sentAnswer.body).toBe(200);
+    expect(sentAnswer.json()).toMatchObject({ hasCost: false });
+
+    const answer = await decide(who.consultantQs, id, {
+      outcome: 'rejected',
+      comment: 'Not needed.',
+    });
+
+    expect(answer.statusCode, answer.body).toBe(200);
+    expect(await statusOf(id)).toBe('rejected');
+  });
+
+  it('stays the owner’s once a priced variation was sent back', async () => {
+    const sent = await submitted();
+    await decide(who.consultantQs, sent.id, {
+      outcome: 'revise_and_resubmit',
+      comment: 'Give the basis.',
+    });
+    // The contractor cannot take the price back out of sight: the edit has no such field.
+    const edit = await call(who.surveyor, 'PATCH', `${VARIATIONS}/${sent.id}`, {
+      body: { hasCost: false },
+      version: (await read(who.surveyor, sent.id)).rowVersion,
+    });
+    expect(edit.statusCode, edit.body).toBe(400);
+    expect((await read(who.surveyor, sent.id)).hasCost).toBe(true);
   });
 
   it('is the owner’s once the consultant has agreed', async () => {
