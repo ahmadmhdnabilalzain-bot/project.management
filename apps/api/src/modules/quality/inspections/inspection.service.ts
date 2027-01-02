@@ -16,6 +16,7 @@ import type { Clock } from '../../../platform/events/clock.js';
 import type { MoneyGuard } from '../../../platform/money-guard/index.js';
 import type { QualityNumbering } from '../quality.numbering.js';
 import type { InspectionChecklists } from './checklist.port.js';
+import type { HoldPointRepository, PlanPoint } from './hold-point.repository.js';
 import { hasResult, takesNewAttempt } from './domain/rules.js';
 import { anywhereResource, may } from './inspection.access.js';
 import {
@@ -37,6 +38,7 @@ export interface InspectionDependencies {
   readonly reads: InspectionReads;
   readonly numbering: QualityNumbering;
   readonly checklists: InspectionChecklists;
+  readonly holdPoints: HoldPointRepository;
   readonly moneyGuard: Pick<MoneyGuard, 'checkAll'>;
   readonly audit: Pick<AuditWriter, 'record'>;
   readonly clock: Clock;
@@ -84,6 +86,10 @@ export class InspectionService {
       throw referenceInvalid('wbsNodeId');
     }
     this.deps.moneyGuard.checkAll({ noItpReason: input.noItpReason, notes: input.notes });
+    const point =
+      input.itpPointId === undefined
+        ? null
+        : await this.usablePoint(tx, caller, input.itpPointId, disciplineCode);
     const id = randomUUID();
     const { formatted: ref } = await numbering.allocate(tx, projectId, 'wir');
     const at = clock.now();
@@ -96,13 +102,14 @@ export class InspectionService {
       disciplineCode,
       wbsNodeId: input.wbsNodeId,
       locationNodeId: input.locationNodeId,
-      noItpReason: input.noItpReason,
+      noItpReason: input.noItpReason ?? null,
+      itpPointId: input.itpPointId ?? null,
       createdBy: principal.userId,
       updatedBy: principal.userId,
       createdAt: at,
       updatedAt: at,
     });
-    const template = await checklists.genericFor(tx, projectId, disciplineCode);
+    const template = point?.checklist ?? (await checklists.genericFor(tx, projectId, disciplineCode));
     const attemptId = randomUUID();
     await repository.insertAttempt(
       tx,
@@ -120,6 +127,24 @@ export class InspectionService {
     return id;
   }
 
+  /** A point of the caller's own active plan, of the request's trade (design 04-itp §4). */
+  private async usablePoint(
+    tx: TenantTransaction,
+    { principal, projectId }: Caller,
+    pointId: string,
+    disciplineCode: string,
+  ): Promise<PlanPoint> {
+    const point = await this.deps.holdPoints.point(tx, projectId, pointId, { lock: true });
+    if (
+      point?.ownerOrgId !== principal.orgId ||
+      point.planStatus !== 'active' ||
+      point.disciplineCode !== disciplineCode
+    ) {
+      throw referenceInvalid('itpPointId');
+    }
+    return point;
+  }
+
   async edit(tx: TenantTransaction, change: Change, patch: EditInspectionRequest): Promise<void> {
     const { request } = await this.owned(tx, change, 'wir:edit');
     this.assertDraft(request);
@@ -128,6 +153,10 @@ export class InspectionService {
     // Once sent, the place and the activity say which inspection this is.
     const moves = patch.locationNodeId !== undefined || patch.wbsNodeId !== undefined;
     if (request.currentAttemptNo > 1 && moves) throw notEditable();
+    // R-52: a request on a plan point gives no reason for having none.
+    if (request.itpPointId !== null && patch.noItpReason !== undefined) {
+      throw referenceInvalid('noItpReason');
+    }
     moneyGuard.checkAll({ noItpReason: patch.noItpReason, notes: patch.notes ?? undefined });
     if (patch.locationNodeId !== undefined) {
       const locationPath = await repository.locationPath(tx, projectId, patch.locationNodeId);

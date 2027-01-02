@@ -1,3 +1,4 @@
+import type { Permission } from '@pm/policy';
 /** What a work inspection gives the approval engine (ADR-0014): the result is a step decision. */
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type {
@@ -11,8 +12,15 @@ import type {
 } from '../../platform/workflow/ports.js';
 import type { AssigneeContext, Candidate, StepDefinition } from '../../platform/workflow/index.js';
 import type { Clock } from '../../../platform/events/clock.js';
-import type { InspectionStatus, WorkflowDecisionOutcome } from '@pm/contracts';
+import {
+  holdPointReleasedV1,
+  type InspectionStatus,
+  type WorkflowDecisionOutcome,
+} from '@pm/contracts';
+import type { Outbox } from '../../../platform/events/outbox.js';
 import { outcomeAllowed, unanswered } from './domain/rules.js';
+import type { HoldPointRepository } from './hold-point.repository.js';
+import { WIR_STEP } from './inspection-chain.js';
 import {
   actionsNeeded,
   checklistIncomplete,
@@ -21,7 +29,7 @@ import {
   noInspector,
   notBookable,
 } from './inspection.errors.js';
-import type { InspectionRepository } from './inspection.repository.js';
+import type { InspectionRepository, StoredRequest } from './inspection.repository.js';
 import type { InspectionReviewers } from './inspection.reviewers.js';
 
 const STATUS_OF: Partial<Record<WorkflowDecisionOutcome, InspectionStatus>> = {
@@ -35,6 +43,10 @@ export class InspectionWorkflow implements WorkflowModulePort, AssigneeResolver 
   constructor(
     private readonly repository: InspectionRepository,
     private readonly reviewers: InspectionReviewers,
+    private readonly holds: {
+      readonly points: HoldPointRepository;
+      readonly outbox: Pick<Outbox, 'emit'>;
+    },
     private readonly clock: Clock,
   ) {}
 
@@ -72,7 +84,7 @@ export class InspectionWorkflow implements WorkflowModulePort, AssigneeResolver 
 
   async resolve(
     tx: TenantTransaction,
-    _step: StepDefinition,
+    step: StepDefinition,
     context: AssigneeContext,
   ): Promise<readonly Candidate[]> {
     const id = context.factsPublic['inspectionId'];
@@ -84,6 +96,7 @@ export class InspectionWorkflow implements WorkflowModulePort, AssigneeResolver 
       projectId: context.projectId,
       organisationId,
       record: request,
+      permission: step.permission as Permission,
     });
     // The policy already leaves out whoever created the request (maker-checker, R-54).
     return users.map((userId) => ({ userId, organisationId }));
@@ -136,6 +149,55 @@ export class InspectionWorkflow implements WorkflowModulePort, AssigneeResolver 
         : { result: status, resultComment: comment, inspectedBy: userId, inspectedAt: at },
     );
     await this.repository.update(tx, request.id, { status, updatedBy: userId, updatedAt: at });
+    const releases = status === 'approved' || status === 'approved_with_comments';
+    if (context.step.key === WIR_STEP.release && releases) {
+      await this.release(tx, context, { request, attemptId: attempt.id, userId, at });
+    }
+  }
+
+  /** The release is written in the decision's own transaction, with the signature that made it. */
+  private async release(
+    tx: TenantTransaction,
+    context: StepHookContext,
+    decided: {
+      readonly request: StoredRequest;
+      readonly attemptId: string;
+      readonly userId: string;
+      readonly at: Date;
+    },
+  ): Promise<void> {
+    const { request, attemptId, userId, at } = decided;
+    const signatureEventId = context.decisions.at(-1)?.signatureEventId;
+    // The engine asks for the signature; a release without one is a wiring fault.
+    if (signatureEventId === undefined || signatureEventId === null) throw inspectionForbidden();
+    if (request.itpPointId === null) throw inspectionForbidden();
+    const point = await this.holds.points.point(tx, request.projectId, request.itpPointId);
+    if (point === null) throw inspectionNotFound();
+    const released = await this.holds.points.release(tx, {
+      tenantId: request.tenantId,
+      projectId: request.projectId,
+      requestId: request.id,
+      attemptId,
+      itpPointId: point.pointId,
+      wbsNodeId: request.wbsNodeId,
+      releasedBy: userId,
+      releasedAt: at,
+      signatureEventId,
+    });
+    if (!released) return;
+    await this.holds.outbox.emit(tx, holdPointReleasedV1, {
+      aggregateId: request.id,
+      aggregateVersion: request.rowVersion + 1,
+      projectId: request.projectId,
+      actor: { type: 'user', id: userId },
+      payload: {
+        inspection_request_id: request.id,
+        itp_id: point.planId,
+        itp_point_id: point.pointId,
+        wbs_node_id: request.wbsNodeId,
+        location_id: request.locationNodeId,
+      },
+    });
   }
 
   /** Everything a close means was written with the decision, or by the cancel that asked for it. */

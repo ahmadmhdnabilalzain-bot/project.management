@@ -295,7 +295,7 @@ export async function result(id: string, outcome: Outcome): Promise<void> {
 }
 
 /** One host, one project on site, and the companies of the story. */
-export async function openStage(): Promise<void> {
+export async function openStage(env: Record<string, string> = {}): Promise<void> {
   fixture = await startMigratedPostgres();
   database = fixture.createAppDatabase(4);
   await run(`insert into tenants (id, name) values ($1, 'Host')`, [TENANT]);
@@ -318,7 +318,7 @@ export async function openStage(): Promise<void> {
   developer = await company('developer', 'developer_representative');
   rival = await company('enabling_contractor', 'project_manager');
   subcontractorOrg = await recordOnly('domestic_subcontractor');
-  app = await startAuthApp({}, undefined, database);
+  app = await startAuthApp(env, undefined, database);
   activity = await node('wbs_nodes', 'project', 'P');
   place = await node('location_nodes', 'building', 'B1');
 }

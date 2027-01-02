@@ -39,11 +39,13 @@ export class InspectionReviewers {
       readonly projectId: string;
       readonly organisationId: string;
       readonly record: InspectionAttributes;
+      /** What the step asks for, besides inspecting: a hold point has its own. */
+      readonly permission: Permission;
     },
   ): Promise<string[]> {
-    const { tenantId, projectId, organisationId, record } = search;
+    const { tenantId, projectId, organisationId, record, permission: asked } = search;
     return this.seated(tx, { tenantId, projectId, organisationId }, (principal) =>
-      DECIDING.every((permission) => may(principal, projectId, permission, record)),
+      [...DECIDING, asked].every((permission) => may(principal, projectId, permission, record)),
     );
   }
 

@@ -13,6 +13,7 @@ export const tableClasses: AreaTableClasses = {
   inspection_slots: 'WSH',
   itp: 'WSH',
   itp_points: 'WSH',
+  hold_point_releases: 'WSH',
   ncr_cost_deciders: 'WSH',
   ncr_costs: 'CON',
   ncr_responses: 'WSH',

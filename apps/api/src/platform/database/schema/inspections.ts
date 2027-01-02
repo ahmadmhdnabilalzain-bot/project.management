@@ -25,6 +25,7 @@ import { actorForeignKeys } from './actor-keys.js';
 import { inList, tenantIdColumn } from './common.js';
 import { currentProjectId } from './current-scope.js';
 import { currentTenantId } from './current-tenant.js';
+import { itpPoints } from './itps.js';
 import { organisations } from './organisations.js';
 import { locationNodes, wbsNodes } from './project-structure.js';
 import { projects } from './projects.js';
@@ -61,7 +62,9 @@ export const inspectionRequests = pgTable(
     disciplineCode: text('discipline_code').notNull(),
     wbsNodeId: uuid('wbs_node_id').notNull(),
     locationNodeId: uuid('location_node_id').notNull(),
-    noItpReason: text('no_itp_reason').notNull(),
+    /** R-52: set exactly when no plan point is named. */
+    noItpReason: text('no_itp_reason'),
+    itpPointId: uuid('itp_point_id'),
     status: text('status').notNull().default('draft'),
     currentAttemptNo: integer('current_attempt_no').notNull().default(1),
     workflowInstanceId: uuid('workflow_instance_id'),
@@ -129,7 +132,16 @@ export const inspectionRequests = pgTable(
     }).onDelete('restrict'),
     ...actorForeignKeys(table, 'inspection_requests'),
     check('inspection_requests_status_valid', inList(table.status, INSPECTION_STATUSES)),
-    check('inspection_requests_reason_present', sql`length(btrim(${table.noItpReason})) > 0`),
+    check(
+      'inspection_requests_point_or_reason',
+      sql`(${table.itpPointId} is null) = (coalesce(length(btrim(${table.noItpReason})), 0) > 0)`,
+    ),
+    index('inspection_requests_point_idx').on(table.tenantId, table.projectId, table.itpPointId),
+    foreignKey({
+      name: 'inspection_requests_point_fk',
+      columns: [table.tenantId, table.projectId, table.itpPointId],
+      foreignColumns: [itpPoints.tenantId, itpPoints.projectId, itpPoints.id],
+    }).onDelete('restrict'),
     check('inspection_requests_attempt_positive', sql`${table.currentAttemptNo} >= 1`),
     tenantProjectScope(table),
   ],
@@ -322,6 +334,51 @@ export const wirCommentActions = pgTable(
       'wir_comment_actions_not_own_work',
       sql`${table.acceptedBy} is null or ${table.acceptedBy} <> ${table.doneBy}`,
     ),
+    tenantProjectScope(table),
+  ],
+).enableRLS();
+
+/** The record behind a released hold point (E-28, P-01). Written once, never changed. */
+export const holdPointReleases = pgTable(
+  'hold_point_releases',
+  {
+    ...childColumns(),
+    requestId: uuid('request_id').notNull(),
+    attemptId: uuid('attempt_id').notNull(),
+    itpPointId: uuid('itp_point_id').notNull(),
+    wbsNodeId: uuid('wbs_node_id').notNull(),
+    releasedBy: uuid('released_by').notNull(),
+    releasedAt: instant('released_at').notNull(),
+    signatureEventId: uuid('signature_event_id').notNull(),
+  },
+  (table) => [
+    unique('hold_point_releases_point_uq').on(table.tenantId, table.projectId, table.itpPointId),
+    index('hold_point_releases_request_idx').on(table.tenantId, table.projectId, table.requestId),
+    index('hold_point_releases_attempt_idx').on(table.tenantId, table.projectId, table.attemptId),
+    foreignKey({
+      name: 'hold_point_releases_request_fk',
+      columns: [table.tenantId, table.projectId, table.requestId],
+      foreignColumns: [
+        inspectionRequests.tenantId,
+        inspectionRequests.projectId,
+        inspectionRequests.id,
+      ],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'hold_point_releases_attempt_fk',
+      columns: [table.tenantId, table.projectId, table.attemptId],
+      foreignColumns: [
+        inspectionAttempts.tenantId,
+        inspectionAttempts.projectId,
+        inspectionAttempts.id,
+      ],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'hold_point_releases_point_fk',
+      columns: [table.tenantId, table.projectId, table.itpPointId],
+      foreignColumns: [itpPoints.tenantId, itpPoints.projectId, itpPoints.id],
+    }).onDelete('restrict'),
+    userKey(table, table.releasedBy, 'hold_point_releases_releaser_fk'),
     tenantProjectScope(table),
   ],
 ).enableRLS();

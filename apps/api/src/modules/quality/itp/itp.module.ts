@@ -11,6 +11,7 @@ import {
   WorkflowModule,
   WorkflowRegistry,
 } from '../../platform/workflow/index.js';
+import { HoldPointRepository } from '../inspections/hold-point.repository.js';
 import { InspectionRepository } from '../inspections/inspection.repository.js';
 import { InspectionReviewers } from '../inspections/inspection.reviewers.js';
 import { PlatformQualityNumbering } from '../quality.numbering.js';
@@ -68,6 +69,7 @@ const reviewers = () => new InspectionReviewers(new ParticipationRepository());
           repository,
           reads,
           wbs: new InspectionRepository(),
+          holdPoints: new HoldPointRepository(),
           reviewers: reviewers(),
           numbering: new PlatformQualityNumbering(numbering),
           engine,

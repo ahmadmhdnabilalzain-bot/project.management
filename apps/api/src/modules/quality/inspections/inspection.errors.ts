@@ -54,6 +54,20 @@ export const checklistIncomplete = (itemKeys: readonly string[]): DomainError =>
     { fieldErrors: itemKeys.map((itemKey) => ({ path: itemKey, message: 'UNANSWERED' })) },
   );
 
+export const predecessorUnreleased = (): DomainError =>
+  new DomainError(
+    QUALITY_PROBLEM_CODES.holdPointPredecessorUnreleased,
+    422,
+    'An earlier point of the plan is not released or was rejected.',
+  );
+
+export const noticeNotMet = (noticeHours: number): DomainError =>
+  new DomainError(
+    QUALITY_PROBLEM_CODES.noticePeriodNotMet,
+    422,
+    `The plan asks for ${String(noticeHours)} hours of notice for this point.`,
+  );
+
 export const openCommentActions = (): DomainError =>
   new DomainError(
     QUALITY_PROBLEM_CODES.openCommentActions,

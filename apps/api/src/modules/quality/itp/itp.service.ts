@@ -12,6 +12,7 @@ import type { ActorContext, WorkflowEngineService } from '../../platform/workflo
 import { anywhereResource } from '../inspections/inspection.access.js';
 import { referenceInvalid } from '../inspections/inspection.errors.js';
 import type { Caller } from '../inspections/inspection.read.js';
+import type { HoldPointRepository } from '../inspections/hold-point.repository.js';
 import type { InspectionRepository } from '../inspections/inspection.repository.js';
 import type { InspectionReviewers } from '../inspections/inspection.reviewers.js';
 import type { QualityNumbering } from '../quality.numbering.js';
@@ -48,6 +49,7 @@ export interface ItpServiceDependencies {
   readonly repository: ItpRepository;
   readonly reads: ItpReads;
   readonly wbs: Pick<InspectionRepository, 'isWbsNode'>;
+  readonly holdPoints: Pick<HoldPointRepository, 'releasedAt'>;
   readonly reviewers: Pick<InspectionReviewers, 'consultant'>;
   readonly numbering: QualityNumbering;
   readonly engine: Pick<WorkflowEngineService, 'submit' | 'resubmit'>;
@@ -170,9 +172,12 @@ export class ItpService {
       from: 'active',
       otherwise: itpNotActive,
     });
-    // No release exists before ITP-2, so a plan with a hold point stays open.
     const points = await this.deps.repository.points(tx, plan.id);
-    if (points.some((point) => point.pointType === 'hold')) throw holdPointUnreleased();
+    for (const point of points.filter((one) => one.pointType === 'hold')) {
+      if ((await this.deps.holdPoints.releasedAt(tx, point.id)) === null) {
+        throw holdPointUnreleased();
+      }
+    }
     await this.touch(tx, change.caller, plan.id, {
       status: 'closed',
       closedAt: this.deps.clock.now(),

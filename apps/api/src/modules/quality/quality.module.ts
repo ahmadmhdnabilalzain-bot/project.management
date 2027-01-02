@@ -3,6 +3,7 @@ import { Database } from '../../platform/database/database.js';
 import { inspectionListTool } from './inspections/inspection.assistant-tool.js';
 import { Inject, Module, type OnModuleInit } from '@nestjs/common';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
+import { Outbox } from '../../platform/events/outbox.js';
 import { systemClock } from '../../platform/events/clock.js';
 import { IdempotencyModule } from '../../platform/idempotency/idempotency.module.js';
 import { IdempotencyService } from '../../platform/idempotency/index.js';
@@ -15,6 +16,7 @@ import {
   WorkflowRegistry,
 } from '../platform/workflow/index.js';
 import { BuiltInChecklists, InspectionChecklists } from './inspections/checklist.port.js';
+import { HoldPointRepository } from './inspections/hold-point.repository.js';
 import { InspectionBookingService } from './inspections/inspection-booking.service.js';
 import { InspectionCommands } from './inspections/inspection.commands.js';
 import { InspectionController } from './inspections/inspection.controller.js';
@@ -25,6 +27,10 @@ import { InspectionReviewers } from './inspections/inspection.reviewers.js';
 import { InspectionService } from './inspections/inspection.service.js';
 import { InspectionWorkflow } from './inspections/inspection.workflow.js';
 import { PlatformQualityNumbering, QualityNumbering } from './quality.numbering.js';
+import { engineRecordSigning } from '../signatures/services/engine-record-signing.js';
+import { SignableRecords } from '../signatures/services/signable-records.js';
+import { SigningModule } from '../signatures/signing.module.js';
+import { inspectionSigningSource } from './inspections/inspection.signing.js';
 import { SearchSourceRegistry, SearchSourcesModule } from '../../platform/search/index.js';
 import { inspectionSearchSource } from './inspections/inspection.search.js';
 
@@ -35,9 +41,16 @@ import { inspectionSearchSource } from './inspections/inspection.search.js';
  * port. Registered in `modules/registry.ts`.
  */
 @Module({
-  imports: [IdempotencyModule, MoneyGuardModule, SearchSourcesModule, WorkflowModule],
+  imports: [
+    IdempotencyModule,
+    MoneyGuardModule,
+    SearchSourcesModule,
+    SigningModule,
+    WorkflowModule,
+  ],
   controllers: [InspectionController],
   providers: [
+    HoldPointRepository,
     { provide: InspectionRepository, useFactory: () => new InspectionRepository() },
     { provide: InspectionChecklists, useFactory: () => new BuiltInChecklists() },
     {
@@ -46,8 +59,12 @@ import { inspectionSearchSource } from './inspections/inspection.search.js';
     },
     {
       provide: InspectionReads,
-      inject: [InspectionRepository, WorkflowEngineService],
-      useFactory: (repository: InspectionRepository, engine: WorkflowEngineService) =>
+      inject: [InspectionRepository, WorkflowEngineService, HoldPointRepository],
+      useFactory: (
+        repository: InspectionRepository,
+        engine: WorkflowEngineService,
+        points: HoldPointRepository,
+      ) =>
         new InspectionReads(repository, async (tx, instanceId, organisationId, userId) => {
           const { state } = await engine.get(tx, instanceId);
           const step = state.steps.find(
@@ -59,7 +76,7 @@ import { inspectionSearchSource } from './inspections/inspection.search.js';
               ),
           );
           return step ? { stepId: step.id, rowVersion: step.rowVersion } : null;
-        }),
+        }, points),
     },
     {
       provide: InspectionService,
@@ -68,6 +85,7 @@ import { inspectionSearchSource } from './inspections/inspection.search.js';
         InspectionReads,
         QualityNumbering,
         InspectionChecklists,
+        HoldPointRepository,
         MoneyGuard,
         AuditWriter,
       ],
@@ -76,6 +94,7 @@ import { inspectionSearchSource } from './inspections/inspection.search.js';
         reads: InspectionReads,
         numbering: QualityNumbering,
         checklists: InspectionChecklists,
+        holdPoints: HoldPointRepository,
         moneyGuard: MoneyGuard,
         audit: AuditWriter,
       ) =>
@@ -84,6 +103,7 @@ import { inspectionSearchSource } from './inspections/inspection.search.js';
           reads,
           numbering,
           checklists,
+          holdPoints,
           moneyGuard,
           audit,
           clock: systemClock,
@@ -95,6 +115,7 @@ import { inspectionSearchSource } from './inspections/inspection.search.js';
         InspectionRepository,
         InspectionReads,
         InspectionReviewers,
+        HoldPointRepository,
         WorkflowEngineService,
         MoneyGuard,
         AuditWriter,
@@ -103,6 +124,7 @@ import { inspectionSearchSource } from './inspections/inspection.search.js';
         repository: InspectionRepository,
         reads: InspectionReads,
         reviewers: InspectionReviewers,
+        holdPoints: HoldPointRepository,
         engine: WorkflowEngineService,
         moneyGuard: MoneyGuard,
         audit: AuditWriter,
@@ -111,6 +133,7 @@ import { inspectionSearchSource } from './inspections/inspection.search.js';
           repository,
           reads,
           reviewers,
+          holdPoints,
           engine,
           moneyGuard,
           audit,
@@ -125,9 +148,13 @@ import { inspectionSearchSource } from './inspections/inspection.search.js';
     },
     {
       provide: InspectionWorkflow,
-      inject: [InspectionRepository, InspectionReviewers],
-      useFactory: (repository: InspectionRepository, reviewers: InspectionReviewers) =>
-        new InspectionWorkflow(repository, reviewers, systemClock),
+      inject: [InspectionRepository, InspectionReviewers, HoldPointRepository],
+      useFactory: (
+        repository: InspectionRepository,
+        reviewers: InspectionReviewers,
+        points: HoldPointRepository,
+      ) =>
+        new InspectionWorkflow(repository, reviewers, { points, outbox: new Outbox() }, systemClock),
     },
     {
       provide: QualityNumbering,
@@ -147,11 +174,14 @@ export class QualityModule implements OnModuleInit {
     @Inject(AssistantTools) private readonly tools: AssistantTools,
     @Inject(InspectionReads) private readonly reads: InspectionReads,
     @Inject(Database) private readonly database: Database,
+    @Inject(SignableRecords) private readonly signable: SignableRecords,
+    @Inject(HoldPointRepository) private readonly holds: HoldPointRepository,
   ) {}
 
   onModuleInit(): void {
     this.tools.register(inspectionListTool(this.reads, this.database));
     this.workflows.register(inspectionRegistration(this.inspections));
     this.search.register(inspectionSearchSource(this.repository));
+    this.signable.register(engineRecordSigning(inspectionSigningSource(this.repository, this.holds)));
   }
 }

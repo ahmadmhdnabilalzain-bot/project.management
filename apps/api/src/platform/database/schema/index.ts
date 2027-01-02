@@ -250,6 +250,7 @@ export {
 } from '../../../modules/document-control/sends/send.schema.js';
 export { secondFactorResets } from '../../../modules/tenancy/second-factor/second-factor-reset.schema.js';
 export {
+  holdPointReleases,
   inspectionAttempts,
   inspectionChecklistItems,
   inspectionRequests,

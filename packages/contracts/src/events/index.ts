@@ -50,6 +50,7 @@ import { workflowStepDecidedV1 } from './workflow/workflow-step-decided.v1.js';
 import { workflowStepOpenedV1 } from './workflow/workflow-step-opened.v1.js';
 import { workflowStepReminderDueV1 } from './workflow/workflow-step-reminder-due.v1.js';
 import { ncrClosedV1 } from './quality/ncr-closed.v1.js';
+import { holdPointReleasedV1 } from './quality/hold-point-released.v1.js';
 import { ncrIssuedV1 } from './quality/ncr-issued.v1.js';
 
 export * from './canonical-json.js';
@@ -95,6 +96,7 @@ export { companyInvitationRenewedV1 } from './tenancy/company-invitation-renewed
 export { paymentClaimReminderDueV1 } from './payment-claims/payment-claim-reminder-due.v1.js';
 export { paymentClaimSteppedV1 } from './payment-claims/payment-claim-stepped.v1.js';
 export { ncrClosedV1 } from './quality/ncr-closed.v1.js';
+export { holdPointReleasedV1 } from './quality/hold-point-released.v1.js';
 export { ncrIssuedV1 } from './quality/ncr-issued.v1.js';
 export { authorityRequirementRemovedFromGateV1 } from './authority/requirement-removed-from-gate.v1.js';
 export { blockerRaisedV1 } from './blockers/blocker-raised.v1.js';
@@ -119,6 +121,7 @@ export { workflowStepReminderDueV1 } from './workflow/workflow-step-reminder-due
  */
 export const EVENT_CONTRACTS: readonly EventContract[] = [
   ncrClosedV1,
+  holdPointReleasedV1,
   ncrIssuedV1,
   contractCommercialChangedV1,
   contractCreatedV1,
