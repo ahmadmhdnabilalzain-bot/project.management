@@ -451,7 +451,51 @@ describe('progress is read only by whom the progress screen answers', () => {
   });
 });
 
+/** An issued minute the asker's company may read, naming somebody who has no account. */
+async function minutesNaming(person: Person, attendee: string): Promise<void> {
+  const minutesId = randomUUID();
+  const client = await fixture.adminPool.connect();
+  try {
+    await client.query('begin');
+    // The meeting behind the minute is not this test's subject.
+    await client.query('set local session_replication_role = replica');
+    await client.query(
+      `insert into meeting_minutes (id, tenant_id, project_id, owner_org_id, meeting_id,
+         version_no, meeting_ref, held_on, issued_by)
+       values ($1, $2, $3, $4, $5, 1, 'MOM-1', '2026-12-01', $6)`,
+      [minutesId, TENANT, PROJECT, person.organisationId, randomUUID(), person.userId],
+    );
+    await client.query(
+      `insert into meeting_minute_attendees (id, tenant_id, project_id, owner_org_id, minutes_id,
+         organisation_id, person_name, attendance)
+       values ($1, $2, $3, $4, $5, $4, $6, 'present')`,
+      [randomUUID(), TENANT, PROJECT, person.organisationId, minutesId, attendee],
+    );
+    await client.query(
+      `insert into record_party_grant (tenant_id, project_id, record_type, record_id, org_id,
+         grant_role, granted_by_org_id)
+       values ($1, $2, 'meeting_minutes', $3, $4, 'originator', $4)`,
+      [TENANT, PROJECT, minutesId, person.organisationId],
+    );
+    await client.query('commit');
+  } finally {
+    client.release();
+  }
+}
+
 describe('what an outside model would be told to remove', () => {
+  it('names the people of the minutes the asker may read, account or not', async () => {
+    await minutesNaming(asker, 'Yousef Visitor');
+    const complete = vi.spyOn(MODEL, 'complete');
+    try {
+      await ask(asker, 'What is blocked on site?');
+
+      expect(complete.mock.calls[0]?.[0].personNames).toContain('Yousef Visitor');
+    } finally {
+      complete.mockRestore();
+    }
+  });
+
   it('names every account of the installation, other companies included', async () => {
     const complete = vi.spyOn(MODEL, 'complete');
     try {

@@ -4,7 +4,13 @@
  * start of another's match and leave its end behind.
  */
 import type { NameIndex } from './name-index.js';
-import { AMOUNT_AFTER_FIGURE, SHAPES, UUID } from './text-shapes.js';
+import {
+  AMOUNT_AFTER_FIGURE,
+  LONG_FIGURE_DIGITS,
+  NAMES_CURRENCY,
+  SHAPES,
+  UUID,
+} from './text-shapes.js';
 
 export interface Found {
   readonly start: number;
@@ -29,7 +35,21 @@ function amountsAfterFigures(text: string): Found[] {
   });
 }
 
-function inReading(text: string, names: NameIndex): Found[] {
+const CURRENCY = new RegExp(NAMES_CURRENCY, 'iu');
+
+export const namesCurrency = (text: string): boolean =>
+  CURRENCY.test(text) || CURRENCY.test(text.replace(/\p{Cf}/gu, ''));
+
+export const isLongFigure = (figure: string): boolean =>
+  (figure.match(/\p{Nd}/gu)?.length ?? 0) >= LONG_FIGURE_DIGITS;
+
+function longFigures(text: string): Found[] {
+  return [...text.matchAll(FIGURES)]
+    .filter(({ 0: figure }) => isLongFigure(figure))
+    .map(({ 0: figure, index }) => ({ start: index, end: index + figure.length, kind: 'amount' }));
+}
+
+function inReading(text: string, names: NameIndex, money: boolean): Found[] {
   return [
     ...RULES.flatMap(([kind, pattern]) =>
       [...text.matchAll(pattern)].map(({ 0: match, index }) => ({
@@ -39,6 +59,7 @@ function inReading(text: string, names: NameIndex): Found[] {
       })),
     ),
     ...amountsAfterFigures(text),
+    ...(money ? longFigures(text) : []),
     ...names.find(text).map((name) => ({ ...name, kind: 'person' })),
   ];
 }
@@ -47,7 +68,7 @@ function inReading(text: string, names: NameIndex): Found[] {
  * Direction and joining characters are invisible: they may cut one value in two, or be all that
  * parts two. So the text is also read without them, and what is found there is placed back.
  */
-function withoutUnseen(text: string, names: NameIndex): Found[] {
+function withoutUnseen(text: string, names: NameIndex, money: boolean): Found[] {
   const places: number[] = [];
   let seen = '';
   let at = 0;
@@ -60,7 +81,7 @@ function withoutUnseen(text: string, names: NameIndex): Found[] {
     at += character.length;
   }
   if (seen.length === text.length) return [];
-  return inReading(seen, names).map(({ start, end, kind }) => ({
+  return inReading(seen, names, money).map(({ start, end, kind }) => ({
     start: places[start] ?? 0,
     end: (places[end - 1] ?? 0) + 1,
     kind,
@@ -84,8 +105,16 @@ function outsideRecordIds(text: string, found: readonly Found[]): Found[] {
 }
 
 /** In order and never overlapping; what overlaps becomes one, named after what starts it. */
-export function findPersonalData(text: string, names: NameIndex): Found[] {
-  const all = outsideRecordIds(text, [...inReading(text, names), ...withoutUnseen(text, names)]);
+export function findPersonalData(
+  text: string,
+  names: NameIndex,
+  /** A currency is named here, or beside this text in the same record. */
+  money: boolean = namesCurrency(text),
+): Found[] {
+  const all = outsideRecordIds(text, [
+    ...inReading(text, names, money),
+    ...withoutUnseen(text, names, money),
+  ]);
   all.sort((a, b) => a.start - b.start || b.end - a.end);
   const joined: Found[] = [];
   for (const span of all) {

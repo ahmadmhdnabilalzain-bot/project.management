@@ -344,11 +344,95 @@ describe('withoutPersonalData', () => {
   it('is not slowed to a halt by a name full of marks', async () => {
     const { port } = spy();
     const marked = `x${'\u0301'.repeat(40)}y`;
-    const started = performance.now();
+    /** The quickest of a few runs, which a busy machine disturbs least. */
+    const timeOf = async (marks: number): Promise<number> => {
+      const text = `x${'\u0301'.repeat(marks)}z`;
+      const times: number[] = [];
+      for (let run = 0; run < 5; run += 1) {
+        const started = performance.now();
+        await port.complete(request(text, { personNames: [marked] }));
+        times.push(performance.now() - started);
+      }
+      return Math.min(...times);
+    };
 
-    await port.complete(request(`x${'\u0301'.repeat(2_000)}z`, { personNames: [marked] }));
+    const short = await timeOf(2_000);
+    const long = await timeOf(32_000);
 
-    expect(performance.now() - started).toBeLessThan(1_000);
+    // Sixteen times the text: in step with it takes 16 times as long, its square 256 times.
+    expect(long).toBeLessThan(Math.max(short, 2) * 64);
+  });
+
+  it.each([
+    ['a colon', 'AED: 4,500,000'],
+    ['an equals sign', 'AED = 4500'],
+    ['a label', 'Price (AED): 4500000'],
+    ['brackets', 'AED (4,500,000)'],
+    ['a full stop', 'AED. 4500'],
+    ['a stroke', 'AED/250,000'],
+    ['a tab', 'AED\t250,000'],
+    ['a line break', 'AED\n4500'],
+    ['a stroke and dash after the figure', '4,500/- AED'],
+    ['the currency in brackets', '4500 (AED)'],
+    ['a word before the dirhams', '4,500 UAE dirhams'],
+    ['a word before the dollars', '4,500 US dollars'],
+    ['a plural code', 'AEDs 4500'],
+    ['a word between', 'AED approx. 250,000'],
+    ['Arabic with a colon', 'درهم: ٤٥٠٠'],
+    ['the Arabic currency with its country', 'درهم إماراتي ٤٥٠٠'],
+    ['an Arabic amount in brackets', 'مبلغ وقدره (٢٥٠٠٠٠) درهم'],
+    ['a range with a word', 'AED 100,000 to 200,000'],
+    ['a range with a dash', '100,000 - 200,000 AED'],
+    ['a list', '1,000, 2,000 AED'],
+  ])('leaves no long figure where a currency is named, after %s', async (_label, text) => {
+    const { sent, port } = spy();
+
+    await port.complete(request(text));
+
+    const [message] = sent[0]?.messages ?? [];
+    const got = message?.role === 'user' ? message.text : '';
+    // Only the numbers of the placeholders are left, and they are short.
+    expect(got.replace(/⟨[a-z-]+-\d+⟩/g, '')).not.toMatch(/\p{Nd}{3}/u);
+  });
+
+  it('hides the long figures of a whole record when one part of it names the currency', async () => {
+    const content = JSON.stringify({ currency: 'AED', value: '4500000', retention: 225000 });
+    const { sent, port } = spy();
+
+    await port.complete(
+      request('x', { messages: [{ role: 'tool', results: [{ callId: 'c1', content }] }] }),
+    );
+
+    expect(sentText(sent)).not.toMatch(/4500000|225000/);
+  });
+
+  it.each(['02/01/2027', '05.03.2027', '01-02-2027', '٠٢/٠١/٢٠٢٧'])(
+    'does not take the day-first date %s for a phone number',
+    async (date) => {
+      const { sent, port } = spy();
+      const text = `due ${date} at 10:30, then call`;
+
+      await port.complete(request(text));
+
+      expect(sent[0]?.messages).toEqual([{ role: 'user', text }]);
+    },
+  );
+
+  it('still takes a phone number that follows a date', async () => {
+    const { sent, port } = spy();
+
+    await port.complete(request('on 02/01/2027 0501234567'));
+
+    expect(sentText(sent)).not.toContain('0501234567');
+    expect(sentText(sent)).toContain('02/01/2027');
+  });
+
+  it('takes both of two addresses written on to each other', async () => {
+    const { sent, port } = spy();
+
+    await port.complete(request('mail a@site.ae_omar@site.ae today'));
+
+    expect(sentText(sent)).not.toMatch(/omar|site\.ae/);
   });
 
   it('does not take a short name out of an ordinary word of the same letters', async () => {

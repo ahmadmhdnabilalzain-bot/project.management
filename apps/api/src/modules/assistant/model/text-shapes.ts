@@ -20,7 +20,14 @@ const PHONE_REST = `${NEXT}{7,}`;
  * Where a phone number may start: not inside a longer number, a date or a reference. A letter may
  * be joined to it, and a comma may part it from a figure before it.
  */
-const NUMBER_START = '(?<!\\p{N})(?<!\\p{N}[.\\-])';
+const YEAR = '(?:19|20|١٩|٢٠|۱۹|۲۰)\\p{Nd}{2}(?!\\p{Nd})';
+const DAY_OR_MONTH = `${DIGIT}{1,2}`;
+const PARTS = '[./\\-]';
+/** A date written day first, such as 02/01/2027, is no phone number, from either of its starts. */
+const NOT_IN_A_DATE =
+  `(?!${DAY_OR_MONTH}${PARTS}${DAY_OR_MONTH}${PARTS}${YEAR})` +
+  `(?!(?<=(?<!${DIGIT})${DAY_OR_MONTH}/)${DAY_OR_MONTH}/${YEAR})`;
+const NUMBER_START = `(?<!\\p{N})(?<!\\p{N}[.\\-])${NOT_IN_A_DATE}`;
 
 /** Arabic words carry hamza and vowel marks once decomposed: any may follow each letter. */
 const arabic = (word: string): string =>
@@ -35,12 +42,12 @@ const FIGURE = `${DIGIT}(?:[.,'\\u066b\\u066c\\u060c\\p{Zs}]?(?!${UUID})${DIGIT}
 const BIG = oneOf(['millions?', 'billions?', 'mn', 'bn'], ['مليون', 'ملايين', 'مليار']);
 const SIZE = oneOf(['thousand', 'k', 'm'], ['الف', 'الاف']);
 const ANY_SIZE = `(?:${BIG}|${SIZE})(?!\\p{Script=Latin})`;
-const SYMBOL = ['AED', 'USD', 'SAR', 'EUR', 'GBP', 'QAR', 'OMR', 'KWD', 'BHD', 'US\\$', '\\$'];
+const SYMBOL_CODES = ['AED', 'USD', 'SAR', 'EUR', 'GBP', 'QAR', 'OMR', 'KWD', 'BHD'];
+const SYMBOL = [...SYMBOL_CODES, 'US\\$', '\\$'];
+const CURRENCY_WORDS = ['dirhams?', 'dollars?', 'riyals?', 'euros?', 'pounds?'];
+const ARABIC_CURRENCIES = ['درهم', 'دراهم', 'د.إ', 'ريال', 'دولار'];
 const SIGNS = ['€', '£', '﷼', 'Dhs?\\.?', 'DH\\.'];
-const CURRENCY = oneOf(
-  [...SYMBOL, ...SIGNS, 'dirhams?', 'dollars?', 'riyals?', 'euros?', 'pounds?'],
-  ['درهم', 'دراهم', 'د.إ', 'ريال', 'دولار'],
-);
+const CURRENCY = oneOf([...SYMBOL, ...SIGNS, ...CURRENCY_WORDS], ARABIC_CURRENCIES);
 const SPACE = '[\\p{Zs}\\p{Pd}\\p{Cf}]{0,3}';
 
 const AMOUNTS: readonly string[] = [
@@ -65,9 +72,31 @@ const PASSPORT_LABEL =
   `(?:[ \\p{Pd}\\p{Cf}]{0,3}(?:no\\.?|num\\.?|number|#|${arabic('رقم')}))?` +
   `(?:[\\s\\p{Cf}]{0,3}(?:is|${arabic('هو')}))?[ :#=\\p{Pd}\\p{Cf}]{0,4}`;
 
+/**
+ * A text that names a currency anywhere is about money: every long figure in it is hidden,
+ * whatever stands between the two. Chasing the forms people write never ends.
+ */
+export const NAMES_CURRENCY = oneOf(
+  [
+    `(?<!\\p{Script=Latin})(?:${[...SYMBOL_CODES, ...CURRENCY_WORDS, 'Dhs?'].join('|')})s?(?!\\p{Script=Latin})`,
+    ...['€', '£', '﷼', '\\$'],
+  ],
+  ARABIC_CURRENCIES,
+);
+/** With a thousands separator a figure has four digits or more, so the digits are what count. */
+export const LONG_FIGURE_DIGITS = 4;
+
+const LOCAL = '[\\p{L}\\p{M}\\p{N}._%+\\-]';
+const AT_DOMAIN = '@[\\p{L}\\p{M}\\p{N}.\\-]+\\.\\p{L}{2,}';
+/**
+ * Starts only where a run of address characters starts: tried from every character of a long run,
+ * the time grows with the square of its length. Addresses written on are taken with the first.
+ */
+const EMAIL = `(?<!${LOCAL})${LOCAL}+${AT_DOMAIN}(?:${LOCAL}*${AT_DOMAIN})*`;
+
 /** Each is searched for on its own (see `find-personal-data.ts`), so their order decides nothing. */
 export const SHAPES: readonly (readonly [kind: string, pattern: string])[] = [
-  ['email', '[\\p{L}\\p{M}\\p{N}._%+\\-]+@[\\p{L}\\p{M}\\p{N}.\\-]+\\.\\p{L}{2,}'],
+  ['email', EMAIL],
   ['iban', `AE${GAP}${DIGIT}{2}${digits(19)}`],
   ['phone', `(?:\\+|(?<!${DIGIT})00)${PHONE_REST}`],
   ['emirates-id', `(?:784|٧٨٤|۷۸۴)${digits(12)}`],
@@ -79,6 +108,8 @@ export const SHAPES: readonly (readonly [kind: string, pattern: string])[] = [
     'phone',
     `(?<=${DIGIT}[.\\-])(?:(?:[0٠۰]|971|٩٧١|۹۷۱)[ \\-]?${DIGIT}{1,2}[ \\-]?(?:${DIGIT}{7}|${DIGIT}{3}[ \\-]?${DIGIT}{4})|[5٥۵]${DIGIT}{8})(?!${DIGIT})`,
   ],
-  ['passport', `(?<=${PASSPORT_LABEL})(?:[A-Z]{1,2} ?)?${DIGIT}{6,9}`],
+  // The number is looked for first: the label behind it is read only where one starts, not at
+  // every character of the text.
+  ['passport', `(?=[A-Z]{0,2} ?${DIGIT})(?<=${PASSPORT_LABEL})(?:[A-Z]{1,2} ?)?${DIGIT}{6,9}`],
   ...AMOUNTS.map((pattern) => ['amount', pattern] as const),
 ];

@@ -5,9 +5,16 @@
  * It finds contact details, identity numbers and amounts of money by their shape, and people by
  * the names the installation holds. A person it holds no account for, named in free text, is not found.
  */
-import { findPersonalData } from './find-personal-data.js';
+import { findPersonalData, isLongFigure, namesCurrency } from './find-personal-data.js';
 import type { AssistantModelPort, ModelMessage, ModelReply, ModelRequest } from './model.port.js';
 import { type NameIndex, nameIndex } from './name-index.js';
+
+/** The keys and strings of a value, decomposed as they are matched. */
+function wordsIn(value: unknown): string[] {
+  if (typeof value === 'string') return [value.normalize('NFD')];
+  if (typeof value !== 'object' || value === null) return [];
+  return Object.entries(value).flatMap(([key, item]) => [key, ...wordsIn(item)]);
+}
 
 class Vault {
   private readonly placeholders = new Map<string, string>();
@@ -18,12 +25,13 @@ class Vault {
     this.names = nameIndex(personNames);
   }
 
-  hide(text: string): string {
+  hide(text: string, besideMoney = false): string {
     // Decomposed to be matched (see the name index), composed again to be sent.
     const read = text.normalize('NFD');
     let done = '';
     let from = 0;
-    for (const { start, end, kind } of findPersonalData(read, this.names)) {
+    const money = besideMoney || namesCurrency(read);
+    for (const { start, end, kind } of findPersonalData(read, this.names, money)) {
       done += read.slice(from, start) + this.placeholderOf(read.slice(start, end), kind);
       from = end;
     }
@@ -41,7 +49,23 @@ class Vault {
     } catch {
       return this.hide(content);
     }
-    return JSON.stringify(this.map(value, (text) => this.hide(text)));
+    return JSON.stringify(this.hideValue(value));
+  }
+
+  /**
+   * One record or one set of arguments is read as one text: a currency named in any of it, a key
+   * included, hides the long figures of all of it, those written as numbers too.
+   */
+  hideValue(value: unknown): unknown {
+    const money = namesCurrency(wordsIn(value).join('\n'));
+    return this.map(
+      value,
+      (text) => this.hide(text, money),
+      (number) =>
+        money && isLongFigure(String(Math.trunc(number)))
+          ? this.placeholderOf(String(number), 'amount')
+          : number,
+    );
   }
 
   show(text: string): string {
@@ -51,13 +75,18 @@ class Vault {
     );
   }
 
-  /** Every string in a value, so the shape of tool arguments stays. */
-  map(value: unknown, change: (text: string) => string): unknown {
+  /** Every string and number in a value, so the shape of tool arguments stays. */
+  map(
+    value: unknown,
+    change: (text: string) => string,
+    changeNumber: (number: number) => unknown = (number) => number,
+  ): unknown {
     if (typeof value === 'string') return change(value);
-    if (Array.isArray(value)) return value.map((item) => this.map(item, change));
+    if (typeof value === 'number') return changeNumber(value);
+    if (Array.isArray(value)) return value.map((item) => this.map(item, change, changeNumber));
     if (typeof value !== 'object' || value === null) return value;
     return Object.fromEntries(
-      Object.entries(value).map(([key, item]) => [key, this.map(item, change)]),
+      Object.entries(value).map(([key, item]) => [key, this.map(item, change, changeNumber)]),
     );
   }
 
@@ -86,7 +115,7 @@ function hidden(message: ModelMessage, vault: Vault): ModelMessage {
   return {
     ...message,
     text: hide(message.text),
-    toolCalls: message.toolCalls.map((call) => ({ ...call, args: vault.map(call.args, hide) })),
+    toolCalls: message.toolCalls.map((call) => ({ ...call, args: vault.hideValue(call.args) })),
   };
 }
 
