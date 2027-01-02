@@ -153,6 +153,20 @@ export const inspectionChoicesSchema = z.object({
   anyDiscipline: z.boolean(),
   locations: z.array(inspectionNodeSchema),
   workPackages: z.array(inspectionNodeSchema),
+  /** The points of the caller's own plans in use that a new request may name. */
+  planPoints: z.array(
+    z.object({
+      pointId: z.uuid(),
+      itpRef: z.string(),
+      stepNo: z.number().int(),
+      pointType: z.enum(ITP_POINT_TYPES),
+      title: z.string(),
+      disciplineCode: z.string(),
+      noticeHours: z.number().int(),
+      /** The work packages the plan speaks for: its own and those under it. */
+      workPackageIds: z.array(z.uuid()),
+    }),
+  ),
 });
 export type InspectionChoices = z.infer<typeof inspectionChoicesSchema>;
 
@@ -270,6 +284,8 @@ export const inspectionDetailSchema = inspectionSummarySchema.extend({
       stepId: z.uuid(),
       rowVersion: z.number().int(),
       outcomes: z.array(z.enum(INSPECTION_RESULTS)),
+      /** The result is recorded with a signature: the release of a hold point. */
+      signatureRequired: z.boolean(),
     })
     .nullable(),
   counterpartName: named.nullable(),

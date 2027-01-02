@@ -18,6 +18,8 @@ import {
   visibilityOf,
 } from './inspection.access.js';
 import { inspectionNotFound } from './inspection.errors.js';
+import { WIR_STEP } from './inspection-chain.js';
+import { usablePlanPoints } from './plan-point-choices.js';
 import { companyNames, lookup, projectNodes } from './inspection.names.js';
 import type { HoldPointRepository } from './hold-point.repository.js';
 import type { AttemptRow, InspectionRepository, StoredRequest } from './inspection.repository.js';
@@ -34,6 +36,13 @@ export type OpenStepOf = (
   organisationId: string,
   userId: string,
 ) => Promise<{ readonly stepId: string; readonly rowVersion: number } | null>;
+
+/** An inspection's open step also names its key, which says what kind of decision it is. */
+export type InspectionStepOf = (...at: Parameters<OpenStepOf>) => Promise<{
+  readonly stepId: string;
+  readonly stepKey: string;
+  readonly rowVersion: number;
+} | null>;
 
 /** How a set of requests is summarised, with the names a screen shows. */
 async function naming(
@@ -112,7 +121,7 @@ export function readingOf(
 export class InspectionReads {
   constructor(
     private readonly repository: InspectionRepository,
-    private readonly openStepOf: OpenStepOf,
+    private readonly openStepOf: InspectionStepOf,
     private readonly holdPoints: HoldPointRepository,
   ) {}
 
@@ -182,7 +191,7 @@ export class InspectionReads {
       raises && decide({ principal, permission: 'wir:create', resource }).effect === 'allow';
     if (!canCreate) {
       const none = { disciplines: [], anyDiscipline: false, locations: [], workPackages: [] };
-      return { canCreate, ...none };
+      return { canCreate, ...none, planPoints: [] };
     }
     const appointed = await this.repository.appointedDisciplines(tx, projectId);
     const nodes = await projectNodes(tx, projectId);
@@ -199,11 +208,19 @@ export class InspectionReads {
     };
     const namable = (list: typeof nodes.locations) =>
       list.filter((one) => one.isNamable).slice(0, INSPECTION_LIMITS.choices);
+    const raisable = raisableDisciplines(principal, projectId, appointed);
+    const workPackages = namable(nodes.workPackages);
     return {
       canCreate,
-      ...raisableDisciplines(principal, projectId, appointed),
+      ...raisable,
       locations: namable(nodes.locations.filter((one) => mayRaiseAt(one.path))).map((x) => x.node),
-      workPackages: namable(nodes.workPackages).map((one) => one.node),
+      workPackages: workPackages.map((one) => one.node),
+      planPoints: await usablePlanPoints(this.holdPoints, tx, {
+        projectId,
+        ownerOrgId: principal.orgId,
+        raisable,
+        tree: nodes.workPackages,
+      }),
     };
   }
 
@@ -338,7 +355,12 @@ export class InspectionReads {
               : []),
           ],
         })),
-      openStep: openStep && { ...openStep, outcomes: outcomesFor(status) },
+      openStep: openStep && {
+        stepId: openStep.stepId,
+        rowVersion: openStep.rowVersion,
+        outcomes: outcomesFor(status),
+        signatureRequired: openStep.stepKey === WIR_STEP.release,
+      },
     };
   }
 }

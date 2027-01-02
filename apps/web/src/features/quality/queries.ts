@@ -31,7 +31,7 @@ import { unexpectedAnswer, unlessRefused } from '../../api/answers';
 import { useApiClient } from '../../api/api-client-context';
 import { projectQueryKeys, type ProjectScope } from '../../api/query-keys';
 
-const inspectionsKey = (scope: ProjectScope, projectId: string) =>
+export const inspectionsKey = (scope: ProjectScope, projectId: string) =>
   [...projectQueryKeys.detail(scope, projectId), 'inspections'] as const;
 
 export function useInspectionList(

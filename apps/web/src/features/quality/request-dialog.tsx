@@ -10,6 +10,8 @@ export interface RequestValues {
   readonly disciplineCode: string;
   readonly wbsNodeId: string;
   readonly locationNodeId: string;
+  /** Empty: no plan point, and then the reason says why. Fixed once the request is made. */
+  readonly itpPointId: string;
   readonly noItpReason: string;
   readonly notes: string;
 }
@@ -20,6 +22,7 @@ const EMPTY: RequestValues = {
   disciplineCode: '',
   wbsNodeId: '',
   locationNodeId: '',
+  itpPointId: '',
   noItpReason: '',
   notes: '',
 };
@@ -54,16 +57,30 @@ export function RequestDialog({
   const missing = (field: keyof RequestValues) =>
     isTried && values[field].trim() === '' ? t('inspection.required') : undefined;
 
+  // A draft keeps the point it was made with.
+  const hadPoint = initial !== undefined && initial.itpPointId !== '';
+  const points = (initial === undefined ? choices.planPoints : []).filter(
+    (point) =>
+      // The form may spell a usual trade in lower case; plans hold it in capitals.
+      point.disciplineCode === values.disciplineCode.toUpperCase() &&
+      point.workPackageIds.includes(values.wbsNodeId),
+  );
+  const chosen = points.find((point) => point.pointId === values.itpPointId);
+
   const save = (event: SyntheticEvent) => {
     event.preventDefault();
     setTried(true);
     const { disciplineCode, wbsNodeId, locationNodeId, noItpReason, notes } = values;
-    if ([disciplineCode, wbsNodeId, locationNodeId, noItpReason.trim()].includes('')) return;
+    // A point chosen before the trade or the work package changed no longer counts.
+    const onPoint = chosen !== undefined || hadPoint;
+    const why = onPoint ? {} : { noItpReason: noItpReason.trim() };
+    if ([disciplineCode, wbsNodeId, locationNodeId, why.noItpReason].includes('')) return;
     onSave({
       disciplineCode,
       wbsNodeId,
       locationNodeId,
-      noItpReason: noItpReason.trim(),
+      ...why,
+      ...(chosen === undefined ? {} : { itpPointId: chosen.pointId }),
       // An emptied field of a draft is sent as such, or the old words would stay.
       ...(notes.trim() === '' ? (initial?.notes ? { notes: null } : {}) : { notes: notes.trim() }),
       lang: i18n.resolvedLanguage === 'ar' ? 'ar' : 'en',
@@ -121,13 +138,37 @@ export function RequestDialog({
             />
           </>
         )}
-        <TextArea
-          label={t('inspection.reason')}
-          hint={t('inspection.reasonHint')}
-          value={values.noItpReason}
-          error={missing('noItpReason')}
-          onChange={set('noItpReason')}
-        />
+        {points.length > 0 && (
+          <Select
+            label={t('inspection.planPoint')}
+            hint={
+              chosen === undefined
+                ? undefined
+                : t('inspection.noticeNeeded', { hours: chosen.noticeHours })
+            }
+            value={chosen?.pointId ?? ''}
+            placeholder={t('inspection.noPlanPoint')}
+            options={points.map((point) => ({
+              value: point.pointId,
+              label: [
+                point.itpRef,
+                t('inspection.step', { step: point.stepNo }),
+                point.title,
+                t(`inspection.pointType.${point.pointType}`),
+              ].join(' · '),
+            }))}
+            onChange={set('itpPointId')}
+          />
+        )}
+        {chosen === undefined && !hadPoint && (
+          <TextArea
+            label={t('inspection.reason')}
+            hint={t('inspection.reasonHint')}
+            value={values.noItpReason}
+            error={missing('noItpReason')}
+            onChange={set('noItpReason')}
+          />
+        )}
         <TextArea label={t('inspection.notes')} value={values.notes} onChange={set('notes')} />
       </form>
       <CommandError error={error} />

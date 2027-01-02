@@ -21,7 +21,14 @@ function server(record: InspectionDetail, rows = [summary(record)], canCreate = 
       listInspectionRequests: { items: rows, nextCursor: null },
       getInspectionChoices: canCreate
         ? CHOICES
-        : { canCreate, disciplines: [], anyDiscipline: false, locations: [], workPackages: [] },
+        : {
+            canCreate,
+            disciplines: [],
+            anyDiscipline: false,
+            locations: [],
+            workPackages: [],
+            planPoints: [],
+          },
       getInspectionRequest: record,
     };
     return Promise.resolve({ status: 200, data: answers[route.operationId] ?? record });
