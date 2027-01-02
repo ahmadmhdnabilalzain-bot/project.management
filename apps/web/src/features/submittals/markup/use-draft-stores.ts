@@ -118,6 +118,8 @@ export function useDraftStores({ revisionId, person, files, ioOf }: Drafted) {
   const drop = (fileId: string) => {
     stores.get(keyOf(fileId))?.dispose();
     stores.delete(keyOf(fileId));
+    // Marks that never got through went with the layer: they must not come back over the next.
+    window.sessionStorage.removeItem(keyOf(fileId));
     changed();
   };
 

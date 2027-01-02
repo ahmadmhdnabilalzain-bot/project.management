@@ -60,6 +60,16 @@ describe('the drafts of a revision', () => {
     expect(view.result.current.storeOf('f')).toBeUndefined();
   });
 
+  it('keeps no copy of a layer the server no longer holds', () => {
+    const { view } = open();
+    act(() => void view.result.current.storeOf('f')?.change([mark]));
+    act(() => {
+      view.result.current.drop('f');
+    });
+    expect(window.sessionStorage).toHaveLength(0);
+    expect(view.result.current.storeOf('f')?.getSnapshot().annotations).toEqual([]);
+  });
+
   it('sends nothing more once the data of the person is dropped', async () => {
     vi.useFakeTimers();
     const { view, call, queryClient } = open();

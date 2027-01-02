@@ -30,7 +30,7 @@ export function keepCopy(
 export function readCopy(
   storage: DraftOptions['storage'],
   key: string,
-): (Omit<Saved, 'rowVersion' | 'layerId'> & { rowVersion: unknown; layerId: unknown }) | undefined {
+): (Omit<Saved, 'layerId'> & { readonly layerId?: string | null | undefined }) | undefined {
   const kept = storage.getItem(key);
   if (kept === null) return undefined;
   try {
@@ -38,6 +38,10 @@ export function readCopy(
       rowVersion?: unknown;
       layerId?: unknown;
     };
+    if (typeof rowVersion !== 'number') throw new TypeError('no version');
+    if (layerId !== undefined && layerId !== null && typeof layerId !== 'string') {
+      throw new TypeError('no layer');
+    }
     const { annotations } = markupDocumentSchema.parse(rest);
     return { rowVersion, layerId, annotations };
   } catch {

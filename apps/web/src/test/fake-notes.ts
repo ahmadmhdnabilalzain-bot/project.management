@@ -51,6 +51,8 @@ export interface FakeNotes extends FakePins {
   shareFailure?: Error;
   /** Makes saving fail. */
   saveFailure?: Error;
+  /** Makes reading the notes fail. */
+  listFailure?: Error;
   /** Sharing answers only when this does. */
   shareGate?: Promise<void>;
 }
@@ -81,6 +83,7 @@ export function fakeNotes(server: FakeNotes = {}) {
     };
     switch (route.operationId) {
       case listDrawingNotesRoute.operationId:
+        if (server.listFailure) return Promise.reject(server.listFailure);
         return ok({
           revisionId: (options.params as { revisionId: string }).revisionId,
           canvasFileId: CANVAS_FILE,

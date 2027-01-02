@@ -4,7 +4,7 @@
  */
 import type { DrawingNoteLayer, DrawingNotesResponse } from '@pm/contracts';
 import { useMutation, useQueryClient, type UseMutationResult } from '@tanstack/react-query';
-import { createContext, useContext, useEffect, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { useApiClient } from '../../../api/api-client-context';
 import { useOperationKey } from '../../../api/use-operation-key';
 import { useSignedInUser } from '../../auth/session-context';
@@ -18,8 +18,10 @@ import {
 import type { DraftStore } from '../../submittals/markup/draft-store';
 import { useDraftStores } from '../../submittals/markup/use-draft-stores';
 import { useWriting } from '../../submittals/markup/use-writing';
+import type { SheetLayer } from '../sheet-layer';
 import {
   deleteNote,
+  forgetOwnLayer,
   noteIo,
   notesKey,
   ownDraft,
@@ -40,6 +42,8 @@ export interface Notes {
   /** The caller may write now. */
   readonly isEditable: boolean;
   readonly mine: FileMarks<DrawingNoteLayer> | undefined;
+  /** The place of typed words the viewer was asked to bring into view. */
+  readonly focus: SheetLayer['focus'];
   readonly share: UseMutationResult;
   readonly remove: UseMutationResult<unknown, Error, DrawingNoteLayer>;
 }
@@ -91,10 +95,17 @@ export function NotesProvider({ isOffered, children, ...revision }: ProviderProp
   const files = new Map(file ? [[file.fileId, file]] : []);
 
   const tools = useMarkTools(revision.revisionId);
+  // Of one revision: another has its own pages.
+  const [asked, setAsked] = useState<{ revisionId: string; focus: SheetLayer['focus'] }>();
   const note = useWriting({
     owner: `${person}:${revision.revisionId}`,
     storeOf,
-    reveal: () => undefined,
+    reveal: (_, page, [x, y]) => {
+      setAsked((before) => ({
+        revisionId: revision.revisionId,
+        focus: { page, x, y, nonce: (before?.focus?.nonce ?? 0) + 1 },
+      }));
+    },
   });
   const canDraw = (id: string) => {
     const state = files.get(id)?.draft?.state;
@@ -125,6 +136,8 @@ export function NotesProvider({ isOffered, children, ...revision }: ProviderProp
       release();
       throw error;
     }
+    // Said here too: the read that follows may fail, and the next store is made from the cache.
+    await forgetOwnLayer(queries, notesKey(user, revision), ending.layer());
     await queries.refetchQueries({ queryKey: notesKey(user, revision) });
     if (fileId) drop(fileId);
   };
@@ -179,6 +192,7 @@ export function NotesProvider({ isOffered, children, ...revision }: ProviderProp
     retry: () => void query.refetch(),
     isEditable: data?.editable === true,
     mine: file,
+    focus: asked?.revisionId === revision.revisionId ? asked.focus : undefined,
     share,
     remove,
   };

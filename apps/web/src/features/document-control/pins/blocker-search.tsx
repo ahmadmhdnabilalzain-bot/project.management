@@ -3,8 +3,9 @@ import { useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, TextField } from '../../../components/ui';
 
-/** The shortest words the register searches for. */
+/** The shortest and longest words the register searches for (`listBlockersQuerySchema`). */
 const LEAST = 2;
+const MOST = 100;
 
 interface Searching {
   readonly isCut: boolean;
@@ -30,6 +31,7 @@ export function BlockerSearch({ isCut, onSearch }: Searching) {
             type="search"
             label={t('pins.search')}
             value={words}
+            maxLength={MOST}
             onChange={(event) => {
               setWords(event.target.value);
             }}

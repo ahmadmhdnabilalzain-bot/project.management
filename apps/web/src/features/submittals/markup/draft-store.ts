@@ -386,6 +386,10 @@ export class DraftStore {
     this.annotations = kept.annotations;
     // Marked over another layer, or an older state of this one: the person chooses.
     if (kept.rowVersion !== this.rowVersion || kept.layerId !== this.layerId) {
+      // The marks stay tied to where they were made until then, so that a later edit keeps that
+      // in the copy and another reload asks again instead of saving over the server's.
+      this.rowVersion = kept.rowVersion;
+      this.layerId = kept.layerId;
       this.state = 'conflict';
     } else {
       this.state = 'unsaved';

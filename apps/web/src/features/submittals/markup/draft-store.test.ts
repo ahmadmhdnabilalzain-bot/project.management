@@ -333,4 +333,35 @@ describe('a copy kept in the tab', () => {
     expect(draft.getSnapshot()).toMatchObject({ state: 'conflict', annotations: [mark(1)] });
     expect(write).not.toHaveBeenCalled();
   });
+
+  it('stays a conflict over edits and reloads, and saves nothing until the person chooses', async () => {
+    sessionStorage.setItem(
+      KEY,
+      JSON.stringify({ rowVersion: 1, layerId: 'gone', schema: 1, annotations: [mark(1)] }),
+    );
+    const server = { layerId: 'new', rowVersion: 1, annotations: [] };
+
+    const first = store(server);
+    first.draft.change([mark(1), mark(2)]);
+    await pause();
+    first.draft.dispose();
+    const second = store(server);
+    await pause();
+
+    expect(second.draft.getSnapshot()).toMatchObject({
+      state: 'conflict',
+      annotations: [mark(1), mark(2)],
+    });
+    expect(first.write).not.toHaveBeenCalled();
+    expect(second.write).not.toHaveBeenCalled();
+  });
+
+  it('is thrown away when it does not say which version it was drawn over', () => {
+    sessionStorage.setItem(KEY, JSON.stringify({ schema: 1, annotations: [mark(1)] }));
+
+    const { draft } = store();
+
+    expect(draft.getSnapshot()).toMatchObject({ state: 'saved', annotations: [] });
+    expect(sessionStorage.getItem(KEY)).toBeNull();
+  });
 });
