@@ -241,6 +241,9 @@ for (const person of PEOPLE) {
     // areas have loaded.
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await page.waitForLoadState('networkidle');
+    // The entries of the areas load after the first screen, and a failed load leaves the menu
+    // without them and everything else in place.
+    await expect(navigation.locator('a[href*="/preview/"]').first()).toBeAttached();
     // Hidden ones too: a closed group of the menu still holds pages.
     const links = await navigation
       .getByRole('link', { includeHidden: true })
