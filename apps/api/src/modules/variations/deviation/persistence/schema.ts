@@ -38,6 +38,7 @@ import { DEVIATION_DECISIONS } from '../domain/types.js';
 import {
   contractorCostInsert,
   contractorCostUpdate,
+  findingReaders,
   ownNameOnDeviation,
   raisedByParty,
   onVisibleDeviation,
@@ -144,6 +145,7 @@ export const deviation = pgTable(
       foreignColumns: [participants.tenantId, participants.projectId, participants.id],
     }).onDelete('restrict'),
     tenantProjectScope(table),
+    findingReaders(table),
     ownNameOnDeviation(table),
     raisedByParty(table),
     raiserOrPartyUpdates(table),

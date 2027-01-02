@@ -58,11 +58,14 @@ async function raised(author: PartyKey = 'mainContractor'): Promise<string> {
 const withdraw = (id: string) => rows('mainContractor', set(id, sql`status = 'withdrawn'`));
 
 describe('the register row of a deviation', () => {
-  it('is read by every party and starts as raised, under the name of its writer', async () => {
+  it('is read by the parties, the client side and the consultants, and starts as raised', async () => {
     const id = await raised();
-    for (const who of ['developer', 'mepContractor', ...CONSULTANTS] as const) {
-      expect(await rows(who, sql`select id from deviations where id = ${id}`), who).toHaveLength(1);
+    const seen = (who: PartyKey) => rows(who, sql`select id from deviations where id = ${id}`);
+    for (const who of ['mainContractor', 'developer', ...CONSULTANTS] as const) {
+      expect(await seen(who), who).toHaveLength(1);
     }
+    // Another contractor of the project reads nothing of it.
+    expect(await seen('mepContractor')).toHaveLength(0);
     expect(
       await refused('mainContractor', insertDeviation(randomUUID(), 'mainContractor', 'closed')),
     ).toBe(CHECK);

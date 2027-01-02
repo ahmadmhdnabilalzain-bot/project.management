@@ -43,7 +43,7 @@ read answers `403 CONTRACT_VALUE_NOT_SHOWN` and is written to the audit trail.
 ## The deviation register (`deviation/`)
 
 Departures from the specification. The register row (`deviations`, WSH) is read
-by every party; its cost effect (`deviation_commercial`, CON) by the employer and
+by the parties of the contract, the client side, the consultants and its raiser; its cost effect (`deviation_commercial`, CON) by the employer and
 the contractor alone, and stated by the contractor while the row is `raised`.
 
 - The consultant and the contractor raise any kind; the owner's side and the

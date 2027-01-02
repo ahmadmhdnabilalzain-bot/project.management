@@ -42,17 +42,20 @@ export const draftIsPrivate = (table: RegisterColumns) =>
   });
 
 /**
- * Who reads a variation at all: a party of its contract, and the client side and the consultants
- * of the project. Another contractor reads nothing of it, not even that it exists. What a role may
- * do with it is the application's to decide.
+ * The parties of the contract, and the client side and the consultants of the project. Another
+ * contractor is none of them. What a role may do is the application's to decide.
  */
+export const itsPeople = (table: { tenantId: AnyPgColumn; contractId: AnyPgColumn }): SQL =>
+  // CASE, not a disjunction: policies never use OR (RULINGS R9).
+  sql`case when ${onContract(table)} then true else exists (select 1 from participants p where p.tenant_id = ${table.tenantId} and p.id = ${currentParticipantId} and ${sql.raw(`p.party_class in (${READER_CLASSES.map((one) => `'${one}'`).join(', ')})`)}) end`;
+
+/** Who reads a variation at all: to anyone else it does not exist. */
 export const readByItsPeople = (table: { tenantId: AnyPgColumn; contractId: AnyPgColumn }) =>
   pgPolicy('variation_readers', {
     as: 'restrictive',
     for: 'select',
     to: pmApp,
-    // CASE, not a disjunction: policies never use OR (RULINGS R9).
-    using: sql`case when ${onContract(table)} then true else exists (select 1 from participants p where p.tenant_id = ${table.tenantId} and p.id = ${currentParticipantId} and ${sql.raw(`p.party_class in (${READER_CLASSES.map((one) => `'${one}'`).join(', ')})`)}) end`,
+    using: itsPeople(table),
   });
 
 const ownContractor = (table: RegisterColumns): SQL =>
