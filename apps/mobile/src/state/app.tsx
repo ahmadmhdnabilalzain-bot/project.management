@@ -169,7 +169,12 @@ export function AppProvider({ children }: { readonly children: ReactNode }) {
       async signOut() {
         if (services === null) return;
         loads.cancel();
-        await services.session.signOut();
+        try {
+          await services.session.signOut();
+        } catch (error) {
+          // What is kept is removed all the same.
+          warn('The sign-in could not be removed from the keystore', error);
+        }
         await services.destroy();
         discardLeftovers();
         await secrets.remove(INSTALLATION_KEY);

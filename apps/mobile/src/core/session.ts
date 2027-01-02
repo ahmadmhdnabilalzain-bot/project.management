@@ -46,6 +46,8 @@ export class Session {
   private ended = 0;
   /** A new refresh token the keystore refused: the old one is spent, so this one is used. */
   private unsaved: string | null = null;
+  /** Set by `signOut`, until somebody signs in again. */
+  private leaving = false;
 
   constructor(
     private readonly deps: {
@@ -67,6 +69,7 @@ export class Session {
 
   /** Trades the code the sign-in page returned for the first tokens. */
   async redeem(input: { code: string; codeVerifier: string; redirectUri: string }): Promise<void> {
+    this.leaving = false;
     await this.ask({
       grant_type: 'authorization_code',
       code: input.code,
@@ -76,6 +79,7 @@ export class Session {
   }
 
   async accessToken(): Promise<string> {
+    if (this.leaving) throw new SignedOutError();
     const { access } = this;
     if (access !== null && access.until - EXPIRY_MARGIN_MS > this.deps.now()) return access.token;
     // One refresh at a time: the provider spends a refresh token on first use.
@@ -164,8 +168,15 @@ export class Session {
 
   /** The person leaves: the sign-in is to be ended at its server, not only forgotten here. */
   async signOut(): Promise<void> {
-    const refreshToken = await this.refreshToken();
-    if (refreshToken !== null) await this.drop(refreshToken);
+    // At once: no request goes out as this person while the rest happens, or after it.
+    this.leaving = true;
+    this.ended += 1;
+    try {
+      const refreshToken = await this.refreshToken();
+      if (refreshToken !== null) await this.drop(refreshToken);
+    } catch (error) {
+      this.deps.report?.('The sign-in could not be read to be ended', error);
+    }
     await this.end();
   }
 
@@ -183,7 +194,11 @@ export class Session {
     this.ended += 1;
     this.access = null;
     this.unsaved = null;
-    await this.deps.secrets.remove(REFRESH_KEY);
-    this.deps.ended?.();
+    try {
+      await this.deps.secrets.remove(REFRESH_KEY);
+    } finally {
+      // Whatever the keystore did, nothing signed in stays on screen.
+      this.deps.ended?.();
+    }
   }
 }
