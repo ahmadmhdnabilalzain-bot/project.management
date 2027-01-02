@@ -384,6 +384,14 @@ describe('withoutPersonalData', () => {
     ['a range with a word', 'AED 100,000 to 200,000'],
     ['a range with a dash', '100,000 - 200,000 AED'],
     ['a list', '1,000, 2,000 AED'],
+    ['rupees', 'INR 4500'],
+    ['Egyptian pounds', '4500 EGP'],
+    ['francs', 'CHF 4,500'],
+    ['Pakistani rupees', 'PKR approx. 250000'],
+    ['Jordanian dinars', 'JOD 4500'],
+    ['the short riyal', 'SR 4500'],
+    ['the short riyal after the figure', '4500 SR'],
+    ['the short rupee', 'Rs. 4,500'],
   ])('leaves no long figure where a currency is named, after %s', async (_label, text) => {
     const { sent, port } = spy();
 
@@ -425,6 +433,29 @@ describe('withoutPersonalData', () => {
 
     expect(sentText(sent)).not.toContain('0501234567');
     expect(sentText(sent)).toContain('02/01/2027');
+  });
+
+  it.each([
+    ['a line break', 'call 050\n123 4567'],
+    ['a Windows line break', 'call 050\r\n1234567'],
+    ['a line break written in a record', JSON.stringify({ note: 'call 050\n123\n4567' })],
+  ])('takes a phone number split over %s', async (_label, text) => {
+    const { sent, port } = spy();
+
+    await port.complete(request(text));
+
+    const [message] = sent[0]?.messages ?? [];
+    const got = message?.role === 'user' ? message.text : '';
+    expect(got.replace(/⟨[a-z-]+-\d+⟩/g, '')).not.toMatch(/\p{Nd}{3}/u);
+  });
+
+  it('does not take every figure of a text for money because it names an SR reference', async () => {
+    const { sent, port } = spy();
+    const text = 'see the SR list: 12500 blocks';
+
+    await port.complete(request(text));
+
+    expect(sent[0]?.messages).toEqual([{ role: 'user', text }]);
   });
 
   it('takes both of two addresses written on to each other', async () => {

@@ -29,14 +29,31 @@ export async function namesInMinutes(tx: TenantTransaction): Promise<string[]> {
   return [...attendees, ...assignees].flatMap(({ name }) => (name === null ? [] : [name]));
 }
 
-/** One list for each tenant, kept while the names stay the same, so that it is indexed once. */
-export class NameLists {
-  private readonly byTenant = new Map<string, readonly string[]>();
+/** How many askers' lists are kept: a list can hold every name of the installation. */
+export const KEPT_NAME_LISTS = 50;
 
-  keep(tenantId: string, names: readonly string[]): readonly string[] {
-    const kept = this.byTenant.get(tenantId);
-    if (kept?.length === names.length && kept.every((name, at) => name === names[at])) return kept;
-    this.byTenant.set(tenantId, names);
-    return names;
+/**
+ * One list for each asker, kept while the names stay the same, so that it is indexed once. The
+ * lists differ between askers, since each reads other minutes. The names are sorted, because the
+ * database promises no order; the list not asked for longest is dropped first.
+ */
+export class NameLists {
+  private readonly byAsker = new Map<string, readonly string[]>();
+
+  keep(
+    { tenantId, userId }: { readonly tenantId: string; readonly userId: string },
+    names: readonly string[],
+  ): readonly string[] {
+    const key = `${tenantId}:${userId}`;
+    const sorted = [...names].sort();
+    const kept = this.byAsker.get(key);
+    const same = kept?.length === sorted.length && kept.every((name, at) => name === sorted[at]);
+    const list = same ? kept : sorted;
+    // Put back at the end: a map keeps its keys in the order they were added.
+    this.byAsker.delete(key);
+    this.byAsker.set(key, list);
+    const [oldest] = this.byAsker.keys();
+    if (this.byAsker.size > KEPT_NAME_LISTS && oldest !== undefined) this.byAsker.delete(oldest);
+    return list;
   }
 }

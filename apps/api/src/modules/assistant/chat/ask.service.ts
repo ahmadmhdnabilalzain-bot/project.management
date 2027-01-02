@@ -199,7 +199,7 @@ export class AssistantAskService {
     const { principal, projectId, scope } = asker;
     const { tenantId, userId, orgId } = principal;
     const { logger, budget, tools } = this.deps;
-    const names = this.names.keep(tenantId, [
+    const names = this.names.keep(principal, [
       ...(await this.deps.database.withTenant(tenantId, accountNames)),
       ...(await this.own(asker, namesInMinutes)),
     ]);
