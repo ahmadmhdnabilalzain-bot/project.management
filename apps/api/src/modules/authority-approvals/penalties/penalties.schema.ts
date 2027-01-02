@@ -27,7 +27,7 @@ import { currentTenantId } from '../../../platform/database/schema/current-tenan
 import { organisations } from '../../../platform/database/schema/organisations.js';
 import { projects } from '../../../platform/database/schema/projects.js';
 import { tenants } from '../../../platform/database/schema/tenants.js';
-import { grtPolicies } from '../../../platform/grants/index.js';
+import { grtPolicies } from '../../../platform/grants/grt-table.js';
 import { authorityInspections } from '../inspections/inspections.schema.js';
 
 export const PENALTY_KINDS = [
