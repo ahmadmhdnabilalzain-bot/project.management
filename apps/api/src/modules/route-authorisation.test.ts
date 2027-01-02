@@ -8,6 +8,7 @@ import { toFrameworkPath } from '../platform/http/route.decorator.js';
 import { z } from 'zod';
 import { isStageGated } from '@pm/policy';
 import { describe, expect, it } from 'vitest';
+import { BIDDER_ROUTE_KEY } from '../platform/authz/bidder-route.decorator.js';
 import { AUTHORISED_IN_SERVICE_KEY } from '../platform/authz/authorised-in-service.decorator.js';
 import { IS_PUBLIC_KEY } from '../platform/authz/public.decorator.js';
 import { OWN_DATA_KEY } from '../platform/authz/require-own-data.decorator.js';
@@ -209,6 +210,14 @@ const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
     'ContractMoneyService.assertShown: a contracting role and contract:view_value.',
 };
 
+/** Routes of an invited company, which holds no seat: what keeps each to that company. */
+const BIDDER_ROUTES: Readonly<Record<string, string>> = {
+  'BiddingController.mine':
+    'bidder_invitations(): the tenant and the company of the session, never of the request.',
+  'BiddingController.tender':
+    'withBidderScope: the transaction runs as pm_bidder, whose grants and policies are the check.',
+};
+
 /** Routes whose answer holds a link through which no file leaves, each with why. */
 const LINKS_THAT_HAND_OUT_NOTHING: Readonly<Record<string, string>> = {
   'AttachmentController.create': 'An upload slot: the link only takes a file in.',
@@ -230,6 +239,7 @@ interface Route {
   readonly isPublic: boolean;
   readonly hasPermission: boolean;
   readonly inService: boolean;
+  readonly isBidder: boolean;
 }
 
 function routesOf(controller: Type<unknown>): Route[] {
@@ -242,6 +252,7 @@ function routesOf(controller: Type<unknown>): Route[] {
       name: `${controller.name}.${key}`,
       isPublic: Reflect.getMetadata(IS_PUBLIC_KEY, handler) === true,
       inService: Reflect.getMetadata(AUTHORISED_IN_SERVICE_KEY, handler) === true,
+      isBidder: Reflect.getMetadata(BIDDER_ROUTE_KEY, handler) === true,
       hasPermission:
         Reflect.getMetadata(REQUIRE_PERMISSION_KEY, handler) !== undefined ||
         Reflect.getMetadata(REQUIRE_PERMISSION_KEY, controller) !== undefined ||
@@ -328,10 +339,18 @@ describe('route authorisation', () => {
 
   it('gives every route a permission or a reasoned public marker', () => {
     const undeclared = routes
-      .filter((route) => !route.hasPermission && !route.isPublic && !route.inService)
+      .filter(
+        (route) => !route.hasPermission && !route.isPublic && !route.inService && !route.isBidder,
+      )
       .map((route) => route.name);
 
     expect(undeclared).toEqual([]);
+  });
+
+  it('lists exactly the routes of an invited company, each with what keeps it to that company', () => {
+    const bidder = routes.filter((route) => route.isBidder).map((route) => route.name);
+
+    expect(bidder.sort()).toEqual(Object.keys(BIDDER_ROUTES).sort());
   });
 
   it('lists exactly the routes their service authorises, each with where it decides', () => {

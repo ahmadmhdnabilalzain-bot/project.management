@@ -158,6 +158,9 @@ const WITH_SCOPE_CALLERS = [
   // The same scope, built by the same `tenderRequest`, for the tender's invitations and package.
   'modules/tendering/invitations/invitation.controller.ts',
   'modules/tendering/package/package.controller.ts',
+  // An invited company: the tenant and the company of the session, the project and tender of the
+  // path. A bidder's read switches to `pm_bidder`, whose policies check the invitation.
+  'modules/tendering/bidding/bidding.controller.ts',
   'modules/platform/workflow/timer-sweeper.ts',
   // Progress: tenant and project of the route, no party binding (its tables are project scoped).
   // Reads the caller's participation and the leaf's attributes for the route guard, which has
@@ -286,6 +289,8 @@ const PARTY_BINDING_FILES = [
   'demo-host/seed-records.ts',
   'modules/auth-session/domain/participation.ts', // the factory
   'platform/database/scope-transaction.ts',
+  // Binds the organisation of the principal, never one from the request.
+  'modules/tendering/bidding/bidding.controller.ts',
   // Puts the principal's organisation into the idempotency scope, never one from the request.
   // The export job acts for the company of the person who asked (`actingAs`); the event is
   // written with their job, in their own scope. The list itself is read in the factory's scope.

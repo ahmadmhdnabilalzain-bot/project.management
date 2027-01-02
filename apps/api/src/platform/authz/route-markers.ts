@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import { ALLOWED_WHILE_SUSPENDED_KEY } from './allowed-while-suspended.decorator.js';
+import { BIDDER_ROUTE_KEY } from './bidder-route.decorator.js';
 import { AUTHORISED_IN_SERVICE_KEY } from './authorised-in-service.decorator.js';
 import { COMPANY_ROUTE_KEY, REFUSAL_VISIBILITY_KEY } from './company-route.decorator.js';
 import { IS_PUBLIC_KEY } from './public.decorator.js';
@@ -19,6 +20,7 @@ export const ROUTE_MARKERS: readonly (readonly [key: string, name: string])[] = 
   [AUTHORISED_IN_SERVICE_KEY, 'an in-service marker'],
   [REQUIRE_PERMISSION_KEY, 'a permission'],
   [OWN_DATA_KEY, 'an own-data permission'],
+  [BIDDER_ROUTE_KEY, 'a bidder marker'],
   [REFERENCE_KEY, 'a reference permission'],
   [TAKES_A_COPY_KEY, 'a takes-a-copy marker'],
   [COMPANY_ROUTE_KEY, 'a company marker'],
@@ -42,6 +44,10 @@ export function conflictingRouteMarkers(handler: object, controller: object): st
   if (Reflect.getMetadata(AUTHORISED_IN_SERVICE_KEY, handler) === true) {
     const others = othersThan(AUTHORISED_IN_SERVICE_KEY, handler, controller);
     return others === '' ? null : `A route its service authorises also carries ${others}.`;
+  }
+  if (carries(BIDDER_ROUTE_KEY, handler, controller)) {
+    const others = othersThan(BIDDER_ROUTE_KEY, handler, controller);
+    return others === '' ? null : `A bidder route also carries ${others}.`;
   }
   // A public route is let through before any other marker is looked at.
   if (!carries(IS_PUBLIC_KEY, handler, controller)) return null;

@@ -114,6 +114,7 @@ describe('@RequireReference over HTTP', () => {
     await app.inject({ method: 'GET', url: '/v1/things' });
 
     expect(authenticate).toHaveBeenCalledWith(expect.anything(), {
+      bidder: false,
       ownData: false,
       company: false,
       reference: true,

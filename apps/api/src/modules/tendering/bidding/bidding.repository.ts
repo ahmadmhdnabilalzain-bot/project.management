@@ -1,0 +1,86 @@
+import { asc, eq, sql } from 'drizzle-orm';
+import {
+  tenderInvitations,
+  tenderIssues,
+  tenders,
+} from '../../../platform/database/schema/index.js';
+import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import { MAX_BOQ_ITEMS } from '../package/package.contract.js';
+import { PackageRepository } from '../package/package.repository.js';
+
+export interface MyInvitation extends Record<string, unknown> {
+  readonly invitationId: string;
+  readonly tenderId: string;
+  readonly projectId: string;
+  readonly ref: string;
+  readonly titleEn: string | null;
+  readonly titleAr: string | null;
+  readonly bidDeadline: string | Date;
+  readonly status: string;
+}
+
+/**
+ * An invited company's reads. Both run where the database decides what is the company's: one
+ * tender under `withBidderScope`, the list through `bidder_invitations()` with the company bound.
+ * Every column is named, because `pm_bidder` is granted columns and not whole tables.
+ */
+export class BiddingRepository {
+  constructor(private readonly packages = new PackageRepository()) {}
+
+  async invitations(tx: TenantTransaction): Promise<readonly MyInvitation[]> {
+    const result = await tx.execute<MyInvitation>(sql`
+      select invitation_id as "invitationId", tender_id as "tenderId", project_id as "projectId",
+             ref, title_en as "titleEn", title_ar as "titleAr", bid_deadline as "bidDeadline", status
+        from public.bidder_invitations()`);
+    return result.rows;
+  }
+
+  /** The tender and its package, or null when row security gives the company no such tender. */
+  async tender(tx: TenantTransaction, tenderId: string) {
+    const [tender] = await tx
+      .select({
+        id: tenders.id,
+        ref: tenders.ref,
+        titleEn: tenders.titleEn,
+        titleAr: tenders.titleAr,
+        scopeLabel: tenders.scopeLabel,
+        contractForm: tenders.contractForm,
+        issuedAt: tenders.issuedAt,
+        envelopeMode: tenders.envelopeMode,
+        evaluationMethod: tenders.evaluationMethod,
+        weightTechnicalPct: tenders.weightTechnicalPct,
+        weightCommercialPct: tenders.weightCommercialPct,
+        clarificationDeadline: tenders.clarificationDeadline,
+        bidDeadline: tenders.bidDeadline,
+        bidValidityDays: tenders.bidValidityDays,
+        bidSecurityRequired: tenders.bidSecurityRequired,
+        bidSecurityPct: tenders.bidSecurityPct,
+        bidSecurityValidityDays: tenders.bidSecurityValidityDays,
+        acknowledgementRequired: tenders.acknowledgementRequired,
+      })
+      .from(tenders)
+      .where(eq(tenders.id, tenderId));
+    if (tender === undefined) return null;
+    const [invitation] = await tx
+      .select({
+        id: tenderInvitations.id,
+        status: tenderInvitations.status,
+        invitedAt: tenderInvitations.invitedAt,
+      })
+      .from(tenderInvitations)
+      .where(eq(tenderInvitations.tenderId, tenderId));
+    if (invitation === undefined) return null;
+    const issues = await tx
+      .select({ issueNo: tenderIssues.issueNo, issuedAt: tenderIssues.issuedAt })
+      .from(tenderIssues)
+      .where(eq(tenderIssues.tenderId, tenderId))
+      .orderBy(asc(tenderIssues.issueNo));
+    return {
+      tender,
+      invitation,
+      issues,
+      criteria: await this.packages.criteria(tx, tenderId),
+      boqItems: await this.packages.boqItems(tx, tenderId, { limit: MAX_BOQ_ITEMS }),
+    };
+  }
+}

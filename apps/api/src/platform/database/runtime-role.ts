@@ -80,6 +80,10 @@ const RUNTIME_ROLE_QUERY = `
     ) as is_chat_definer,
     exists (
       select 1 from logins l, pg_roles r
+      where r.rolname = 'pm_bidder' and pg_has_role(l.name, r.oid, 'USAGE')
+    ) as inherits_bidder,
+    exists (
+      select 1 from logins l, pg_roles r
       where r.rolname = 'pm_provisioning_definer' and pg_has_role(l.name, r.oid, 'MEMBER')
     ) as is_provisioning_definer,
     exists (
@@ -115,6 +119,7 @@ interface RuntimeRoleRow {
   is_roster_definer: boolean;
   is_tender_party: boolean;
   is_chat_definer: boolean;
+  inherits_bidder: boolean;
   is_provisioning_definer: boolean;
   is_app_runtime: boolean;
   is_attachment_sweeper: boolean;
@@ -143,6 +148,10 @@ const NEVER_ALLOWED: readonly Rule[] = [
   [(row) => row.is_roster_definer, 'is the roster definer role or a member of it'],
   [(row) => row.is_tender_party, 'is the tender membership role or a member of it'],
   [(row) => row.is_chat_definer, 'is the chat definer role or a member of it'],
+  [
+    (row) => row.inherits_bidder,
+    'inherits the bidder role, whose policies would widen what it reads',
+  ],
   [(row) => row.is_provisioning_definer, 'is the provisioning definer role or a member of it'],
 ];
 
