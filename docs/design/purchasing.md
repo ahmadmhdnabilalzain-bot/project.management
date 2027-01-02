@@ -23,7 +23,7 @@ The chain is: a **requisition** from the site, **quotations** that the buyer rec
 | PU-6 | Money is an integer in fils (`*_minor`) with one currency per order, `AED` by default. Line amount is quantity times unit price, rounded half up to the fils, computed by the database. The order total is the sum of its lines. No tax calculation in this release beyond a recorded VAT amount on the supplier invoice. | No floating point, one place for the arithmetic. VAT rules need verified data (RULINGS, rule packs). |
 | PU-7 | **Receipt is the delivery log's job.** An order line is linked to a delivery line by a row this module owns; the delivery keeps only its free-text `po_ref`. Accepted quantity is what the delivery log accepted after its material inspection. | One record of what arrived (DS-4, DS-9). The link is private, so nothing tells another company which order a delivery belongs to. |
 | PU-8 | **Stock stays the ledger of the delivery log**, quantity only. "Stock by place" is a sibling table there, not a second ledger here. A return to the supplier is the log's `returned` disposition or its `returned_to_supplier` adjustment; this module records the return against the order line so the match sees it. | No number of stock exists twice. |
-| PU-9 | Every requisition and order line carries **needs material approval**, on by default. Such a line is **held** until it names a material submittal with an approving code (A or B). A held line can be saved and submitted, and the order that holds it **cannot be issued**. Only the approver of the order can switch the flag off for a line, with a reason that is kept. The code of the submittal is read again at the moment of issue. | Spec 06 R-19. The gate is at the point money leaves, as the delivery design puts its gate at stock. A gate that needs the link would be passed by leaving the link out, and a code can change after approval of the order. |
+| PU-9 | Every order line carries **needs material approval**, on by default. Such a line is **held** until it names a material submittal of the buying company with an approving code (A or B). A held line can be saved and submitted, and the order that holds it **cannot be issued**. Only the approver of the order can switch the flag off for a line, with a reason that is kept. The code of the submittal is read again at the moment of issue. | Spec 06 R-19. The gate is at the point money leaves, as the delivery design puts its gate at stock. A gate that needs the link would be passed by leaving the link out, and a code can change after approval of the order. |
 | PU-10 | A line may name an **approved sample** of the sample register, once that register is merged. | The sample is what the delivered goods are compared with (L-050). |
 | PU-11 | No link to a bill of quantities yet. The over-order check of R-14 to R-16 arrives with it. | The bill of quantities is not on `main`. |
 
@@ -115,7 +115,7 @@ Under `/v1/projects/{projectId}/purchasing`. Lists are cursor-paginated, the cur
 | `GET`, `POST /requisitions`, `GET`, `PATCH /requisitions/{id}` | Edit in draft only. |
 | `POST /requisitions/{id}/submit`, `/approve`, `/return`, `/cancel`, `/close` | |
 | `GET`, `POST /orders`, `GET`, `PATCH /orders/{id}` | Prices per PU-5. |
-| `POST /orders/{id}/submit`, `/approve`, `/return`, `/issue`, `/cancel`, `/close` | |
+| `POST /orders/{id}/submit`, `/approve`, `/return`, `/issue`, `/cancel`, `/close`, `/waive-material-approval` | |
 | `GET`, `POST`, `PATCH /suppliers`, `POST /suppliers/{id}/approve`, `/suspend` | |
 | `GET`, `POST /requisitions/{id}/quotations`, `GET /requisitions/{id}/comparison` | |
 | `GET`, `POST /orders/{id}/receipts`, `GET`, `POST /orders/{id}/invoices` | |
@@ -141,8 +141,8 @@ Every slice proves, with a test that fails when the guard is removed: another co
 | Slice | Content | Waits for |
 | --- | --- | --- |
 | P-PURCH1 | Requisition, suppliers with their approval, and order, server side: PU-1, PU-4, PU-5, PU-6, section 4 without `closed`. | nothing |
-| P-PURCH2 | Quotations and comparison; attachments of both. | P-PURCH1, private attachments |
-| P-PURCH2a | The material hold (PU-9): the flag and the submittal of a line, the waiver by the approver, the check at issue; closing a requisition or an order. It is the next slice after P-PURCH1. Until it is built, every order says `materialApproval: not_checked`, and the screens show "material approval not checked". | P-PURCH1 |
+| P-PURCH2 | The material hold (PU-9): the submittal of an order line, the waiver by the approver, the check at issue. The link to document control is a platform port, so an installation without it keeps every line held. | P-PURCH1 |
+| P-PURCH2b | Quotations and comparison; attachments of both. Closing a requisition or an order. | P-PURCH1, private attachments |
 | P-PURCH3 | Screens of requisition, order, suppliers, comparison. | P-PURCH1 |
 | P-PURCH4 | Receipt against the order and returns. | P-PURCH1, L61-DELIV |
 | P-PURCH5 | Supplier invoice and three-way match. | P-PURCH4 |
