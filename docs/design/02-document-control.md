@@ -1178,7 +1178,7 @@ Every state transition, grant change, access to a Published or Shared file, down
 
 ### 7.3 My Work and ball in court
 
-Engine-sourced items (submittal steps, RFI answer, permit sign-off, acknowledgements) are exact and immediate. Module-sourced items are in section 4.5. The row's `ball_in_court_since`, `due_at`, `overdue` and `location` come from the record. The ball-in-court view (`ball_in_court:read`) lists, for each open item, the organisation and user that hold it: the open step's organisation for a submittal, the addressee for an RFI, the recipient for an acknowledgement, the contractor PRO, the authority (a record-only participant, with authority time shown separately from our time) or the design owner for a permit.
+Engine-sourced items (submittal steps, RFI answer, permit sign-off, acknowledgements) are exact and immediate. Module-sourced items are in section 4.5. The row's `ball_in_court_since`, `due_at`, `overdue` and `location` come from the record. The ball-in-court view (`ball_in_court:read`) lists, for each open item, who holds it: within the reader's own company the organisation and the person, for every other company only the organisation, never its people. The organisation is the open step's organisation for a submittal, the addressee for an RFI, the recipient for an acknowledgement, the contractor PRO, the authority (a record-only participant, with authority time shown separately from our time) or the design owner for a permit.
 
 ### 7.4 Notifications (U-09)
 

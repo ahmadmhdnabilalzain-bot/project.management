@@ -644,6 +644,28 @@ describe('what a removal takes with it', () => {
     ).toEqual([{ role_key: 'hr_officer' }]);
   });
 
+  it('takes every role of the membership, so that a return as a member is as a member', async () => {
+    const admin = await guestCompany();
+    const second = await joined(admin);
+    await companyRole(second.userId, 'organisation_admin');
+
+    const response = await remove(admin, memberOf(admin, second.membershipId));
+
+    expect(response.statusCode, response.body).toBe(200);
+    const rolesOf = (membershipId: string) =>
+      rows('select role_key from organisation_member_roles where membership_id = $1', [
+        membershipId,
+      ]);
+    expect(await rolesOf(second.membershipId)).toEqual([]);
+    expect(endingsOf(second.membershipId)).toContainEqual({
+      action: 'company_role.removed',
+      after: { userId: second.userId, role: 'organisation_admin', reason: 'member_removed' },
+    });
+
+    const back = await joined(admin);
+    expect(await rolesOf(back.membershipId)).toEqual([]);
+  });
+
   it("ends the person's seats through the company", async () => {
     const admin = await guestCompany();
     const member = await joined(admin);
