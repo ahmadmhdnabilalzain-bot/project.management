@@ -222,11 +222,11 @@ The **blocking-side rule**, written out: the caller's `party_org_id` equals `blo
 | Transition | Permission and ABAC | Guards | Effects |
 | --- | --- | --- | --- |
 | Raise | `blocker:create` (A1, A2, A4) | Blocked organisation is the caller's own, or the caller's organisation is the main contractor, a consultant-class or a developer-class party acting for it. Both organisations are project participants. A record-only blocking organisation needs a proxy. A location or an activity. `needed_by` today or later. No-price rule. Convergent on the source index | `ref` allocated. Engine instance `01.blocker` started with facts. Grants none (WSH). Work items. Audit. Outbox |
-| Acknowledge | `blocker:edit` (blocking-side rule) | Status `open` | `acknowledged_at`. Update `acknowledged`. Notification to the blocked side |
+| Acknowledge | `blocker:acknowledge` (blocking-side rule). Naming a clear date with it also needs `blocker:edit` | Status `open` | `acknowledged_at`. Update `acknowledged`. Notification to the blocked side |
 | Set or change the clear date | `blocker:edit` (blocking-side rule) | Status `open`. A date later than `needed_by` raises an impact note on the dashboards (it is data, not a block) | Update `redated`. Notification to the blocked side. The progress design reads it for delay alerts |
 | Edit description, impact, location | `blocker:edit` (blocked-side rule) | Status `open` | Audited by id. The no-price rule applies |
 | Reassign the blocking organisation | `blocker:assign` (A1, A2, held only by roles that see every blocker of the project (section 3): the main contractor PM, the consultant resident engineer and the developer project director) | Status `open`. New organisation is a participant | System withdrawal of the instance (`reassigned`), then `start` of a new instance linked to it, with the new facts and the raiser as submitter. Update `reassigned`. Both organisations notified |
-| Resolve | Engine decision `approved` at step `clear`: `blocker:edit` (blocking-side rule, A6 assigned step) | Status `open` | The engine opens `confirm`. Handler sets `resolved`, `resolved_at`, basis `blocking_org`. Confirm task to the raising side |
+| Resolve | Engine decision `approved` at step `clear`: `blocker:acknowledge` (blocking-side rule, A6 assigned step) | Status `open` | The engine opens `confirm`. Handler sets `resolved`, `resolved_at`, basis `blocking_org`. Confirm task to the raising side |
 | Resolve from the source | `Blockers.resolve` by the source module (section 5) | The source condition cleared (a hold released, an RFI answered, an inspection passed) | System withdrawal of the instance (`source_cleared`). The module sets `resolved` with basis `source_cleared` |
 | Not ours | Engine decision `rejected` at step `clear` (blocking-side rule) | A reason is required | The instance waits for resubmission and the blocker stays `open`. A holder of `blocker:assign` reassigns it, or the raiser cancels it |
 | Confirm cleared | Engine decision `approved` at step `confirm`: `blocker:close` (raising side) | Status `resolved`, basis `blocking_org` | The instance closes. Handler sets `closed`. Update `closed` |
@@ -269,13 +269,13 @@ Base path `/v1/projects/{projectId}` (R5). JSON is camelCase (R1). Errors are `a
 | `POST /blockers` | `blocker:create` | Body as `raise`. `422 MONEY_IN_TEXT`, `422 REFERENCE_INVALID`, `422 BLOCKER_PROXY_REQUIRED`. A convergent repeat returns `200` with the existing record, only when the caller may view it (section 2.6) |
 | `GET /blockers/{blockerId}` | `blocker:view` | `404 NOT_FOUND` if hidden |
 | `PATCH /blockers/{blockerId}` | `blocker:edit` | `If-Match`. Which fields a caller may change depends on the side (section 4). `422 BLOCKER_NOT_OPEN` |
-| `POST /blockers/{blockerId}:acknowledge` | `blocker:edit` | Blocking-side rule |
+| `POST /blockers/{blockerId}:acknowledge` | `blocker:acknowledge` | Blocking-side rule |
 | `POST /blockers/{blockerId}:reassign` | `blocker:assign` | Body `blockingOrgId`, `reason`. `422 BLOCKER_NOT_OPEN`. `422 BLOCKER_SOURCE_ALREADY_ASSIGNED` when the new organisation already has an open blocker for the same source (the unique index), with that blocker's id in `params` (every holder of `blocker:assign` sees every project blocker, section 3, so the id discloses nothing) |
 | `POST /blockers/{blockerId}:confirm` | `blocker:close` | Body `outcome` (`cleared` or `notCleared`), `note`. Raising side (section 4). The module decides the `confirm` step, or acts alone after a source cleared. `422 BLOCKER_NOT_RESOLVED` |
 | `POST /blockers/{blockerId}:cancel` | `blocker:close` | Body `reason`. `422 BLOCKER_NOT_OPEN` |
 | `GET /blockers/{blockerId}/updates` | `blocker:view` | The history |
 | `GET /blockers/summary` | `blocker:view` | Counts for the caller, as `summary` |
-| `POST /workflow/steps/{stepId}/decisions` | The step's permission (`blocker:edit`) | The clearing decision, through the engine route (ADR-0014, R5). The work item carries the `stepId`. This module adds no duplicate endpoint |
+| `POST /workflow/steps/{stepId}/decisions` | The step's permission (`blocker:acknowledge`) | The clearing decision, through the engine route (ADR-0014, R5). The work item carries the `stepId`. This module adds no duplicate endpoint |
 
 Proposed problem codes: `MONEY_IN_TEXT`, `BLOCKER_PROXY_REQUIRED`, `BLOCKER_NOT_OPEN`, `BLOCKER_NOT_RESOLVED`, `BLOCKER_SOURCE_ALREADY_ASSIGNED`. They go into the code catalogue in `packages/contracts`.
 
@@ -305,7 +305,7 @@ Record type `blocker`, template key `01.blocker` (INTEGRATION_MAP §2 pattern `<
 
 | Step | Assignee rule | Permission | Outcomes | SLA and escalation |
 | --- | --- | --- | --- | --- |
-| `clear` | `role_in_participant`: the project manager and engineers of the blocking organisation (the proxy's, when a proxy is set) with an ABAC filter on `facts.locationId` (A4) | `blocker:edit` | `approved` (cleared), `rejected` (not ours, reason required) | `clear` due in 2 working days (product default, configurable). `escalation`: the blocking organisation's lead, then the main contractor PM, then the consultant and the developer, with a configurable interval. `reminders` before due. Escalation never approves |
+| `clear` | `role_in_participant`: the project manager and engineers of the blocking organisation (the proxy's, when a proxy is set) with an ABAC filter on `facts.locationId` (A4) | `blocker:acknowledge` | `approved` (cleared), `rejected` (not ours, reason required) | `clear` due in 2 working days (product default, configurable). `escalation`: the blocking organisation's lead, then the main contractor PM, then the consultant and the developer, with a configurable interval. `reminders` before due. Escalation never approves |
 | `confirm` | `role_in_participant`: the users of the raising organisation who hold `blocker:close` | `blocker:close` | `approved` (cleared), `rejected` (not cleared, note required) | Due in 5 working days (product default). A reminder, then an escalation notice. Never deemed |
 
 The record state handler runs inside the engine's transaction. It sets `resolved` on `approved` and writes the audit event and the outbox rows. It never calls the engine's write API: the service that handles the request makes the follow-up `resubmit` or `start` call (section 4). Lateness against `needed_by` is a separate, date-based signal: a daily job marks the blocker late when today is after `needed_by` and the blocker is open, publishes the status event, and raises the dashboard flag.
@@ -398,8 +398,8 @@ The leader accepted `blocker:view`, `blocker:create`, `blocker:edit`, `blocker:a
 
 | ID | Request |
 | --- | --- |
-| BR-1 | Add the resource `blocker` with the standard actions `view`, `create`, `edit`, `assign`, `close`. Owner spec 01, release R1, project scoped. Notes: `edit` and `close` carry the blocking-side and blocked-side rules of section 4 |
-| BR-2 | Default holders. `blocker:view`, `blocker:create`, `blocker:edit`: Project manager, Site engineer, Subcontractor PM and Planner (contractor and subcontractor classes), Resident engineer. `blocker:create` also: Foreman and Subcontractor foreman (A1, A2, A4), Project director and Developer representative. `blocker:view` only: Quantity surveyor, Read-only auditor. `blocker:assign`: Project manager (Contractor), Resident engineer, Project director. `blocker:close`: Project manager, Site engineer, Subcontractor PM, Resident engineer |
+| BR-1 | Add the resource `blocker` with the standard actions `view`, `create`, `edit`, `acknowledge`, `assign`, `close`. Owner spec 01, release R1, project scoped. Notes: `edit` and `close` carry the blocking-side and blocked-side rules of section 4 |
+| BR-2 | Default holders. `blocker:view`, `blocker:create`, `blocker:edit`: Project manager, Site engineer, Subcontractor PM and Planner (contractor and subcontractor classes), Resident engineer. The company that holds a blocker can always acknowledge and clear it (leader ruling, F-10): `blocker:acknowledge` goes to every holder of `blocker:edit` and to the Developer representative and the Design manager, who also get `blocker:view` and no other right over it. `blocker:create` also: Foreman and Subcontractor foreman (A1, A2, A4), Project director and Developer representative. `blocker:view` only: Quantity surveyor, Read-only auditor. `blocker:assign`: Project manager (Contractor), Resident engineer, Project director. `blocker:close`: Project manager, Site engineer, Subcontractor PM, Resident engineer |
 | BR-3 | A written-out rule note on `blocker:edit` and `blocker:close` as in section 4 |
 
 ### 11.3 Engine and event requests

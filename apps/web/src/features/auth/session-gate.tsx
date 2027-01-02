@@ -1,4 +1,4 @@
-import { useRouterState } from '@tanstack/react-router';
+import { useRouter, useRouterState } from '@tanstack/react-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, ErrorState } from '../../components/ui';
@@ -20,10 +20,11 @@ import { StepUpPrompt } from './step-up-prompt';
 import { useSessionQuery, type SessionState } from './session';
 import { usePageHeading } from './use-page-heading';
 import { useSignOut } from './use-sign-out';
+import { Waiting } from './waiting';
 
 /**
  * Renders its children only for a signed-in person acting for a company. Anyone else is sent to
- * sign in and brought back to the page they asked for.
+ * the sign-in page and, once signed in, back to the page they asked for.
  */
 export function SessionGate({
   children,
@@ -100,18 +101,14 @@ function SendToSignIn({
 }: {
   readonly reason: Extract<SessionState, { signedIn: false }>['reason'];
 }) {
-  const { apiBasePath, assign, storage } = useAuthPlatform();
+  const { apiBasePath, assign, storage, hasSignInCards = false } = useAuthPlatform();
+  const router = useRouter();
   const location = useRouterState({ select: (state) => state.location.href });
   // Decided once per visit, so a re-render cannot turn the first redirect into a "loop".
   const [isLooping] = useState(
     () => wasJustSentToSignIn(storage, Date.now()) && !cameByHand(window.performance),
   );
   const returnTo = sanitizeReturnTo(location);
-  const target = {
-    anonymous: loginUrl(apiBasePath, returnTo),
-    revoked: '/signed-out?reason=revoked',
-    ended: `/signed-out?reason=expired&return_to=${encodeURIComponent(returnTo)}`,
-  }[reason];
 
   useEffect(() => {
     // A session ended on purpose takes what was typed and not sent with it, as signing out does.
@@ -126,9 +123,23 @@ function SendToSignIn({
         });
         return;
       }
-      markSentToSignIn(storage, Date.now());
+      // One card per person is the choice of party: no page of our own before it.
+      if (hasSignInCards) {
+        markSentToSignIn(storage, Date.now());
+        assign(loginUrl(apiBasePath, returnTo));
+        return;
+      }
+      // Replaced, so that Back from the sign-in page does not bounce straight back to it.
+      router.history.replace(
+        returnTo === '/' ? '/sign-in' : `/sign-in?return_to=${encodeURIComponent(returnTo)}`,
+      );
+      return;
     }
-    assign(target);
+    assign(
+      reason === 'revoked'
+        ? '/signed-out?reason=revoked'
+        : `/signed-out?reason=expired&return_to=${encodeURIComponent(returnTo)}`,
+    );
     // One redirect per visit: the target must not change under a navigation already started.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isLooping]);
@@ -175,16 +186,5 @@ function SessionUnavailable({
       onRetry={onRetry}
       headingLevel={1}
     />
-  );
-}
-
-function Waiting({ message }: { readonly message: 'signingIn' | 'redirecting' }) {
-  const { t } = useTranslation('auth');
-  return (
-    <AuthScreen>
-      <p role="status" className="text-text-muted">
-        {t(message)}
-      </p>
-    </AuthScreen>
   );
 }
