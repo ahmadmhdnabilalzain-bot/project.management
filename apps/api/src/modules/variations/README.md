@@ -6,11 +6,11 @@ slices M13-1a, M13-2a and part of M13-3a).
 
 ## Money wall (L-086, L-090)
 
-| Table                                            | Class | Read by                                                                                          |
-| ------------------------------------------------ | ----- | ------------------------------------------------------------------------------------------------ |
+| Table                                            | Class | Read by                                                                                                                                                          |
+| ------------------------------------------------ | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `variations`                                     | WSH   | once served or submitted: the parties of its contract, the client side and the consultants; another contractor nothing. A draft: only the company that raised it |
-| `variation_commercial`, `variation_cost_entries` | CON   | the employer and the contractor of the contract, with `contract:view_value`                      |
-| `contract_approval_policies`                     | CON   | the same two; only the employer writes it                                                        |
+| `variation_commercial`, `variation_cost_entries` | CON   | the employer and the contractor of the contract, with `contract:view_value`                                                                                      |
+| `contract_approval_policies`                     | CON   | the same two; only the employer writes it                                                                                                                        |
 
 The register row holds no amount, only `has_cost`. A consultant, the cost
 consultant included, learns that there is a price and nothing else. A refused
