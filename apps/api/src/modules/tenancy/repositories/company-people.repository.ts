@@ -121,21 +121,25 @@ export class CompanyPeopleRepository {
     userId: string,
     companyId: string,
   ): Promise<{ projectMemberId: string; projectId: string; participantId: string }[]> {
-    return tx
-      .select({
-        projectMemberId: projectMembers.id,
-        projectId: projectMembers.projectId,
-        participantId: projectMembers.participantId,
-      })
-      .from(projectMembers)
-      .innerJoin(participants, eq(participants.id, projectMembers.participantId))
-      .where(
-        and(
-          eq(projectMembers.userId, userId),
-          eq(participants.organisationId, companyId),
-          isNull(projectMembers.deletedAt),
-        ),
-      );
+    return (
+      tx
+        .select({
+          projectMemberId: projectMembers.id,
+          projectId: projectMembers.projectId,
+          participantId: projectMembers.participantId,
+        })
+        .from(projectMembers)
+        .innerJoin(participants, eq(participants.id, projectMembers.participantId))
+        .where(
+          and(
+            eq(projectMembers.userId, userId),
+            eq(participants.organisationId, companyId),
+            isNull(projectMembers.deletedAt),
+          ),
+        )
+        // One order for the locks that ending them takes.
+        .orderBy(projectMembers.projectId)
+    );
   }
 
   async endSeat(tx: TenantTransaction, projectMemberId: string, actorUserId: string) {

@@ -1,11 +1,16 @@
 /** Seats of channel members: a move to another company, and changes that happen at the same time. */
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { endMember, type PeopleActor } from '../src/modules/tenancy/services/company-access.js';
+import { chainLockKey } from '../src/platform/audit/audit-writer.js';
+import { CompanyPeopleRepository } from '../src/modules/tenancy/repositories/company-people.repository.js';
 import {
+  app,
   call,
   database,
   fixture,
   idOf,
+  OTHER_PROJECT,
   people,
   post,
   PROJECT,
@@ -97,6 +102,17 @@ describe('a person who moved to another company', () => {
     expect((await namesIn(channel)).filter((name) => name === 'Mover')).toHaveLength(1);
     expect(await rowsOf(channel, mover)).toEqual([false, true]);
     await say(mover, channel, 'from the second company');
+    // Writing and reading move the mark of the seat in use only. The one that ended read nothing.
+    const marked = await call(mover, 'PUT', `/conversations/${channel}/read`, {
+      lastReadSeq: 4,
+    });
+    expect(marked.statusCode, marked.body).toBe(200);
+    const marks = await run<{ seq: number }>(
+      `select last_read_seq::int as seq from chat_member
+        where conversation_id = $1 and user_id = $2 order by joined_at`,
+      [channel, mover.person.userId],
+    );
+    expect(marks.rows.map((row) => row.seq)).toEqual([0, 4]);
     const dropped = await call(
       resident,
       'DELETE',
@@ -194,5 +210,131 @@ describe('a suspended company', () => {
 
     expect(await bodies(held, channel)).toEqual(['written after the suspension']);
     expect((await post(held, channel, 'an answer')).statusCode).toBe(403);
+  });
+});
+
+describe('the list of a company that was away for a while', () => {
+  it('is ordered and dated by the last message it may see, not by the ones it may not', async () => {
+    const away = await signedIn('Away', 'main_contractor');
+    const older = await channelOf(resident, away);
+    const newer = await channelOf(resident, away);
+    await say(resident, older, 'before they left');
+    await say(resident, newer, 'on top when they left');
+    const seen = (await call(away, 'GET', '/conversations')).json<Listed>().items;
+    // The one whose hidden message comes next is below, so that a moved order shows.
+    expect(seen.map((one) => one.id)).toEqual([newer, older]);
+
+    const left = await call(resident, 'DELETE', `/channels/${older}/members/${away.person.userId}`);
+    expect(left.statusCode, left.body).toBe(204);
+    await say(resident, older, 'while they were away');
+    expect((await put(resident, older, away)).statusCode).toBe(200);
+
+    const after = (await call(away, 'GET', '/conversations')).json<Listed>().items;
+    expect(after.map((one) => [one.id, one.lastMessageAt])).toEqual(
+      seen.map((one) => [one.id, one.lastMessageAt]),
+    );
+  });
+});
+
+describe('the seats of a person, as ending a membership reads them', () => {
+  it('come in the order of their projects, whichever was taken first', async () => {
+    // One order for the locks of all of them, for everybody who ends a membership.
+    const [first, second] = [PROJECT, OTHER_PROJECT].sort() as [string, string];
+    const person = await people.seat(second);
+    await people.alsoSeat(person, first);
+
+    const seats = await database.withTenant(TENANT, async (tx) => {
+      // An index would give this order by itself; read the table as it was written instead.
+      await tx.execute(sql`set local enable_indexscan = off`);
+      await tx.execute(sql`set local enable_indexonlyscan = off`);
+      await tx.execute(sql`set local enable_bitmapscan = off`);
+      return new CompanyPeopleRepository().seatsOf(tx, person.userId, person.organisationId);
+    });
+
+    expect(seats.map((seat) => seat.projectId)).toEqual([first, second]);
+  });
+});
+
+describe('ending a membership while a colleague of the same person is being admitted', () => {
+  it('holds no lock of the audit chain while it still waits for a project', async () => {
+    const [first, second] = [PROJECT, OTHER_PROJECT].sort() as [string, string];
+    const leaving = await people.seat(second);
+    await people.alsoSeat(leaving, first);
+    const membership = await run<{ id: string }>(
+      'select id from memberships where user_id = $1 and organisation_id = $2',
+      [leaving.userId, leaving.organisationId],
+    );
+    // Loaded once the app stands: at the top of the file it would reorder the module cycle.
+    const { CompanyMemberService } =
+      await import('../src/modules/tenancy/services/company-member.service.js');
+    const writers = app.app.get(CompanyMemberService);
+    const admission = await fixture.adminPool.connect();
+    try {
+      // An admission holds its project's seat lock and takes the audit chain's lock after it.
+      await admission.query('begin');
+      await admission.query(`set local lock_timeout = '5s'`);
+      await admission.query('select chat_seat_lock($1, $2, $3, true)', [
+        TENANT,
+        second,
+        leaving.userId,
+      ]);
+      const ending = database.withTenant(TENANT, (tx) =>
+        endMember(
+          writers,
+          tx,
+          { tenantId: TENANT, userId: resident.person.userId } as PeopleActor,
+          {
+            companyId: leaving.organisationId,
+            membershipId: membership.rows[0]?.id ?? '',
+            userId: leaving.userId,
+          },
+        ),
+      );
+      ending.catch(() => undefined);
+      await vi.waitFor(async () => {
+        const { rows } = await run(
+          `select 1 from pg_stat_activity
+            where wait_event_type = 'Lock' and datname = current_database()`,
+        );
+        expect(rows).not.toEqual([]);
+      });
+      await admission.query(`select pg_advisory_xact_lock(${chainLockKey(TENANT).toString()})`);
+      await admission.query('commit');
+      await ending;
+    } finally {
+      await admission.query('rollback');
+      admission.release();
+    }
+    const left = await run(
+      'select 1 from project_members where user_id = $1 and deleted_at is null',
+      [leaving.userId],
+    );
+    expect(left.rows).toEqual([]);
+  });
+});
+
+interface Listed {
+  readonly items: readonly { readonly id: string; readonly lastMessageAt: string | null }[];
+}
+
+describe('the trigger that follows a seat', () => {
+  it('leaves the project the transaction was scoped to as it was', async () => {
+    const leaver = await signedIn('Leaver', 'main_contractor');
+    const elsewhere = '0190c7a1-0000-7000-8000-00000000beef';
+    const client = await fixture.adminPool.connect();
+    try {
+      await client.query('begin');
+      await client.query(`select set_config('app.project_id', $1, true)`, [elsewhere]);
+      await client.query(`update project_members set deleted_at = now() where user_id = $1`, [
+        leaver.person.userId,
+      ]);
+      const scoped = await client.query<{ project: string }>(
+        `select current_setting('app.project_id') as project`,
+      );
+      expect(scoped.rows[0]?.project).toBe(elsewhere);
+    } finally {
+      await client.query('rollback');
+      client.release();
+    }
   });
 });

@@ -42,3 +42,15 @@ describe('a company that joined late', () => {
     expect(hiddenPeriods([])).toEqual([]);
   });
 });
+
+describe('two stays that begin at the same message', () => {
+  it('are taken in the order they began, so that nothing read counts as hidden', () => {
+    const passing = { fromSeq: 5, fromAt: at(2), toSeq: 5, toAt: at(2) };
+    const stay = { fromSeq: 5, fromAt: at(3), toSeq: 8, toAt: at(4) };
+    const again = { fromSeq: 8, fromAt: at(5), toSeq: null, toAt: null };
+
+    expect(hiddenPeriods([stay, again, passing])).toEqual([
+      { beforeSeq: 5, from: null, to: at(2) },
+    ]);
+  });
+});

@@ -36,7 +36,11 @@ export function hiddenPeriods(windows: readonly CompanyWindow[]): ChatHiddenPeri
   const periods: ChatHiddenPeriod[] = [];
   let readTo = 1;
   let leftAt: string | null = null;
-  for (const window of [...windows].sort((a, b) => a.fromSeq - b.fromSeq)) {
+  // An empty stay can begin at the same number as the next one: then the earlier comes first.
+  const inOrder = [...windows].sort(
+    (a, b) => a.fromSeq - b.fromSeq || a.fromAt.localeCompare(b.fromAt),
+  );
+  for (const window of inOrder) {
     if (window.fromSeq > readTo) {
       periods.push({
         beforeSeq: window.fromSeq,

@@ -129,8 +129,11 @@ export async function endMember(
   const { people, users, staffRoles } = writers;
   const { companyId, membershipId, userId } = member;
   const companyRoles = await people.roles(tx, membershipId);
-  for (const seat of await people.seatsOf(tx, userId, companyId)) {
-    await people.endSeat(tx, seat.projectMemberId, actor.userId);
+  // Every seat first: ending one takes locks of its project, and the first audit record takes the
+  // tenant's, which is held until commit. Writing it in between would invert the order.
+  const seats = await people.seatsOf(tx, userId, companyId);
+  for (const seat of seats) await people.endSeat(tx, seat.projectMemberId, actor.userId);
+  for (const seat of seats) {
     await recordAccessChange(writers, tx, actor, {
       action: 'project_member.ended',
       recordType: 'project_member',

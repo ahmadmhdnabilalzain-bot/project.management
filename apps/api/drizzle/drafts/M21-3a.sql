@@ -335,8 +335,9 @@ REVOKE ALL ON FUNCTION "chat_channel_takes_writing"(uuid) FROM PUBLIC;
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION "chat_channel_takes_writing"(uuid) TO "pm_app", "pm_chat", "pm_migrator";
 --> statement-breakpoint
--- The companies that are in a conversation already, as chat_window_reconcile counts them. Nothing
--- was kept from any of them, so each window starts at the first message.
+-- The companies of the conversations that exist already, as chat_window_reconcile counts them.
+-- Nothing was kept from any of them, so each window starts at the first message. A company whose
+-- seats have ended gets it closed at the next number: it reads that again when it is seated anew.
 ALTER TABLE "chat_company_window" NO FORCE ROW LEVEL SECURITY;
 --> statement-breakpoint
 ALTER TABLE "chat_conversation" NO FORCE ROW LEVEL SECURITY;
@@ -346,14 +347,20 @@ ALTER TABLE "chat_member" NO FORCE ROW LEVEL SECURITY;
 ALTER TABLE "project_members" NO FORCE ROW LEVEL SECURITY;
 --> statement-breakpoint
 INSERT INTO "chat_company_window"
-  ("tenant_id", "project_id", "conversation_id", "participant_id", "from_seq", "from_chain_no", "from_at")
-SELECT DISTINCT m.tenant_id, m.project_id, m.conversation_id, m.participant_id, 1, 1, c.created_at
+  ("tenant_id", "project_id", "conversation_id", "participant_id", "from_seq", "from_chain_no",
+   "from_at", "to_seq", "to_chain_no", "to_at")
+SELECT m.tenant_id, m.project_id, m.conversation_id, m.participant_id, 1, 1, c.created_at,
+       CASE WHEN bool_or(s.deleted_at IS NULL) THEN NULL ELSE c.next_seq END,
+       CASE WHEN bool_or(s.deleted_at IS NULL) THEN NULL ELSE c.next_chain_no END,
+       CASE WHEN bool_or(s.deleted_at IS NULL) THEN NULL ELSE max(s.deleted_at) END
   FROM "chat_member" m
   JOIN "chat_conversation" c ON c.tenant_id = m.tenant_id AND c.id = m.conversation_id
   JOIN "project_members" s
     ON s.tenant_id = m.tenant_id AND s.project_id = m.project_id AND s.user_id = m.user_id
-   AND s.participant_id = m.participant_id AND s.deleted_at IS NULL
- WHERE m.left_at IS NULL;
+   AND s.participant_id = m.participant_id
+ WHERE m.left_at IS NULL
+ GROUP BY m.tenant_id, m.project_id, m.conversation_id, m.participant_id,
+          c.created_at, c.next_seq, c.next_chain_no;
 --> statement-breakpoint
 ALTER TABLE "project_members" FORCE ROW LEVEL SECURITY;
 --> statement-breakpoint
