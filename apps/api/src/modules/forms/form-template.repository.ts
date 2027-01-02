@@ -115,27 +115,6 @@ export class FormTemplateRepository {
     return row?.ownerOrgId;
   }
 
-  /** The viewer's own company's, so that paging counts only what the viewer gets. */
-  listDefinitions(
-    tx: TenantTransaction,
-    viewer: Viewer,
-    page: { readonly limit: number; readonly after?: string | undefined },
-  ): Promise<DefinitionRow[]> {
-    return tx
-      .select()
-      .from(formDefinition)
-      .where(
-        and(
-          // A company route shows a company its own library; the host's forms reach everyone
-          // else through their projects.
-          eq(formDefinition.ownerOrgId, viewer.orgId),
-          page.after === undefined ? undefined : gt(formDefinition.key, page.after),
-        ),
-      )
-      .orderBy(asc(formDefinition.key))
-      .limit(page.limit);
-  }
-
   /**
    * One published version per definition, ordered by key: the project's newest override,
    * otherwise the newest tenant version. A definition with neither is left out, and so is another

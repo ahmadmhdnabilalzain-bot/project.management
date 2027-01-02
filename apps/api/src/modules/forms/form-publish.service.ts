@@ -9,7 +9,7 @@ import { checkDefinition } from './check-definition.js';
 import { definitionInvalid, formNotFound, sameAuthorAndPublisher } from './form-template.errors.js';
 import { toVersion } from './form-template.mapper.js';
 import type { Actor, DraftRow, FormTemplateRepository } from './form-template.repository.js';
-import type { FormVersionResponse } from './form-version.contract.js';
+import type { FormVersionResponse } from '@pm/contracts';
 import { earlierDefinitions } from './published-definitions.js';
 
 /** Turns the draft into the next immutable version (design forms-builder §2.3 and §2.6). */

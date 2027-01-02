@@ -8,6 +8,7 @@ import { isUniqueViolation } from '../../platform/database/pg-errors.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { RequestValidationError } from '../../platform/errors/request-validation.error.js';
 import type { MoneyGuard } from '../../platform/money-guard/index.js';
+import { libraryPage } from './form-library.query.js';
 import { listPage } from './list-page.js';
 import { withAssignedKey } from './definition-key.js';
 import { type DraftDocument, parseDraftDocument } from './draft-document.js';
@@ -18,11 +19,11 @@ import type {
   FormDraftResponse,
   LintReportResponse,
   ListDefinitionsQuery,
-} from './form-definition.contract.js';
+} from '@pm/contracts';
 import { FORM_LINT_OPTIONS } from './form-catalogue.js';
 import { formNotFound, keyTaken } from './form-template.errors.js';
 import { omittedIssues, reportedIssues } from './reported-issues.js';
-import { toDefinition, toDraft, toVersionSummary } from './form-template.mapper.js';
+import { toDefinition, toDraft, toListItem, toVersionSummary } from './form-template.mapper.js';
 import type { Actor, DefinitionRow, FormTemplateRepository } from './form-template.repository.js';
 import { earlierDefinitions } from './published-definitions.js';
 import { assertNoMoney } from './template-text.js';
@@ -73,9 +74,9 @@ export class FormDefinitionService {
 
   async list(actor: Actor, query: ListDefinitionsQuery): Promise<DefinitionListResponse> {
     const rows = await this.database.withTenant(actor.tenantId, (tx) =>
-      this.repository.listDefinitions(tx, actor, { limit: query.limit + 1, after: query.cursor }),
+      libraryPage(tx, actor, { limit: query.limit + 1, after: query.cursor }),
     );
-    return listPage(rows, query.limit, toDefinition);
+    return listPage(rows, query.limit, toListItem);
   }
 
   get(actor: Actor, id: string): Promise<FormDefinitionDetailResponse> {

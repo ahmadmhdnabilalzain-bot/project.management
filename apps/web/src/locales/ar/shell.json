@@ -34,7 +34,8 @@
     "responsibility": "المسؤوليات",
     "progress": "التقدم",
     "paymentClaims": "مطالبات الدفع",
-    "setUp": "الإعداد"
+    "setUp": "الإعداد",
+    "formTemplates": "قوالب النماذج"
   },
   "projects": {
     "none": "لم يتم اختيار مشروع",

@@ -53,6 +53,8 @@ describe('filling in a form', () => {
     const offered = formChoiceListSchema.parse((await get(filler, '/form-choices')).json());
     expect(offered.items.map((item) => item.key)).toContain(FORM);
     expect(offered.items.every((item) => item.needsSignature)).toBe(true);
+    // An inspection's list is filled in inside its request, never on its own.
+    expect(offered.items.map((item) => item.key)).not.toContain('quality.wir.general');
     // The consultant is offered the form written for it and none of the contractor's.
     const theirs = formChoiceListSchema.parse((await get(consultant, '/form-choices')).json());
     expect(theirs.items.map((item) => item.key)).toEqual(['consultant.site_inspection']);

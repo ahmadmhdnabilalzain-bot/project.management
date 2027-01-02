@@ -9,7 +9,8 @@ import type { Outbox } from '../../../platform/events/outbox.js';
 import { checkDefinition } from '../check-definition.js';
 import type { FormTemplateRepository } from '../form-template.repository.js';
 import { earlierDefinitions } from '../published-definitions.js';
-import { SYSTEM_CHECKLISTS, type ShippedForm } from './system-checklists.js';
+import { SHIPPED_FORMS } from './shipped-forms.js';
+import type { ShippedForm } from './system-checklists.js';
 import { SystemFormRepository } from './system-form.repository.js';
 
 export interface SeedTarget {
@@ -62,7 +63,7 @@ export class SystemFormSeeder {
 
   async seed(
     target: SeedTarget,
-    forms: readonly ShippedForm[] = SYSTEM_CHECKLISTS,
+    forms: readonly ShippedForm[] = SHIPPED_FORMS,
   ): Promise<FormSeedReport> {
     const outcomes = await this.database.withTenant(target.tenantId, async (tx) => {
       // Two runs at once would both see a document as new.

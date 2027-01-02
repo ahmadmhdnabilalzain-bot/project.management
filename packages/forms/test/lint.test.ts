@@ -9,13 +9,14 @@ import {
   parseFormLimits,
 } from '../src/index.js';
 import { DEFINITION_CASES } from './lint.cases.js';
+import { HOST_CASES, hostList, ROW_HOST_OPTIONS } from './lint.cases.host.js';
 import { WIRING_CASES } from './lint.cases.wiring.js';
 import { fieldOf, OPTIONS, sectionOf, validJson, type JsonObject } from './support.js';
 
 const codesOf = (input: unknown, options = OPTIONS): string[] =>
   lintDefinition(input, options).issues.map((found) => found.code);
 
-const LINT_CASES = [...DEFINITION_CASES, ...WIRING_CASES];
+const LINT_CASES = [...DEFINITION_CASES, ...WIRING_CASES, ...HOST_CASES];
 
 describe('publish-time lint (design §2.6)', () => {
   it('accepts the golden valid definition and returns it typed', () => {
@@ -38,6 +39,10 @@ describe('publish-time lint (design §2.6)', () => {
       expect(result.issues.map((found) => found.code)).toEqual([code]);
       if (path !== undefined) expect(result.issues[0]?.path).toEqual(path);
     });
+  });
+
+  it('accepts a list of checks for a host that holds rows', () => {
+    expect(codesOf(hostList(), ROW_HOST_OPTIONS)).toEqual([]);
   });
 
   it('is deterministic: the same input and options give the same issues in the same order', () => {

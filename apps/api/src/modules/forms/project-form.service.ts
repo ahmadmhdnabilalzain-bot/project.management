@@ -2,11 +2,11 @@ import { eq } from 'drizzle-orm';
 import type { Database } from '../../platform/database/database.js';
 import { projects } from '../../platform/database/schema/index.js';
 import { listPage } from './list-page.js';
-import type { ListDefinitionsQuery } from './form-definition.contract.js';
+import type { ListDefinitionsQuery } from '@pm/contracts';
 import { formNotFound } from './form-template.errors.js';
 import { toProjectForm, toVersion } from './form-template.mapper.js';
 import type { Actor, FormTemplateRepository } from './form-template.repository.js';
-import type { FormVersionResponse } from './form-version.contract.js';
+import type { FormVersionResponse } from '@pm/contracts';
 import type { ProjectFormListResponse } from './project-form.contract.js';
 
 /**

@@ -34,7 +34,8 @@
     "responsibility": "Responsibilities",
     "progress": "Progress",
     "paymentClaims": "Payment claims",
-    "setUp": "Set-up"
+    "setUp": "Set-up",
+    "formTemplates": "Form templates"
   },
   "projects": {
     "none": "No project selected",

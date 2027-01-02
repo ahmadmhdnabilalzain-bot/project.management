@@ -2,6 +2,7 @@ import type { FormDefinition } from '../dsl/definition.js';
 import { DEFAULT_FORM_LIMITS } from '../dsl/limits.js';
 import { FormDefinitionError } from './errors.js';
 import { parseDefinition } from './parse-definition.js';
+import { checklistHostRule } from './rule-checklist-host.js';
 import { commercialRule } from './rule-commercial.js';
 import { expressionRule } from './rule-expressions.js';
 import { fieldRule } from './rule-fields.js';
@@ -18,6 +19,7 @@ const RULES: readonly LintRule[] = [
   expressionRule,
   wiringRule,
   commercialRule,
+  checklistHostRule,
 ];
 
 /**

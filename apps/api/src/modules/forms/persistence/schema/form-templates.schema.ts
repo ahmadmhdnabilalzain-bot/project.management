@@ -1,3 +1,4 @@
+import { FORM_VERSION_STATUSES } from '@pm/contracts';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
@@ -25,7 +26,7 @@ import { projects } from '../../../../platform/database/schema/projects.js';
 /** `system` definitions are shipped as code and copied into each tenant; `tenant` ones are authored. */
 export const FORM_DEFINITION_ORIGINS = ['system', 'tenant'] as const;
 /** A version is born published. It can only be retired or revoked (design §2.3). */
-export const FORM_VERSION_STATUSES = ['published', 'retired', 'revoked'] as const;
+export { FORM_VERSION_STATUSES };
 
 /** Largest stored document. The publish lint limits the authored JSON to 256 KiB; jsonb text is longer. */
 const MAX_DOCUMENT_BYTES = 524_288;
@@ -108,6 +109,8 @@ export const formVersion = pgTable(
       .on(table.tenantId, table.definitionId, table.projectId, table.number)
       .nullsNotDistinct(),
     unique('form_version_tenant_definition_id_uq').on(table.tenantId, table.definitionId, table.id),
+    // Target of the foreign key of a record that keeps only the version.
+    unique('form_version_tenant_id_uq').on(table.tenantId, table.id),
     uniqueIndex('form_version_seed_uq')
       .on(table.tenantId, table.definitionId, table.seedVersion)
       .where(sql`${table.seedVersion} is not null`),
