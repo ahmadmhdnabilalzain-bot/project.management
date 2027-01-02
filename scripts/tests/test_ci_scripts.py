@@ -407,7 +407,7 @@ def workflow(name: str) -> dict:
     return yaml.safe_load((ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8"))
 
 
-RUN_UNLESS_DOCS_ONLY = "${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code != 'false') }}"
+RUN_UNLESS_DOCS_ONLY = "${{ !cancelled() && !github.event.pull_request.draft && (needs.changes.result != 'success' || needs.changes.outputs.code != 'false') }}"
 
 
 class ImageJobTests(unittest.TestCase):
