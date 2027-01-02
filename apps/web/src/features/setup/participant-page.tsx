@@ -2,6 +2,7 @@ import type { ListedSeat, Participation } from '@pm/contracts';
 import { useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { isRefusal } from '../../api/errors';
 import {
   Button,
   DataTable,
@@ -12,7 +13,7 @@ import {
   type DataTableColumn,
 } from '../../components/ui';
 import { useCompanyCan } from '../../shell/company-permissions';
-import { useDocumentTitle } from '../../shell/use-document-title';
+import { useRefusableTitle } from '../../shell/use-refusable-title';
 import { useSignedInUser } from '../auth/session-context';
 import { useParticipantName } from './company-name';
 import { ConfirmDialog } from './confirm-dialog';
@@ -25,6 +26,7 @@ import {
 } from './queries';
 import { useRoleName } from './role-name';
 import { SeatDialog } from './seat-dialog';
+import { NotFoundPage } from '../../routes/not-found-page';
 
 export function ParticipantPage() {
   const { t } = useTranslation('setup');
@@ -37,7 +39,7 @@ export function ParticipantPage() {
   const project = projects.data?.find((one) => one.id === projectId);
   const participation = participations.data?.find((one) => one.participantId === participantId);
   const title = participation ? nameOf(participation) : t('projects.title');
-  useDocumentTitle(title);
+  useRefusableTitle(title, participations.error, projects.error);
   const breadcrumbs = [
     { label: t('projects.title'), to: '/set-up/projects' },
     { label: project?.name ?? '', to: `/set-up/projects/${projectId}` },
@@ -45,6 +47,7 @@ export function ParticipantPage() {
   ];
 
   if (participations.isPending || projects.isPending) return <Skeleton />;
+  if (isRefusal(participations.error) || isRefusal(projects.error)) return <NotFoundPage />;
   if (participations.error && participations.data === undefined) {
     return (
       <ErrorState error={participations.error} onRetry={() => void participations.refetch()} />
