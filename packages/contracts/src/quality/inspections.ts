@@ -231,6 +231,8 @@ export const inspectionDetailSchema = inspectionSummarySchema.extend({
   /** `null` for a caller shown the status and result only: the requester's own words. */
   noItpReason: z.string().nullable(),
   notes: z.string().nullable(),
+  /** Why it was cancelled. `null` unless it was, and for a caller shown the status only. */
+  cancelReason: z.string().nullable(),
   lang,
   result: z.enum(['approved', 'approved_with_comments', 'rejected']).nullable(),
   /**

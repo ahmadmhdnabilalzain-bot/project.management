@@ -202,6 +202,11 @@ function Record({
             <bdi>{record.notes}</bdi>
           </Fact>
         )}
+        {record.cancelReason && (
+          <Fact label={t('inspection.cancelledBecause')}>
+            <bdi>{record.cancelReason}</bdi>
+          </Fact>
+        )}
         {record.material && <MaterialFacts material={record.material} />}
       </dl>
 

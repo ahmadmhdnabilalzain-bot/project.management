@@ -69,6 +69,8 @@ export const inspectionRequests = pgTable(
     wbsNodeId: uuid('wbs_node_id').notNull(),
     locationNodeId: uuid('location_node_id').notNull(),
     noItpReason: text('no_itp_reason').notNull(),
+    /** The requester's words when calling it off; none on a request cancelled before M07-1a. */
+    cancelReason: text('cancel_reason'),
     status: text('status').notNull().default('draft'),
     currentAttemptNo: integer('current_attempt_no').notNull().default(1),
     workflowInstanceId: uuid('workflow_instance_id'),
@@ -138,6 +140,10 @@ export const inspectionRequests = pgTable(
     check('inspection_requests_kind_valid', sql`${table.kind} in ('work', 'material')`),
     check('inspection_requests_status_valid', inList(table.status, INSPECTION_STATUSES)),
     check('inspection_requests_reason_present', sql`length(btrim(${table.noItpReason})) > 0`),
+    check(
+      'inspection_requests_cancel_reason_only_cancelled',
+      sql`${table.cancelReason} is null or ${table.status} = 'cancelled'`,
+    ),
     check('inspection_requests_attempt_positive', sql`${table.currentAttemptNo} >= 1`),
     tenantProjectScope(table),
   ],

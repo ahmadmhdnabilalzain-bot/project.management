@@ -147,7 +147,10 @@ export class InspectionBookingService {
     }
     if (!isCancellable(request.status as InspectionStatus)) throw alreadyDecided();
     this.deps.moneyGuard.checkAll({ reason });
-    await this.touch(tx, change.caller, request.id, { status: 'cancelled' });
+    await this.touch(tx, change.caller, request.id, {
+      status: 'cancelled',
+      cancelReason: reason,
+    });
     if (request.workflowInstanceId !== null) {
       const { state } = await this.deps.engine.get(tx, request.workflowInstanceId);
       if (state.status !== 'closed') {

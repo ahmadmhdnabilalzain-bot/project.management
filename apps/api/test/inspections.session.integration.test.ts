@@ -585,9 +585,19 @@ describe('a work inspection, from draft to result', () => {
         lang: 'en',
         checklist: [],
         slots: [],
+        // Why it ended is told to whoever received it; the redraft's own words are not.
+        cancelReason: 'Not needed.',
       });
     }
-    expect((await read(engineer, id)).noItpReason).toBe('Words not sent.');
+    expect((await read(developer, id)).cancelReason).toBeNull();
+    expect(await read(engineer, id)).toMatchObject({
+      noItpReason: 'Words not sent.',
+      cancelReason: 'Not needed.',
+    });
+    // A reason stands only on a cancelled request, whatever writes the row.
+    await expect(
+      run(`update inspection_requests set status = 'draft' where id = $1`, [id]),
+    ).rejects.toThrow(/inspection_requests_cancel_reason_only_cancelled/);
   });
 
   it('keeps why each attempt was returned or rejected, for the companies involved', async () => {

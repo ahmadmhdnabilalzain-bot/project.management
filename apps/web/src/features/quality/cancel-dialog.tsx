@@ -22,6 +22,7 @@ export function CancelDialog({
       isOpen
       onClose={onClose}
       title={t('inspection.cancelTitle')}
+      description={t('inspection.cancelReadBy')}
       footer={(dismiss) => (
         <>
           <Button variant="secondary" onClick={dismiss}>

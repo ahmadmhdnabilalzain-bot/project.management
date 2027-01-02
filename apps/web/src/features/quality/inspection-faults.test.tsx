@@ -340,6 +340,22 @@ describe('what the screens could not load or show', () => {
     });
   });
 
+  it('says who reads the reason before it is given', async () => {
+    const { user } = await open(draft());
+    await user.click(await screen.findByRole('button', { name: 'Cancel request' }));
+    expect(await screen.findByRole('dialog')).toHaveAccessibleDescription(
+      'Once the request has been sent, the inspecting company reads your reason.',
+    );
+  });
+
+  it('says why a request was cancelled', async () => {
+    await open(
+      inspection({ status: 'cancelled', actions: [], cancelReason: 'Work moved to next week.' }),
+    );
+    expect(await screen.findByText('Work moved to next week.')).toBeInTheDocument();
+    expect(screen.getByText('Why it was cancelled')).toBeInTheDocument();
+  });
+
   it('shows a reader of the status only the result', async () => {
     await open({ ...SEEN_BY.client, status: 'approved', result: 'approved_with_comments' });
     expect(await screen.findByText('Approved with comments')).toBeInTheDocument();
