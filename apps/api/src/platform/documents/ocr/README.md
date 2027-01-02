@@ -8,6 +8,10 @@ in English and Arabic. Everything happens on this server.
 2. Tesseract (Apache-2.0, with its `ara` and `eng` data; Leptonica, BSD-2-Clause) reads the picture,
    Arabic first. Resolution and order were measured on synthetic printed pages, not on real scans.
 
+The image installs Tesseract 5.3 (Debian bookworm), and CI tests with that release line. Version 5.5
+(Debian trixie, Ubuntu 26.04) finds an Arabic line but leaves its words out, without an error. Keep to
+5.3 until `recognizer.test.ts` passes on a newer one.
+
 Both run confined (`platform/process/confine`): no network, no file beside their own code and the
 temporary folder of the page, a deadline and a memory limit. The drawing process alone may load a
 native library.
